@@ -99,7 +99,12 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.5.1',
+  VERSION: '1.6.0',
+  BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
+  // v1.6 housing
+  HOME_TAX_RATE: 0.02, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
+  BANK_INTEREST: 0.005, BANK_INTEREST_CAP: 25, MAIL_CHANCE: 0.5, VISIT_CHANCE: 0.4,
+  HOME_RAID_CHANCE: 0.4, HOME_DAMAGE_PER_SEC: 1.0, HOME_DAMAGE_NIGHT_CAP: 30, HOME_REPAIR_PER_PCT: 3, HOME_PATROL_CHANCE: 0.25, // v1.6 rolling save backups (per slot)
   EVADE_STUCK_SEC: 5.5, BOSS_EVADE_STUCK_SEC: 3, EVADE_HEAL: 0.5, EVADE_MAX_SEC: 6, TOSS_STUCK_SEC: 2, // v1.5 anti-safe-spot
   ATTACK_MOVE_RADIUS: 170, // v1.5 attack-move: engage hostiles this close (px)
   PET_REST_SEC: 60, FALCON_RANGE: 16, COMP_WORK_MAX_HOURS: 48, // v1.4 companions
@@ -369,6 +374,8 @@ const EQUIP_BASES = {
   mace:   { slot: 'weapon', name: 'Mace', melee: true, reach: 'medium', speed: 1.1, dmg: 1.12, range: 44, stat: 'str', type: 'physical', implicit: { holyPct: 0.1 } },
   dagger: { slot: 'weapon', name: 'Dagger', melee: true, reach: 'short', speed: 1.7, dmg: 0.72, range: 34, stat: 'dex', type: 'physical', implicit: { crit: 0.05 } },
   spear:  { slot: 'weapon', name: 'Spear', melee: true, reach: 'long', speed: 1.05, dmg: 1.02, range: 58, stat: 'str', type: 'physical' },
+  polearm: { slot: 'weapon', name: 'Halberd', melee: true, reach: 'long', twoHand: true, sweep: 2, speed: 0.9, dmg: 1.22, range: 58, stat: 'str', type: 'physical' },
+  crossbow: { slot: 'weapon', name: 'Crossbow', melee: false, twoHand: true, speed: 0.7, dmg: 1.6, range: 330, stat: 'dex', type: 'physical', proj: 'bolt' },
   greatsword: { slot: 'weapon', name: 'Greatsword', melee: true, reach: 'long', twoHand: true, speed: 0.85, dmg: 1.4, range: 58, stat: 'str', type: 'physical' },
   bow:    { slot: 'weapon', name: 'Bow', melee: false, twoHand: true, speed: 1.15, dmg: 0.95, range: 380, stat: 'dex', type: 'physical', proj: 'arrow' },
   staff:  { slot: 'weapon', name: 'Staff', melee: false, speed: 0.9, dmg: 1.15, range: 340, stat: 'int', type: 'arcane', proj: 'orb' },
@@ -511,11 +518,11 @@ const RUMORS = [
 // ---- shops ----
 const SHOPS = {
   general: { name: 'Market Hall', stock: ['potion_hp1', 'potion_mp1', 'bread', 'seed_wheat', 'seed_flax', 'seed_carrot', 'seed_pumpkin', 'seed_moonmelon'], gear: [] },
-  smith: { name: 'Smithy', stock: ['bar_copper'], gear: [['sword', 3], ['axe', 3], ['dagger', 3], ['spear', 3], ['shield', 3], ['plate_chest', 3]], repair: true },
+  smith: { name: 'Smithy', stock: ['bar_copper'], gear: [['sword', 3], ['axe', 3], ['dagger', 3], ['spear', 3], ['polearm', 3], ['shield', 3], ['plate_chest', 3]], repair: true },
   apothecary: { name: 'Apothecary', stock: ['potion_hp1', 'potion_hp2', 'potion_mp1', 'potion_mp2', 'oil_fire', 'herb_meadowleaf'], gear: [['wand', 3], ['staff', 3]] },
   chapel: { name: 'Chapel', stock: ['holy_water', 'potion_hp1'], gear: [['mace', 3], ['tome', 3]] },
   tailor: { name: 'Tailor', stock: ['linen'], gear: [['cloth_chest', 3], ['leather_chest', 3], ['leather_feet', 3]] },
-  workshop: { name: 'Workshop', stock: ['plank_pine'], gear: [['bow', 3], ['staff', 3]] },
+  workshop: { name: 'Workshop', stock: ['plank_pine'], gear: [['bow', 3], ['crossbow', 3], ['staff', 3]] },
   inn: { name: 'The Hearth & Kettle', stock: ['bread', 'grilled_fish', 'potion_hp1'], gear: [] },
 };
 
@@ -543,14 +550,14 @@ TIERS.forEach((t, i) => {
   defRecipe({ job: 'tailor', station: 'loom', rank: t.rank, inputs: leatherIn, out: { item: LEATHER_IDS[i], qty: 1 }, xp: 5 * xpT, time: 0.8 });
   // equipment: [base, main qty, rank offset]
   const bar = 'bar_' + t.ore, plank = 'plank_' + t.wood;
-  [['dagger', 3, 0], ['sword', 4, 1], ['mace', 4, 2], ['spear', 4, 2], ['axe', 5, 3], ['greatsword', 6, 4], ['shield', 4, 2], ['plate_hands', 2, 1], ['plate_feet', 3, 2], ['plate_head', 3, 3], ['plate_legs', 5, 4], ['plate_chest', 6, 5], ['ring', 2, 6], ['amulet', 3, 7]]
+  [['dagger', 3, 0], ['sword', 4, 1], ['mace', 4, 2], ['spear', 4, 2], ['axe', 5, 3], ['polearm', 5, 3], ['greatsword', 6, 4], ['shield', 4, 2], ['plate_hands', 2, 1], ['plate_feet', 3, 2], ['plate_head', 3, 3], ['plate_legs', 5, 4], ['plate_chest', 6, 5], ['ring', 2, 6], ['amulet', 3, 7]]
     .forEach(([b, q, o]) => {
       const inputs = [[bar, q], [SEC.smith[i], b === 'ring' || b === 'amulet' ? 3 : 2]];
       if (EQUIP_BASES[b].slot === 'weapon' || b === 'shield') inputs.push([plank, 1]);
       if (b === 'ring' || b === 'amulet') inputs.push(['herb_' + t.herb, 2]);
       defRecipe({ job: 'blacksmith', station: 'forge', rank: t.rank + o, inputs, out: { equip: b, ilvl: t.ilvl + Math.floor(o / 2), tier: i }, xp: 14 * xpT, time: 1.6 });
     });
-  [['bow', 4, 1], ['staff', 4, 3], ['wand', 3, 2]].forEach(([b, q, o]) =>
+  [['bow', 4, 1], ['crossbow', 4, 2], ['staff', 4, 3], ['wand', 3, 2]].forEach(([b, q, o]) =>
     defRecipe({ job: 'carpenter', station: 'workbench', rank: t.rank + o, inputs: [[plank, q], [SEC.wood[i], 2], [bar, 1]], out: { equip: b, ilvl: t.ilvl + Math.floor(o / 2), tier: i }, xp: 14 * xpT, time: 1.6 }));
   [['hands', 2, 0], ['feet', 3, 1], ['head', 3, 2], ['legs', 4, 3], ['chest', 5, 4]].forEach(([s, q, o]) => {
     defRecipe({ job: 'tailor', station: 'loom', rank: t.rank + o, inputs: [[LEATHER_IDS[i], q], [SEC.leather[i], 2]], out: { equip: 'leather_' + s, ilvl: t.ilvl + Math.floor(o / 2), tier: i }, xp: 13 * xpT, time: 1.5 });
@@ -578,7 +585,7 @@ function materialName(base, tier) {
   if (b.weight === 'leather') return T.leather.replace('Rough Leather', 'Leather');
   if (b.weight === 'cloth') return T.cloth;
   if (b.weight === 'plate') return T.plate;
-  if (base === 'bow' || base === 'staff' || base === 'wand') return ['Pine', 'Oak', 'Ashwood', 'Elderwood'][tier];
+  if (base === 'bow' || base === 'crossbow' || base === 'staff' || base === 'wand') return ['Pine', 'Oak', 'Ashwood', 'Elderwood'][tier];
   if (base === 'tome') return ['Linen-bound', 'Silken', 'Spellwoven', 'Shadowbound'][tier];
   return T.wpn;
 }
@@ -666,7 +673,7 @@ function itemTooltip(it, cmp) {
   }
   const col = itemColor(it), b = EQUIP_BASES[it.base];
   let h = `<div class="tt-name" style="color:${col}">${esc(it.name)}</div><div class="tt-sub">${it.crafted ? QUALITIES[it.quality].name + ' (crafted)' : RARITIES[it.rarity].name} ${b.name} · ${it.slot} · iLvl ${it.ilvl}</div>`;
-  if (it.dmg) h += `<div class="tt-big">${it.dmg[0]}-${it.dmg[1]} ${it.dtype} damage</div><div>${it.speed.toFixed(2)} attacks/sec · ${b.melee ? `melee · ${REACH_NAMES[b.reach || 'medium']}` : 'ranged'}</div>${b.twoHand ? '<div class="gold">Two-Handed (no shield or off-hand)</div>' : ''}`;
+  if (it.dmg) h += `<div class="tt-big">${it.dmg[0]}-${it.dmg[1]} ${it.dtype} damage</div><div>${it.speed.toFixed(2)} attacks/sec · ${b.melee ? `melee · ${REACH_NAMES[b.reach || 'medium']}` : 'ranged'}</div>${b.twoHand ? '<div class="gold">Two-Handed (no shield or off-hand)</div>' : ''}${b.sweep ? `<div class="small">Sweep: each swing also hits up to ${b.sweep} enemies beside your target (60% damage)</div>` : ''}${b.proj === 'bolt' ? '<div class="small">Slow, hard-hitting bolts (a little shorter range than a bow)</div>' : ''}`;
   if (it.def) h += `<div class="tt-big">${it.def} Armor</div>`;
   for (const [k, v] of Object.entries(it.stats)) h += `<div class="tt-aff">${statLine(k, v)}</div>`;
   h += `<div class="${it.dur <= 0 ? 'tt-bad' : 'tt-dim'}">Durability ${Math.ceil(it.dur)}/${it.maxDur}${it.dur <= 0 ? ' (BROKEN - no stats until repaired)' : ''}</div>`;
@@ -834,8 +841,8 @@ function craftEquipOut(r, q) {
 }
 // gear that suits each class (boss drops pick from here)
 const CLASS_GEAR = {
-  warrior: ['sword', 'axe', 'mace', 'spear', 'greatsword', 'shield', 'plate_head', 'plate_chest', 'plate_legs', 'plate_hands', 'plate_feet', 'ring', 'amulet'],
-  ranger: ['bow', 'leather_head', 'leather_chest', 'leather_legs', 'leather_hands', 'leather_feet', 'ring', 'amulet'],
+  warrior: ['sword', 'axe', 'mace', 'spear', 'polearm', 'greatsword', 'shield', 'plate_head', 'plate_chest', 'plate_legs', 'plate_hands', 'plate_feet', 'ring', 'amulet'],
+  ranger: ['bow', 'crossbow', 'leather_head', 'leather_chest', 'leather_legs', 'leather_hands', 'leather_feet', 'ring', 'amulet'],
   mage: ['staff', 'wand', 'tome', 'cloth_head', 'cloth_chest', 'cloth_legs', 'cloth_hands', 'cloth_feet', 'ring', 'amulet'],
   cleric: ['mace', 'wand', 'tome', 'shield', 'cloth_chest', 'plate_chest', 'cloth_head', 'plate_head', 'ring', 'amulet'],
   rogue: ['dagger', 'leather_head', 'leather_chest', 'leather_legs', 'leather_hands', 'leather_feet', 'ring', 'amulet'],
@@ -887,7 +894,7 @@ RECIPES.filter(r => r.out && r.out.relic).forEach(r => {
   defRecipe({ job: r.job, station: ROYAL_STATION[r.station], rank: r.rank + 4, inputs: ins, out: Object.assign({}, r.out, { ilvl: r.out.ilvl + 4, royal: true, minQ: 2 }), xp: r.xp * 1.6, time: 2.5 });
 });
 // ---- castle shops ----
-SHOPS.armory = { name: 'Royal Armory', stock: ['potion_hp2', 'potion_hp3', 'oil_fire', 'oil_frost', 'antidote'], gear: [['sword'], ['axe'], ['mace'], ['shield'], ['bow'], ['plate_chest'], ['leather_chest'], ['cloth_chest']], fine: true };
+SHOPS.armory = { name: 'Royal Armory', stock: ['potion_hp2', 'potion_hp3', 'oil_fire', 'oil_frost', 'antidote'], gear: [['sword'], ['axe'], ['mace'], ['polearm'], ['shield'], ['bow'], ['crossbow'], ['plate_chest'], ['leather_chest'], ['cloth_chest']], fine: true };
 SHOPS.royal_kitchen = { name: 'Kitchens & Brewhouse', stock: ['bread', 'royal_mead', 'kings_pie', 'grilled_fish'], gear: [] };
 SHOPS.court_mage = { name: 'Court Mage', stock: ['potion_mp1', 'potion_mp2', 'oil_fire', 'oil_frost', 'holy_water'], gear: [['staff'], ['wand'], ['tome']], fine: true };
 // ---- the Library & Chancery: lore books. Some deeper boss hints; the restricted
@@ -1276,19 +1283,19 @@ function inCastle(m, px, py, pad = 0) { return m.id === 'world' && !!m.castle &&
 function zoneDist(dx, dy) { const d0 = Math.hypot(dx, dy); if (dy >= -CFG.TOWN_RADIUS) return d0; const w = clamp(1 - (Math.abs(dx) - 26) / 8, 0, 1); if (!w) return d0; return Math.hypot(dx, dy + Math.min(22, -CFG.TOWN_RADIUS - dy) * w); }
 const CASTLE_BUILDINGS = [
   // outer bailey (open to everyone)
-  { id: 'c_barracks', name: 'Royal Barracks & Armory', x: -24, y: -41, w: 8, h: 4, door: 's', roof: '#4a5a7a', services: ['shop:armory', 'royal:barracks'] },
-  { id: 'c_stables', name: 'Royal Stables', x: -15, y: -41, w: 7, h: 4, door: 's', roof: '#7a5a3a', services: ['royal:stables'] },
-  { id: 'c_mews', name: 'Mews & Kennels', x: -7, y: -41, w: 4, h: 3, door: 's', roof: '#6a6a4a', services: ['royal:mews'] },
-  { id: 'c_forge', name: 'Royal Forge', x: 3, y: -41, w: 6, h: 4, door: 's', roof: '#4a4a52', services: ['shop:smith', 'repair', 'royal:forge'] },
-  { id: 'c_kitchens', name: 'Kitchens & Brewhouse', x: 11, y: -41, w: 7, h: 4, door: 's', roof: '#8a5a3a', services: ['shop:royal_kitchen', 'royal:kitchens'] },
-  { id: 'c_granary', name: 'Royal Granary', x: 20, y: -41, w: 4, h: 4, door: 's', roof: '#a08a4a', services: ['royal:granary'] },
+  { id: 'c_barracks', name: 'Royal Barracks & Armory', x: -24, y: -41, w: 8, h: 4, door: 's', roof: '#4a5a7a', services: ['shop:armory', 'royal:barracks'], interior: 'barracks', walkIn: true },
+  { id: 'c_stables', name: 'Royal Stables', x: -15, y: -41, w: 7, h: 4, door: 's', roof: '#7a5a3a', services: ['royal:stables'], interior: 'stables', walkIn: true },
+  { id: 'c_mews', name: 'Mews & Kennels', x: -7, y: -41, w: 4, h: 3, door: 's', roof: '#6a6a4a', services: ['royal:mews'], interior: 'mews', walkIn: true },
+  { id: 'c_forge', name: 'Royal Forge', x: 3, y: -41, w: 6, h: 4, door: 's', roof: '#4a4a52', services: ['shop:smith', 'repair', 'royal:forge'], interior: 'forge', walkIn: true },
+  { id: 'c_kitchens', name: 'Kitchens & Brewhouse', x: 11, y: -41, w: 7, h: 4, door: 's', roof: '#8a5a3a', services: ['shop:royal_kitchen', 'royal:kitchens'], interior: 'kitchens', walkIn: true },
+  { id: 'c_granary', name: 'Royal Granary', x: 20, y: -41, w: 4, h: 4, door: 's', roof: '#a08a4a', services: ['royal:granary'], interior: 'granary', walkIn: true },
   // inner bailey (Inner Bailey Pass)
   { id: 'c_greathall', name: 'Great Hall', x: -23, y: -57, w: 12, h: 6, door: 's', roof: '#6a3a3a', inner: true, services: ['royal:greathall'], interior: 'greathall' },
   { id: 'c_keep', name: 'The Keep', x: -7, y: -58, w: 15, h: 8, door: 's', roof: '#4a4a5a', inner: true, keep: true, services: ['royal:keep'], interior: 'keep' },
-  { id: 'c_chapel', name: 'Royal Chapel', x: 11, y: -57, w: 7, h: 6, door: 's', roof: '#d8d0c0', inner: true, services: ['shop:chapel', 'royal:chapel'] },
+  { id: 'c_chapel', name: 'Royal Chapel', x: 11, y: -57, w: 7, h: 6, door: 's', roof: '#d8d0c0', inner: true, services: ['shop:chapel', 'royal:chapel'], interior: 'chapel', walkIn: true },
   { id: 'c_tower', name: 'Mage Tower', x: 20, y: -57, w: 4, h: 5, door: 's', roof: '#4a3a8a', tower: true, inner: true, services: ['shop:court_mage', 'royal:tower'], interior: 'magetower' },
-  { id: 'c_library', name: 'Library & Chancery', x: -23, y: -48, w: 9, h: 4, door: 'e', roof: '#5a4a6a', inner: true, services: ['royal:library'] },
-  { id: 'c_lodgings', name: 'Guest Lodgings', x: 15, y: -48, w: 9, h: 4, door: 'w', roof: '#7a4a5a', inner: true, services: ['royal:lodgings'] },
+  { id: 'c_library', name: 'Library & Chancery', x: -23, y: -48, w: 9, h: 4, door: 'e', roof: '#5a4a6a', inner: true, services: ['royal:library'], interior: 'library', walkIn: true },
+  { id: 'c_lodgings', name: 'Guest Lodgings', x: 15, y: -48, w: 9, h: 4, door: 'w', roof: '#7a4a5a', inner: true, services: ['royal:lodgings'], interior: 'lodgings', walkIn: true },
 ];
 function buildCastle(m, cx, cy) {
   const C = CASTLE, S = (x, y, t) => m.set(cx + x, cy + y, t), O = o => m.addObj(Object.assign(o, { x: cx + o.x, y: cy + o.y }));
@@ -1420,16 +1427,138 @@ const INTERIOR_LAYOUTS = {
     "###############E################",
   ],
 };
+// v1.6: walk-in interiors for the rest of the castle
+Object.assign(INTERIOR_LAYOUTS, {
+  barracks: [
+    "###################",
+    "#rrr,,,,,K,,,,,rrr#",
+    "#,,,,,,,,,,,,,,,,,#",
+    "#,d,,,d,,,,,,B,B,B#",
+    "#,,,,,,,,,,,,,,,,,#",
+    "#,d,,,d,,,,,,B,B,B#",
+    "#,,,,,,,,,,,,,,,,,#",
+    "#x,,,,,,,S,,,,,,,x#",
+    "#########E#########",
+  ],
+  stables: [
+    "#####################",
+    "#H.H.H.H.H.H.H.H.yyy#",
+    "#...................#",
+    "#...................#",
+    "#y.......K.........x#",
+    "#...................#",
+    "#H.H.H.H.....H.H.H.H#",
+    "#.........S.........#",
+    "##########E##########",
+  ],
+  mews: [
+    "#################",
+    "#P.P.P.P.P.P.P.P#",
+    "#...............#",
+    "#.......K.......#",
+    "#...............#",
+    "#n.n.n.....n.n.n#",
+    "#.......S.......#",
+    "########E########",
+  ],
+  forge: [
+    "###################",
+    "#ff,,,,,,,,,,,,,ff#",
+    "#,,,,,,,,,,,,,,,,,#",
+    "#,,A,,,,,,K,,,,A,,#",
+    "#,,,,,,,,,,,,,,,,,#",
+    "#rr,,,,,,,,,,,,,xx#",
+    "#,,,,,,,,S,,,,,,,,#",
+    "#########E#########",
+  ],
+  kitchens: [
+    "###################",
+    "#OO..MM....hh..xxx#",
+    "#.................#",
+    "#..TTTT.....TTTT..#",
+    "#.................#",
+    "#.......K.........#",
+    "#..TTTT.....TTTT..#",
+    "#........S........#",
+    "#########E#########",
+  ],
+  granary: [
+    "###############",
+    "#qqqqq...qqqqq#",
+    "#.............#",
+    "#qq....K....qq#",
+    "#.............#",
+    "#qq.........qq#",
+    "#......S......#",
+    "#######E#######",
+  ],
+  chapel: [
+    "#################",
+    "#l......L......l#",
+    "#.......=.......#",
+    "#ww.ww..=..ww.ww#",
+    "#.......=.......#",
+    "#ww.ww..=..ww.ww#",
+    "#.......=.......#",
+    "#ww.ww..=..ww.ww#",
+    "#K......=......l#",
+    "#.......S.......#",
+    "########E########",
+  ],
+  library: [
+    "###################",
+    "#bbbbbbb...bbbbbbb#",
+    "#.................#",
+    "#.bb.bb.....bb.bb.#",
+    "#.................#",
+    "#.bb.bb..K..bb.bb.#",
+    "#.................#",
+    "#.TT...........TT.#",
+    "#........S........#",
+    "#########E#########",
+  ],
+  lodgings: [
+    "###################",
+    "#B..B..B...B..B..B#",
+    "#.................#",
+    "#.................#",
+    "#xx.....K.....hh..#",
+    "#..TT.........TT..#",
+    "#........S........#",
+    "#########E#########",
+  ]
+});
 const INTERIOR_LEGEND = { '#': T.SWALL, '.': T.FLOOR, ',': T.SFLOOR, '=': T.CARPET, s: T.SAND, g: T.GRASS, F: T.FENCE, ' ': T.VOID };
 // char -> [kind, name, solid]. Kinds with an INTERIOR_ACTIONS handler can be clicked.
 const INTERIOR_OBJS = { T: ['table', 'Table', 1], h: ['hearth', 'Hearth', 1], l: ['candles', 'Candelabra', 1], t: ['throne', 'Throne', 1], b: ['shelf', 'Bookshelf', 1], c: ['coffer', 'Royal Coffer', 1],
-  B: ['bed', 'Bed', 1], '|': ['bars', 'Iron Bars', 1], p: ['prisoner', 'Prisoner', 1], a: ['lectern', 'Arcane Lectern', 1], x: ['crate', 'Barrels', 1], o: ['circle', 'Arcane Circle', 0], k: ['desk', 'Counting Desk', 1], '^': ['stairs', 'Stairs', 0] };
+  B: ['bed', 'Bed', 1], '|': ['bars', 'Iron Bars', 1], p: ['prisoner', 'Prisoner', 1], a: ['lectern', 'Arcane Lectern', 1], x: ['crate', 'Barrels', 1], o: ['circle', 'Arcane Circle', 0], k: ['desk', 'Counting Desk', 1], '^': ['stairs', 'Stairs', 0],
+  r: ['rack', 'Weapon Rack', 1], d: ['dummy', 'Training Dummy', 1], H: ['stall', 'Horse Stall', 1], y: ['hay', 'Hay Bales', 1], P: ['perch', 'Falcon Perch', 1], n: ['kennel', 'Kennel', 1],
+  f: ['furnace', 'Furnace', 1], M: ['vat', 'Brewing Vat', 1], q: ['sacks', 'Grain Sacks', 1], w: ['pew', 'Pew', 1], L: ['altar', 'Altar', 1] };
 const INTERIORS = {
   greathall: { name: 'The Great Hall', building: 'c_greathall', need: 1, enter: 'You step into the Great Hall. Banners hang from the rafters and the hearths roar.' },
   keep: { name: 'The Keep', building: 'c_keep', need: 2, enter: 'The guards bow you through. The throne room lies ahead.',
     gates: [{ name: 'the treasury', x0: 1, y0: 1, x1: 7, y1: 8, need: 3 }, { name: 'the royal solar', x0: 29, y0: 1, x1: 35, y1: 8, need: 3 }, { name: 'the cells', x0: 1, y0: 10, x1: 7, y1: 25, need: 3 }, { name: 'the guard room', x0: 29, y0: 10, x1: 35, y1: 25, need: 3 }] },
   magetower: { name: 'The Mage Tower', building: 'c_tower', need: 1, enter: 'Books drift lazily between the shelves. The air tingles.' },
   lists: { name: 'The King\'s Lists', building: null, need: 0, arena: true, enter: 'The crowd roars as you step onto the sand.' },
+  // v1.6 walk-ins: each has a staff member who opens the building's old door menu
+  barracks: { name: 'Royal Barracks & Armory', building: 'c_barracks', need: 0, enter: 'Racks of spears and the smell of oiled leather. Off-duty guards drill at the dummies.',
+    staff: { name: 'Quartermaster Gilda Hart', race: 'dwarf', color: '#4a5a7a', hair: '#a04a20', line: 'Armory\'s open. And if you want to sweat, the dummies don\'t hit back.' } },
+  stables: { name: 'Royal Stables', building: 'c_stables', need: 0, enter: 'Warm straw and the snort of fine horses.',
+    staff: { name: 'Stablehand Pip', race: 'halfling', color: '#7a5a3a', hair: '#c8a060', line: 'Mind the grey, she bites. Looking to buy? The Marshal sets the prices, I just muck out.' } },
+  mews: { name: 'Mews & Kennels', building: 'c_mews', need: 0, enter: 'Hooded falcons shift on their perches. Somewhere a hound thumps its tail.',
+    staff: { name: 'Kennel Lad Corin', race: 'human', color: '#5a6a3a', hair: '#3a2a1a', line: 'Hounds are mine to sell. Falcons are Wren\'s; she\'s fussy about who gets one.' } },
+  forge: { name: 'Royal Forge', building: 'c_forge', need: 0, enter: 'The heat hits you like a wall. Hammers ring on the royal anvils.',
+    staff: { name: 'Royal Smith Torvald', race: 'dwarf', color: '#4a4a52', hair: '#222', line: 'Steel for sale, repairs while you wait. The Royal Anvil\'s there if you\'ve the skill.' } },
+  kitchens: { name: 'Kitchens & Brewhouse', building: 'c_kitchens', need: 0, enter: 'Steam, shouting, and the smell of fresh bread.',
+    staff: { name: 'Scullion Maddy', race: 'human', color: '#e8e0d0', hair: '#8a3a1a', line: 'Out of the way of the pots, love. Hungry? I can sell you something.' } },
+  granary: { name: 'Royal Granary', building: 'c_granary', need: 0, enter: 'Dusty sacks of grain stacked to the rafters.',
+    staff: { name: 'Granary Clerk Osric', race: 'halfling', color: '#a08a4a', hair: '#ccc', line: 'The Crown pays better than the market for good crops. Got any?' } },
+  chapel: { name: 'The Royal Chapel', building: 'c_chapel', need: 1, enter: 'Candlelight on gold leaf. The chapel is hushed.',
+    staff: { name: 'Sister Elowen', race: 'elf', color: '#d8d0b0', hair: '#e8d090', line: 'Peace be with you. Holy water, a blessing, or just a quiet moment?' } },
+  library: { name: 'Library & Chancery', building: 'c_library', need: 1, enter: 'Shelves to the ceiling. A clerk shushes you before you say anything.',
+    staff: { name: 'Archivist Benedikt', race: 'human', color: '#5a4a6a', hair: '#888', line: 'The Roll of Honor is kept here, and every book on the realm. Do keep your voice down.' } },
+  lodgings: { name: 'Guest Lodgings', building: 'c_lodgings', need: 1, enter: 'Clean beds and a crackling hearth, courtesy of the Crown.',
+    staff: { name: 'Housekeeper Nell', race: 'human', color: '#7a4a5a', hair: '#5a3a20', line: 'A bed for the night? The Crown pays, dear. Just don\'t track mud in.' } },
 };
 function genInterior(id) {
   const S = INTERIORS[id], rows = INTERIOR_LAYOUTS[id], H = rows.length, W = rows[0].length, m = new GameMap(id, W, H);
@@ -1440,9 +1569,11 @@ function genInterior(id) {
     if (t === undefined) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => (rows[y + b] || '')[x + a]).filter(c => c && floors.includes(c)); t = INTERIOR_LEGEND[nb[0] || '.']; }
     m.set(x, y, t);
     if (ch === 'S') m.spawn = { x: x + 0.5, y: y + 0.5 };
+    else if (ch === 'K' && S.staff) m.addObj({ type: 'decor', kind: 'staff', x, y, name: S.staff.name, solid: true, staff: S.staff });
+    else if (ch === 'A' || ch === 'O') { const st = ch === 'A' ? 'royal_anvil' : 'stove'; m.addObj({ type: 'station', station: st, job: ch === 'A' ? STATIONS.royal_anvil : 'cook', x, y, name: ch === 'A' ? STATION_NAMES.royal_anvil : 'Royal Kitchen Stove', solid: true }); }
     else if (ch === 'E') { m.set(x, y, T.SFLOOR); m.addObj({ type: 'portal', x, y, to: 'world', name: 'Leave', solid: true, exit: true }); }
     else if (INTERIOR_OBJS[ch]) { const [kind, name, solid] = INTERIOR_OBJS[ch]; m.addObj({ type: 'decor', kind, x, y, name, solid: !!solid });
-      if (kind === 'hearth' || kind === 'candles') m.lights.push({ x: (x + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: kind === 'hearth' ? 220 : 150, torch: true }); }
+      if (kind === 'hearth' || kind === 'candles' || kind === 'furnace') m.lights.push({ x: (x + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: kind === 'hearth' ? 220 : 150, torch: true }); }
   }
   m.gates = (S.gates || []).map(g => Object.assign({}, g));
   return m;
@@ -1496,7 +1627,7 @@ function recalc(P) {
   P.goldFind = gearStat(P, 'gold');
   const w = P.equip.weapon && P.equip.weapon.dur > 0 ? P.equip.weapon : null;
   const b = w ? EQUIP_BASES[w.base] : null;
-  P.wpn = w ? { dmg: w.dmg, speed: w.speed, melee: b.melee, range: b.range, type: w.dtype, stat: b.stat, proj: b.proj } : { dmg: [2, 4], speed: 1.4, melee: true, range: 34, type: 'physical', stat: 'str' };
+  P.wpn = w ? { dmg: w.dmg, speed: w.speed, melee: b.melee, range: b.range, type: w.dtype, stat: b.stat, proj: b.proj, sweep: b.sweep || 0 } : { dmg: [2, 4], speed: 1.4, melee: true, range: 34, type: 'physical', stat: 'str' };
   P.hp = Math.min(P.hp, P.maxHp); P.mana = Math.min(P.mana, P.maxMana);
 }
 function typeBonus(P, type) { const k = { fire: 'firePct', frost: 'frostPct', holy: 'holyPct', physical: 'physPct' }[type]; return k ? gearStat(P, k) : 0; }
@@ -2208,8 +2339,10 @@ function pickLeisure(n, m, act) {
 function npcGoTo(n, m, tx, ty) {
   n.dest = [tx, ty]; n.path = findPath(m, Math.floor(n.x / CFG.TILE), Math.floor(n.y / CFG.TILE), tx, ty, 9000);
   if (!n.path) n.path = [[tx, ty]];
-  if (!n.path.length) { n.path = null; n.state = n.act === 'sleep' ? 'sleep' : 'busy'; n.waitT = n.task ? n.task.dur : 10; if (n.act === 'sleep') n.hidden = true; }
+  if (!n.path.length) { n.path = null; n.state = n.act === 'sleep' ? 'sleep' : 'busy'; n.waitT = n.task ? n.task.dur : 10; if (n.act === 'sleep') { n.hidden = true; npcFadeOut(n); } }
 }
+// v1.6: people fade through doorways instead of popping in and out
+function npcFadeOut(n) { if ((n.map || 'world') !== 'world') return; (G.fades = G.fades || []).push({ n, x: n.x, y: n.y, t: 0.6 }); if (G.fades.length > 30) G.fades.shift(); }
 function updateNpc(n, m, dt) {
   if (n.withPlayer) { n.hidden = true; return; } // away as the player's companion
   if (n.hitFlash > 0) n.hitFlash -= dt;
@@ -2232,7 +2365,7 @@ function updateNpc(n, m, dt) {
   if (n.state === 'flee') { n.fleeT = (n.fleeT || 6) - dt; if (!n.path) npcGoTo(n, m, n.home.outX, n.home.outY); if (n.fleeT <= 0) { n.state = 'idle'; n.fleeT = 6; n.act = null; } }
   const want = npcDesired(n);
   if (n.state !== 'flee' && (n.act !== want)) {
-    n.act = want; n.hidden = false; n.state = 'commute'; n.task = null;
+    n.act = want; if (n.hidden) n.fadeIn = 0.5; n.hidden = false; n.state = 'commute'; n.task = null;
     if (want === 'sleep') { npcGoTo(n, m, n.home.outX, n.home.outY); }
     else if (want === 'work') { n.task = pickWorkSpot(n, m); npcGoTo(n, m, n.task.tx, n.task.ty); }
     else { n.task = pickLeisure(n, m, want); npcGoTo(n, m, n.task.tx, n.task.ty); }
@@ -2243,7 +2376,7 @@ function updateNpc(n, m, dt) {
     const d = dist(n.x, n.y, wx, wy); const spd = n.speed * (n.state === 'flee' ? 1.8 : 1) * dt;
     if (d <= spd) { n.x = wx; n.y = wy; n.path.shift(); } else { n.x += (wx - n.x) / d * spd; n.y += (wy - n.y) / d * spd; n.facing = Math.atan2(wy - n.y, wx - n.x); }
     n.moving = true;
-    if (!n.path.length) { n.path = null; n.state = n.act === 'sleep' ? 'sleep' : 'busy'; n.waitT = n.task ? n.task.dur : 10; if (n.act === 'sleep') n.hidden = true; }
+    if (!n.path.length) { n.path = null; n.state = n.act === 'sleep' ? 'sleep' : 'busy'; n.waitT = n.task ? n.task.dur : 10; if (n.act === 'sleep') { n.hidden = true; npcFadeOut(n); } }
   } else n.moving = false;
   if (n.state === 'busy') {
     n.waitT -= dt; n.workAnim = (n.workAnim || 0) + dt;
@@ -2440,7 +2573,7 @@ const COURT_SPOTS = {
   hall_king: { map: 'greathall', x: 14, y: 2 }, hall_queen: { map: 'greathall', x: 16, y: 2 }, hall_steward: { map: 'greathall', x: 11, y: 2 }, hall_constable: { map: 'greathall', x: 19, y: 2 },
   hall_mage: { map: 'greathall', x: 21, y: 2 }, hall_chaplain: { map: 'greathall', x: 9, y: 2 }, hall_treasurer: { map: 'greathall', x: 23, y: 2 }, hall_cook: { map: 'greathall', x: 3, y: 14 },
   hall_marshal: { map: 'greathall', x: 5, y: 7 }, hall_falconer: { map: 'greathall', x: 8, y: 7 }, hall_porter: { map: 'greathall', x: 22, y: 13 },
-  tower_mage: { map: 'magetower', x: 7, y: 4 }, sleep_tower: { map: 'magetower', x: 2, y: 4, hide: true },
+  tower_mage: { map: 'magetower', x: 7, y: 4 }, chapel_altar: { map: 'chapel', x: 7, y: 2 }, kitchen_inside: { map: 'kitchens', x: 4, y: 2 }, stables_inside: { map: 'stables', x: 5, y: 3 }, mews_inside: { map: 'mews', x: 4, y: 3 }, sleep_tower: { map: 'magetower', x: 2, y: 4, hide: true },
 };
 // cid, name, title, race, look, quest job, schedule [[hour, spot]...], spot at feasts
 const COURT_DEFS = [
@@ -2457,13 +2590,13 @@ const COURT_DEFS = [
   { cid: 'courtmage', name: 'Magistra Isolde Wynter', title: 'Court Mage', race: 'elf', color: '#4a3a8a', hair: '#ddd', qjob: 'alchemist', level: 36,
     sched: [[0, 'sleep_tower'], [8, 'tower_mage'], [15, 'tower_front'], [17, 'tower_mage'], [19, 'hall_mage'], [21, 'tower_mage'], [23, 'sleep_tower']], feast: 'hall_mage' },
   { cid: 'chaplain', name: 'Father Anselm', title: 'Royal Chaplain', race: 'human', color: '#d8d0b0', hair: '#aaa', qjob: 'priest', level: 24,
-    sched: [[0, 'sleep_chapel'], [6, 'chapel_front'], [12, 'hall_chaplain'], [13, 'chapel_front'], [19, 'hall_chaplain'], [21, 'sleep_chapel']], feast: 'hall_chaplain' },
+    sched: [[0, 'sleep_chapel'], [6, 'chapel_front'], [12, 'hall_chaplain'], [13, 'chapel_altar'], [19, 'hall_chaplain'], [21, 'sleep_chapel']], feast: 'hall_chaplain' },
   { cid: 'headcook', name: 'Brannagh Stout', title: 'Head Cook', race: 'dwarf', color: '#e8e0d0', hair: '#a04a20', qjob: 'cook', level: 14,
-    sched: [[0, 'sleep_kitchens'], [5, 'kitchen_front'], [11, 'hall_cook'], [13, 'kitchen_front'], [18, 'hall_cook'], [21, 'kitchen_front'], [22, 'sleep_kitchens']], feast: 'hall_cook' },
+    sched: [[0, 'sleep_kitchens'], [5, 'kitchen_front'], [11, 'hall_cook'], [13, 'kitchen_inside'], [18, 'hall_cook'], [21, 'kitchen_front'], [22, 'sleep_kitchens']], feast: 'hall_cook' },
   { cid: 'marshal', name: 'Marshal Hollis Brand', title: 'Marshal of the Stables', race: 'orc', color: '#6a4a2a', hair: '#222', qjob: 'hunter', level: 30,
-    sched: [[0, 'sleep_stables'], [6, 'stables_front'], [9, 'tiltyard'], [13, 'stables_front'], [19, 'hall_marshal'], [21, 'sleep_stables']], feast: 'hall_marshal' },
+    sched: [[0, 'sleep_stables'], [6, 'stables_front'], [9, 'tiltyard'], [13, 'stables_inside'], [19, 'hall_marshal'], [21, 'sleep_stables']], feast: 'hall_marshal' },
   { cid: 'falconer', name: 'Wren Ashby', title: 'Falconer & Kennel Master', race: 'elf', color: '#5a6a3a', hair: '#8a5a2a', qjob: 'hunter', level: 20,
-    sched: [[0, 'sleep_mews'], [6, 'mews_front'], [10, 'garden_falconer'], [13, 'mews_front'], [19, 'hall_falconer'], [21, 'sleep_mews']], feast: 'hall_falconer' },
+    sched: [[0, 'sleep_mews'], [6, 'mews_front'], [10, 'garden_falconer'], [13, 'mews_inside'], [19, 'hall_falconer'], [21, 'sleep_mews']], feast: 'hall_falconer' },
   { cid: 'porter', name: 'Old Tobin', title: 'Porter of the Gate', race: 'halfling', color: '#7a5a4a', hair: '#ccc', qjob: 'woodcutter', level: 10,
     sched: [[0, 'gate_porter']], feast: 'hall_porter' },
 ];
@@ -2492,13 +2625,13 @@ function courtScheduleKey(n) { const h = hour(); if (feastNight() && n.feast) re
 function courtDoor(mapId) { const b = buildingById(INTERIORS[mapId].building); return [b.outX, b.outY]; }
 function courtPath(n, tx, ty) { const w = G.maps.world; n.path = findPath(w, Math.floor(n.x / CFG.TILE), Math.floor(n.y / CFG.TILE), tx, ty, 12000) || [[tx, ty]]; if (!n.path.length) n.path = null; }
 function courtTravel(n, sp) {
-  n.hidden = false; n.dest = sp; n.travelT = 0; n.state = 'commute';
+  if (n.hidden || n.map !== 'world') n.fadeIn = 0.5; n.hidden = false; n.dest = sp; n.travelT = 0; n.state = 'commute';
   if (n.map !== 'world') { if (n.map === sp.map) { n.x = (sp.tx + 0.5) * CFG.TILE; n.y = (sp.ty + 0.5) * CFG.TILE; return courtArrive(n); } const [dx, dy] = courtDoor(n.map); n.map = 'world'; n.x = (dx + 0.5) * CFG.TILE; n.y = (dy + 0.5) * CFG.TILE; }
   if (sp.map === 'world') courtPath(n, sp.tx, sp.ty); else { const [dx, dy] = courtDoor(sp.map); courtPath(n, dx, dy); }
   if (!n.path) courtArrive(n);
 }
 function courtArrive(n) { const sp = n.dest; n.path = null; n.travelT = undefined; n.state = 'busy'; n.moving = false;
-  if (!sp) return; n.map = sp.map; n.x = (sp.tx + 0.5) * CFG.TILE; n.y = (sp.ty + 0.5) * CFG.TILE; n.hidden = !!sp.hide; }
+  if (!sp) return; const was = n.map, vis = !n.hidden; if (was === 'world' && vis && (sp.map !== 'world' || sp.hide)) npcFadeOut(n); n.map = sp.map; n.x = (sp.tx + 0.5) * CFG.TILE; n.y = (sp.ty + 0.5) * CFG.TILE; n.hidden = !!sp.hide; if (!n.hidden && (was !== n.map || !vis)) n.fadeIn = 0.5; }
 function courtSnap(n) { n.goal = courtScheduleKey(n); n.dest = courtSpot(n.goal); courtArrive(n); }
 function updateCourt(n, dt) {
   if (n.withPlayer) { n.hidden = true; return; }
@@ -2610,6 +2743,19 @@ const INTERIOR_ACTIONS = {
   shelf: o => UI.library(),
   throne: o => log('The throne of Hearthvale. You decide not to sit in it.', 'dim'),
   desk: o => { const n = (G.court || []).find(x => x.cid === 'treasurer' && x.map === curMap().id && !x.hidden); return n ? UI.npc(n) : log('The Treasurer\'s counting desk. Ledgers, wax and a very large lock.', 'dim'); },
+  staff: o => UI.building(buildingById(INTERIORS[curMap().id].building), o.staff),
+  rack: o => curMap().id === 'barracks' ? UI.shop('armory') : log('A rack of tools.', 'dim'),
+  dummy: o => UI.building(buildingById('c_barracks'), INTERIORS.barracks.staff),
+  stall: o => { const h = G.player.horses || []; log(h.length ? `${pick(h).name} would like an apple. (Pick your riding horse in the Party panel, K.)` : 'A fine horse looks you over. Marshal Hollis Brand sells them.', 'dim'); if (!h.length) UI.horseShop(); },
+  hay: o => log('Sweet-smelling hay.', 'dim'),
+  perch: o => { const n = (G.court || []).find(x => x.cid === 'falconer' && x.map === curMap().id && !x.hidden); if (n) return UI.npc(n); log(`A hooded falcon. Wren Ashby sells trained falcons (${PET_DEFS.falcon.price}g); find her here in the afternoon or in the bailey.`, 'dim'); },
+  kennel: o => UI.building(buildingById('c_mews'), INTERIORS.mews.staff),
+  furnace: o => log('The furnace roars. Best not touch.', 'dim'),
+  vat: o => log('Royal mead, slowly bubbling. The brewer glares at you.', 'dim'),
+  sacks: o => UI.building(buildingById('c_granary'), INTERIORS.granary.staff),
+  pew: o => log('You sit a moment in the quiet.', 'dim'),
+  altar: o => UI.building(buildingById('c_chapel'), INTERIORS.chapel.staff),
+  bed: o => curMap().id === 'lodgings' ? UI.building(buildingById('c_lodgings'), INTERIORS.lodgings.staff) : log(curMap().id === 'barracks' ? 'A guard\'s bunk, neatly made.' : 'A comfortable bed.', 'dim'),
   lectern: o => { const R = royal(), P = G.player; if (R.lecternDay === gameDay()) return log('The lectern\'s glow has faded for today.', 'dim'); R.lecternDay = gameDay(); addBuff(P, { id: 'arcane', dur: 600, stats: { int: 6 }, addDmg: { arcane: 0.1 } }); log('You read the glowing page. Arcane Insight: +6 Int and +10% arcane damage for 10 min.', 'gold'); },
 };
 // ---- building services in the castle (door menus) ----
@@ -2742,9 +2888,13 @@ function updateNodes(m, dt) { for (const o of m.objects) if (o.type === 'node' &
 // ---- crafting ----
 function recipeOutName(r) { return r.out.item ? ITEMS[r.out.item].name + (r.out.qty > 1 ? ' x' + r.out.qty : '') : (r.out.relic ? (r.out.royal ? '♛ Royal ' : '★ ') + RELIC_BY_ID[r.out.relic].prefix : materialName(r.out.equip, r.out.tier)) + ' ' + EQUIP_BASES[r.out.equip].name; }
 function canCraft(r) { const P = G.player; return r.inputs.every(([id, q]) => invCount(P.inv, id) >= q); }
+// crafting needs the matching station within reach (town, castle or home)
+function nearStation(st) { const P = G.player, m = curMap(), R = 3.5 * CFG.TILE; return m.objects.find(o => o.type === 'station' && o.station === st && dist((o.x + 0.5) * CFG.TILE, (o.y + 0.5) * CFG.TILE, P.x, P.y) < R) || null; }
 function startCraft(r, count) {
   const P = G.player; if (!hasJob(r.job)) return needJobMsg(r.job);
   if (jobRank(P, r.job) < r.rank) return log(`Requires ${JOBS[r.job].name} rank ${r.rank}.`, 'warn');
+  const so = nearStation(r.station); if (!so) return log(`You need to be at a ${STATION_NAMES[r.station] || 'crafting station'} to craft this.`, 'warn');
+  if (so.home && r.rank > CFG.HOME_STATION_MAX_RANK) return log(`Home stations handle recipes up to rank ${CFG.HOME_STATION_MAX_RANK}. Use a town or Royal station for this one.`, 'warn');
   if (!canCraft(r)) return log('Missing materials.', 'warn');
   P.channel = { kind: 'craft', recipe: r, t: 0, dur: Math.max(0.6, r.time - jobRank(P, r.job) * 0.01), left: count, label: 'Crafting ' + recipeOutName(r) };
 }
@@ -2891,7 +3041,7 @@ const UI = {
     const root = $('#panel');
     this.bindGrid(root, 'inv', P.inv, (i, it, e) => {
       if (!it) return; if (e.shiftKey) { return UI.choose('Drop item?', `Drop <b>${esc(itemName(it))}</b>${it.qty > 1 ? ' x' + it.qty : ''}? It will be gone for good.`, [{ label: 'Drop it', danger: true, fn: () => { P.inv[i] = null; UI.inv(); } }], () => UI.inv()); }
-      if (it.kind === 'equip') equipItem(i); else if (ITEMS[it.id].type === 'note') return UI.dialog(ITEMS[it.id].name, `<div class="dlg-line">${esc(ITEMS[it.id].text)}</div>`, [{ label: 'Close', fn: () => UI.inv() }]); else if (ITEMS[it.id].type === 'consumable') { const id = it.id; return UI.choose(ITEMS[id].name, esc(ITEMS[id].desc || ''), [{ label: 'Use now', fn: () => { useConsumable(P, id); UI.inv(); } }].concat([0, 1, 2, 3].map(k => ({ label: 'Put on quick slot ' + (k + 1), sub: 'now: ' + (P.quick[k] ? ITEMS[P.quick[k]].name : 'empty'), fn: () => { P.quick[k] = id; UI.dirty = true; UI.inv(); } }))), () => UI.inv()); }
+      if (it.kind === 'equip') equipItem(i); else if (ITEMS[it.id].type === 'key') return useHouseKey(); else if (ITEMS[it.id].type === 'furniture') return log('Furniture: go home and click an empty spot to place it.', 'dim'); else if (ITEMS[it.id].type === 'note') return UI.dialog(ITEMS[it.id].name, `<div class="dlg-line">${esc(ITEMS[it.id].text)}</div>`, [{ label: 'Close', fn: () => UI.inv() }]); else if (ITEMS[it.id].type === 'consumable') { const id = it.id; return UI.choose(ITEMS[id].name, esc(ITEMS[id].desc || ''), [{ label: 'Use now', fn: () => { useConsumable(P, id); UI.inv(); } }].concat([0, 1, 2, 3].map(k => ({ label: 'Put on quick slot ' + (k + 1), sub: 'now: ' + (P.quick[k] ? ITEMS[P.quick[k]].name : 'empty'), fn: () => { P.quick[k] = id; UI.dirty = true; UI.inv(); } }))), () => UI.inv()); }
       this.inv();
     }, (i, it) => { if (!it) return; if (it.kind === 'equip') equipItem(i); else useConsumable(P, it.id); this.inv(); });
     this.bindGrid(root, 'eq', P.equip, (s) => { unequip(s); this.inv(); }, (s) => { unequip(s); this.inv(); });
@@ -2937,24 +3087,41 @@ const UI = {
   menu() {
     const slots = [1, 2, 3].map(s => { const info = saveInfo(s); return `<div class="saverow"><b>Slot ${s}</b> <span class="small dim">${info ? esc(info) : 'empty'}</span> <button onclick="saveGame(${s});UI.menu()">Save</button> ${info ? `<button onclick="UI.choose('Load slot ${s}?','Unsaved progress since the last save will be lost.',[{label:'Load slot ${s}',fn:()=>loadGame(${s})}],()=>UI.menu())">Load</button>` : ''}</div>`; }).join('');
     this.show('menu', 'Menu (paused)', `<button class="big" onclick="UI.close()">Resume</button>${slots}
-      <div class="row"><button onclick="UI.exportSave()">Export save</button> <button onclick="UI.importSave()">Import save</button> <button onclick="toggleSound()">Sound: ${G.sound ? 'on' : 'off'}</button> <button onclick="UI.help()">Controls</button> <button onclick="UI.choose('Quit to title?','Your game is saved first.',[{label:'Save & quit',fn:()=>{saveGame(G.slot);location.reload()}},{label:'Quit without saving',danger:true,fn:()=>location.reload()}],()=>UI.menu())">Quit to title</button> <button onclick="UI.toggleChat()">Chat log (L)</button></div>
-      <div class="dim small">Autosaves to slot ${G.slot} every ${CFG.AUTOSAVE_SEC}s and when you rest or change area. Saves live in this browser; use Export to back up.</div>`);
+      <div class="row"><button onclick="UI.exportSave()">⬇ Export save</button> <button onclick="UI.importSave()">⬆ Import save</button> <button onclick="UI.backups()">🗂 Backups</button> <button onclick="UI.close();startTutorial()">🧭 Guided tour</button> <button onclick="toggleSound()">Sound: ${G.sound ? 'on' : 'off'}</button> <button onclick="UI.help()">Controls</button> <button onclick="UI.choose('Quit to title?','Your game is saved first.',[{label:'Save & quit',fn:()=>{saveGame(G.slot);location.reload()}},{label:'Quit without saving',danger:true,fn:()=>location.reload()}],()=>UI.menu())">Quit to title</button> <button onclick="UI.toggleChat()">Chat log (L)</button></div>
+      <div class="dim small">Autosaves to slot ${G.slot} every ${CFG.AUTOSAVE_SEC}s and when you rest or change area. Saves live in this browser; use Export to download a save file (and share it).</div>`);
     G.paused = true;
   },
   help() { this.show('help', 'Controls', HELP_HTML); G.paused = true; },
-  exportSave() { const txt = exportSaveText(); this.show('io', 'Export save', `<div class="small">Copy this text somewhere safe. Import it later to restore.</div><textarea id="io" readonly>${txt}</textarea><button onclick="document.querySelector('#io').select();document.execCommand('copy')">Copy</button> <button onclick="UI.downloadSave()">Download file</button>`); G.paused = true; },
-  downloadSave() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportSaveText()], { type: 'text/plain' })); a.download = 'hearthvale-save-' + G.player.name + '.txt'; a.click(); },
-  importSave() { this.show('io', 'Import save', `<div class="small">Paste exported save text, then choose a slot to import into.</div><textarea id="io"></textarea>${[1, 2, 3].map(s => `<button onclick="importSaveText(document.querySelector('#io').value, ${s})">Import to slot ${s}</button>`).join(' ')}`); G.paused = true; },
+  exportSave() { this.show('io', 'Export save', `<div>Download your save as a file. Keep it as a backup, or send it to a friend: they can load it with <b>Import save</b> on any computer (also on the website).</div>
+      <button class="big" onclick="downloadSaveFile()">⬇ Download save file</button><div class="small dim">${esc(saveFileName())}</div>
+      <details><summary class="small">Or copy it as text</summary><textarea id="io" readonly>${exportSaveText()}</textarea><button onclick="document.querySelector('#io').select();document.execCommand('copy')">Copy</button></details>
+      <button onclick="UI.menu()">Back</button>`); G.paused = true; },
+  downloadSave() { downloadSaveFile(); },
+  importSave() { this.show('io', 'Import save', `<div>Choose a save file (.json, or an old .txt), or paste save text below.</div>
+      <input type="file" id="iofile" accept=".json,.txt,application/json,text/plain"> <div id="iomsg" class="small"></div>
+      <textarea id="io" placeholder="...or paste save text here"></textarea><button onclick="UI.importPreview(document.querySelector('#io').value)">Check pasted text</button> <button onclick="UI.menu()">Back</button>`); G.paused = true;
+    $('#iofile').onchange = e => { const f = e.target.files[0]; if (!f) return; if (f.size > 5e6) return UI.importPreview(''); const rd = new FileReader(); rd.onload = () => UI.importPreview(String(rd.result)); rd.onerror = () => { $('#iomsg').innerHTML = '<span class="bad">Could not read that file.</span>'; }; rd.readAsText(f); }; },
+  importPreview(txt) { const r = parseSaveInput(txt); this._imp = r;
+    if (!r.ok) { const m = $('#iomsg'); if (m && UI.open === 'io') m.innerHTML = `<span class="bad">Can't use this file: ${esc(r.err)}</span>`; else this.dialog('Import save', `<div class="bad">Can't use this file: ${esc(r.err)}</div>`, [{ label: 'Back', fn: () => UI.importSave() }]); return r; }
+    const I = r.info; const btns = [1, 2, 3].map(s => { const cur = saveInfo(s); return { label: `Load into slot ${s}`, sub: cur ? 'replaces: ' + cur : 'empty', fn: () => UI.importConfirm(s) }; });
+    UI.choose('Import save', `<div class="quest"><b>${esc(I.name)}</b> · Level ${I.level} ${esc(I.race)}<br><span class="small">Saved with v${esc(I.v)}${I.savedAt ? ' on ' + new Date(I.savedAt).toLocaleString() : ''}${verOlder(I.v, CFG.VERSION) ? ` · will be updated to v${CFG.VERSION}` : ''}</span></div><div class="small">Pick a slot.</div>`, btns, () => UI.menu()); return r; },
+  importConfirm(s) { const r = this._imp; if (!r || !r.ok) return; const cur = saveInfo(s);
+    if (!cur) return importSaveData(r.d, s);
+    UI.choose(`Overwrite slot ${s}?`, `<div>Slot ${s} has <b>${esc(cur)}</b>. It will be replaced by <b>${esc(r.info.name)}</b> (level ${r.info.level}).</div><div class="small dim">A backup of the old one is kept (Menu → Backups).</div>`, [{ label: `Overwrite slot ${s}`, danger: true, fn: () => importSaveData(r.d, s) }], () => UI.importPreview(JSON.stringify(r.d))); },
+  backups() { const rows = [1, 2, 3].map(s => { const l = getBackups(s); return `<div class="saverow"><b>Slot ${s}</b> ${l.length ? l.map((b, i) => `<div class="small">${new Date(b.at).toLocaleString()} · ${esc(b.name)} Lv ${b.level} · v${esc(b.v || '?')} · <span class="dim">${esc(b.why)}</span> <button data-rs="${s}:${i}">Restore</button></div>`).join('') : '<span class="small dim">no backups yet</span>'}</div>`; }).join('');
+    this.show('io', 'Backups', `<div class="small">The game keeps the last ${CFG.BACKUP_KEEP} backups of each slot (one every ${CFG.BACKUP_EVERY_MIN} minutes of play, plus one before any import or restore). They live in this browser; download a save file to keep one elsewhere.</div>${rows}<button onclick="UI.menu()">Back</button>`); G.paused = true;
+    $('#panel').querySelectorAll('[data-rs]').forEach(el => el.onclick = () => { const [s, i] = el.dataset.rs.split(':').map(Number); const b = getBackups(s)[i]; UI.choose(`Restore slot ${s}?`, `Slot ${s} will be replaced by the backup from ${new Date(b.at).toLocaleString()} (${esc(b.name)}, level ${b.level}). The current slot ${s} is backed up first.`, [{ label: 'Restore', danger: true, fn: () => restoreBackup(s, i) }], () => UI.backups()); }); },
   // ----- dialogs -----
   dialog(title, body, buttons = []) {
     this.show('dialog', esc(title), `<div class="dlg">${body}</div><div class="choices">${buttons.map((b, i) => `<button class="choice" data-b="${i}" ${b.disabled ? 'disabled' : ''} ${b.tt ? `data-tt="${esc(b.tt)}"` : ''}><span class="cn">${i < 9 ? i + 1 : ''}</span><b>${b.label}</b></button>`).join('')}</div>`);
     this._choices = buttons.map(b => ({ disabled: b.disabled, fn: b.fn, keep: true }));
     $('#panel').querySelectorAll('button[data-b]').forEach(el => el.onclick = () => { const b = buttons[+el.dataset.b]; b.fn && b.fn(); });
   },
-  building(b) {
+  building(b, greeter) {
     const P = G.player; if (b.house) return this.dialog('A cozy house', 'Someone lives here. ' + (G.npcs.filter(n => n.home === b).map(n => esc(n.name)).join(', ') || ''), [{ label: 'Leave', fn: () => UI.close() }]);
     const btns = [];
     let body = `<div class="dim">${esc(b.name)}</div>`;
+    if (greeter) body += `<div class="dlg-line"><b>${esc(greeter.name)}:</b> "${esc(greeter.line)}"</div>`;
     for (const s of b.services) {
       const [k, v] = s.split(':');
       if (k === 'shop') btns.push({ label: '🛒 Shop', fn: () => UI.shop(v) });
@@ -2968,6 +3135,7 @@ const UI = {
         else { body += `<div>"${CLASSES[v].desc}${P.classes[v] ? ' Welcome back.' : ' Shall I train you?'}"</div>${P.cls !== 'adventurer' && !P.classes[v] ? '<div class="small dim">Your current class rank is kept. You can switch back any time in town.</div>' : ''}`; btns.push({ label: P.classes[v] ? `Switch to ${CLASSES[v].name}` : `Become a ${CLASSES[v].name}`, fn: () => { learnClass(v); UI.building(b); } }); } }
     }
     for (const s of b.services) { const [k, v] = s.split(':'); if (k === 'royal' && ROYAL_SERVICES[v]) body += ROYAL_SERVICES[v](b, btns); }
+    if (b.interior && b.walkIn && curMap().id === 'world') btns.unshift({ label: '🚪 Go inside', fn: () => enterInterior(b.interior, b) });
     if (b.id === 'chapel') body += `<div class="small">Sister Amaris: "The dead below the old crypt shrug off steel. Fire burns them, and holy light breaks them. Take holy water if you go."</div>`;
     btns.push({ label: 'Leave', fn: () => UI.close() });
     this.dialog(b.name, body, btns);
@@ -3047,8 +3215,8 @@ const UI = {
   craft(st) {
     const P = G.player; this._station = st; const job = STATIONS[st]; const rk = jobRank(P, job);
     const list = RECIPES.filter(r => r.station === st).sort((a, b) => a.rank - b.rank);
-    const rows = list.map((r, i) => { const can = canCraft(r) && rk >= r.rank; const lock = rk < r.rank;
-      return `<div class="rec ${lock ? 'dim' : ''}" data-tt="1" data-ri="${RECIPES.indexOf(r)}"><b>${esc(recipeOutName(r))}</b> <span class="small dim">rank ${r.rank}${r.out.equip ? ' · iLvl ' + r.out.ilvl : ''}</span><br><span class="small">${r.inputs.map(([id, q]) => `<span class="${invCount(P.inv, id) >= q ? '' : 'bad'}">${q}× ${esc(ITEMS[id].name)} (${invCount(P.inv, id)})</span>`).join(', ')}</span>
+    const cap = this._homeCap || 0; const rows = list.map((r, i) => { const capL = cap && r.rank > cap; const can = canCraft(r) && rk >= r.rank && !capL; const lock = rk < r.rank || capL;
+      return `<div class="rec ${lock ? 'dim' : ''}" data-tt="1" data-ri="${RECIPES.indexOf(r)}"><b>${esc(recipeOutName(r))}</b> <span class="small dim">rank ${r.rank}${r.out.equip ? ' · iLvl ' + r.out.ilvl : ''}${capL ? ' · needs a town/Royal station' : ''}</span><br><span class="small">${r.inputs.map(([id, q]) => `<span class="${invCount(P.inv, id) >= q ? '' : 'bad'}">${q}× ${esc(ITEMS[id].name)} (${invCount(P.inv, id)})</span>`).join(', ')}</span>
       ${lock ? '' : `<br><button data-c1="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>Craft</button><button data-c5="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>x5</button><button data-ca="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>All</button>`}</div>`; }).join('');
     const filt = this._craftFilter || 'all';
     this.show('craft', `${STATION_NAMES[st]} — ${JOBS[job].name} rank ${rk}`, `<div class="dim small">Higher rank than the recipe = better odds of Fine / Superior / Masterwork quality (Masterwork beats most Epic drops). Gear needs gathered materials plus monster parts.</div><div class="recs">${rows}</div>`, true);
@@ -3117,7 +3285,7 @@ const UI = {
 const BUFF_NAMES = { war_cry: '📯 War Cry', tumble: '🌀 Tumble', divine: '✨ Divine', poison_blades: '🧪 Poison Blades', mend: '💚 Mending', oil_fire: '🔥 Fire Oil', oil_frost: '❄ Frost Oil', blessed: '✝ Blessed', might: '💪 Might', mind: '🧠 Mind', fed: '🍖 Well Fed', feast: '👑 Feast-Fortified', royal_bless: '✨ Royal Blessing', arcane: '🔮 Arcane Insight' };
 const SKILL_ICONS = { power_strike: '⚔', cleave: '🪓', war_cry: '📯', charge: '🐂', earthshatter: '💥', pierce_arrow: '➹', volley: '🏹', tumble: '🌀', arrow_rain: '☔', firebolt: '🔥', frost_nova: '❄', blink: '✧', meteor: '☄', smite: '✝', mend: '💚', sanctuary: '⛪', divine_wrath: '☀', shiv: '🗡', poison_blades: '🧪', shadowstep: '👤', death_mark: '☠' };
 function itemIcon(id) { const d = ITEMS[id]; return { bar: '▬', herb: '❦', fish: '><>', mat: '◆', seed: '∴', potion: d.use && d.use.buff && d.use.heal ? '🍞' : '⚱' }[d.icon] || '●'; }
-function equipIcon(b) { return { sword: '🗡', spear: '🔱', greatsword: '⚔', axe: '🪓', mace: '🔨', dagger: '🔪', bow: '🏹', staff: '🪄', wand: '✨', shield: '🛡', tome: '📕', ring: '💍', amulet: '📿' }[b] || { head: '⛑', chest: '👕', legs: '👖', hands: '🧤', feet: '👢' }[EQUIP_BASES[b].slot]; }
+function equipIcon(b) { return { sword: '🗡', spear: '🔱', greatsword: '⚔', polearm: '🪓', crossbow: '🏹', axe: '🪓', mace: '🔨', dagger: '🔪', bow: '🏹', staff: '🪄', wand: '✨', shield: '🛡', tome: '📕', ring: '💍', amulet: '📿' }[b] || { head: '⛑', chest: '👕', legs: '👖', hands: '🧤', feet: '👢' }[EQUIP_BASES[b].slot]; }
 // v1.5.1: two-handed weapons (bows, greatswords, greataxes) can't share hands with a shield or tome
 function isTwoHand(it) { return !!(it && EQUIP_BASES[it.base] && EQUIP_BASES[it.base].twoHand); }
 function stashItem(P, it) { if (invAddEquip(P.inv, it)) return 'bag'; const k = P.bank.items.indexOf(null); if (k >= 0) { P.bank.items[k] = it; return 'bank'; } return null; }
@@ -3413,6 +3581,393 @@ function updateCompanions(dt) { const P = G.player; if (P.mounted && (P.map !== 
 Party.eligible = n => compCanRecruit(n); Party.canRecruit = n => compCanRecruit(n);
 function applyCompanionFlags() { const c = G.player && G.player.companion; for (const n of allNpcs()) n.withPlayer = !!(c && c.npcId === n.id); for (const n of allNpcs()) if (n.withPlayer) n.hidden = true; G.pet = null; G.comp = null; G.falconMarks = []; }
 
+// ===== 09c_tutorial.js =====
+// ============================================================
+// v1.6 GUIDED FIRST DAY: a short, skippable, replayable tutorial.
+// State lives on the player (P.tut) so it survives saves. Steps complete
+// themselves when you do the thing; most also have a "Next" button.
+// ============================================================
+const TUT_STEPS = [
+  { id: 'move', title: 'Walking', text: 'Left-click the ground to walk there (hold the button to keep walking toward the mouse). Walk a few steps.', done: s => dist(G.player.x, G.player.y, s.sx, s.sy) > 4 * CFG.TILE },
+  { id: 'talk', title: 'Meet the townsfolk', text: 'Click a person to talk. Talking each day builds friendship. A yellow ! means they have a favor for you (gold, XP and friendship). The Elder in the square knows where the trainers are.', done: s => s.talked, target: () => tutNpcPos(n => n.job === 'elder'), next: true },
+  { id: 'gather', title: 'Gathering', text: 'Jobs let you gather and craft. Teachers in town (yellow !) teach a job for free. Learn one, then click a matching herb, tree, rock or fishing spot.', done: s => s.gathered, target: tutGatherTarget, next: true },
+  { id: 'fight', title: 'Fighting', text: 'Monsters roam outside the town walls. Click one to attack (hold to keep attacking). Q W E R are your skills, aimed at the mouse; potions and food are on 1-4.', done: s => s.kills > 0, next: true },
+  { id: 'amove', title: 'Attack-move', text: 'Press A, then left-click the ground. You walk there and fight anything hostile on the way. Any normal click cancels it.', done: s => s.amoved, next: true },
+  { id: 'bag', title: 'Your bag and gear', text: 'Press I to open your bag. Right-click gear to put it on; hover an item to compare it with what you wear.', done: s => s.sawInv, next: true },
+  { id: 'journal', title: 'The Journal', text: 'Press J for your Journal: your jobs, favors, bounties and Royal Standing.', done: s => s.sawJournal, next: true },
+  { id: 'craft', title: 'Crafting', text: 'Stations (anvil, workbench, loom, stove, alembic) turn materials into gear, food and potions. You need the matching job. Click one to see its recipes.', done: s => s.sawCraft, target: tutStationTarget, next: true },
+  { id: 'sleep', title: 'Day, night and sleep', text: 'Days pass quickly. Nights are darker and monsters fiercer. Rest at the inn (10g) to sleep until morning; the game saves when you do.', done: s => s.slept, target: () => tutBuildingPos('inn'), next: true },
+  { id: 'home', title: 'A home of your own', text: 'When you have saved some gold, buy a cottage: look for the For Sale signs by three houses (by the square, on the castle road, by the water), or ask the Steward at the castle. A home gives you a bed (Well-Rested), storage, a garden, home crafting stations and a mailbox. A small weekly property tax goes to Treasurer Ilsabet Coyne (or set up Auto-Pay at the bank).', done: s => !!G.player.home, target: () => tutBuildingPos('lot_square'), next: true },
+  { id: 'castle', title: 'Hearthvale Keep', text: 'North of town stands the royal castle. Help the Crown (favors, raids, the tournament) to earn Royal Standing and open more of it. Steward Mirabel Ashdown, just inside the gate, explains how.', done: s => s.steward, target: () => tutNpcPos(n => n.cid === 'steward'), next: true },
+];
+function tutNpcPos(f) { const n = allNpcs().find(x => f(x) && !x.hidden && (x.map || 'world') === 'world'); return n ? { x: n.x, y: n.y } : null; }
+function tutBuildingPos(id) { const b = G.maps.world.buildings.find(x => x.id === id); return b ? { x: (b.outX + 0.5) * CFG.TILE, y: (b.outY + 0.5) * CFG.TILE } : null; }
+function tutNearestObj(f) { const P = G.player, w = G.maps.world; let best = null, bd = 60 * CFG.TILE; for (const o of w.objects) { if (!f(o)) continue; const x = (o.x + 0.5) * CFG.TILE, y = (o.y + 0.5) * CFG.TILE, d = dist(x, y, P.x, P.y); if (d < bd) { bd = d; best = { x, y }; } } return best; }
+function tutGatherTarget() { const P = G.player; if (!Object.keys(P.jobs).some(j => ['miner', 'woodcutter', 'herbalist', 'fisher'].includes(j))) { const t = G.trainers.find(n => n.teaches && n.teaches.startsWith('job:') && ['herbalist', 'woodcutter', 'miner', 'fisher'].includes(n.teaches.slice(4)) && !n.hidden); return t ? { x: t.x, y: t.y } : null; }
+  return tutNearestObj(o => o.type === 'node' && o.charges > 0 && P.jobs[o.job] && jobRank(P, o.job) >= (o.rank || 0)); }
+function tutStationTarget() { return tutNearestObj(o => o.type === 'station' && !String(o.station).startsWith('royal')); }
+function tutState() { return G.player && G.player.tut; }
+function startTutorial(fresh) { const P = G.player; P.tut = Object.assign(P.tut || {}, { active: true, step: 0, offered: true, sx: P.x, sy: P.y, talked: false, gathered: false, kills: 0, amoved: false, sawInv: false, sawJournal: false, sawCraft: false, slept: false, steward: false, doneT: 0 });
+  if (!fresh) log('Guided tour started. You can skip it any time.', 'gold'); tutRender(); }
+function skipTutorial() { const s = tutState(); if (!s) return; s.active = false; s.offerPending = false; tutRender(); log('Tutorial skipped. You can replay it from the menu (Esc).', 'dim'); }
+function finishTutorial() { const s = tutState(), P = G.player; s.active = false; if (!s.done) { s.done = true; P.gold += 25; log('Tutorial complete! +25 gold. Have fun in Hearthvale. (Replay it from the menu any time.)', 'gold'); sfx('coin'); } else log('Tour finished.', 'gold'); tutRender(); }
+function tutNext() { const s = tutState(); if (!s || !s.active) return; s.step++; s.doneT = 0; if (s.step >= TUT_STEPS.length) return finishTutorial(); tutRender(); }
+function tutCheck() { const s = tutState(); if (!s || !s.active || s.doneT) return; const st = TUT_STEPS[s.step]; if (st && st.done(s)) { s.doneT = 1.2; sfx('quest'); tutRender(); } }
+function tutTick(dt) { const s = tutState(); if (!s || !s.active) return; if (s.doneT > 0) { s.doneT -= dt; if (s.doneT <= 0) { s.doneT = 0; tutNext(); } return; } if (G.player.attackMove) s.amoved = true; s.chkT = (s.chkT || 0) - dt; if (s.chkT <= 0) { s.chkT = 0.25; tutCheck(); } }
+function tutRender() { let el = document.getElementById('tut'); const s = tutState();
+  if (!s || (!s.active && !s.offerPending) || !G.started) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'tut'; el.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(460px,60vw);background:rgba(20,16,10,.9);border:1px solid #8a7a4a;border-radius:6px;padding:8px 12px;color:#eee;font:13px sans-serif;z-index:30;box-shadow:0 2px 10px rgba(0,0,0,.5)'; document.body.appendChild(el); }
+  el.style.display = 'block';
+  if (s.offerPending) { el.innerHTML = '<b class="gold">New: a guided first day</b><div style="margin:4px 0">Want a short step-by-step tour of the basics (moving, talking, jobs, fighting, attack-move, the castle)?</div><button data-tut="start">Start the tour</button> <button data-tut="no">No thanks</button>'; }
+  else { const st = TUT_STEPS[s.step]; el.innerHTML = `<div class="small dim">Guided tour · step ${s.step + 1} of ${TUT_STEPS.length}</div><b class="gold">${s.doneT ? '✓ ' : ''}${esc(st.title)}</b><div style="margin:4px 0">${esc(st.text)}</div>${st.next ? '<button data-tut="next">Next</button> ' : ''}<button data-tut="skip">Skip tutorial</button>`; }
+  el.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => { const k = b.dataset.tut; if (k === 'start') { s.offerPending = false; startTutorial(); } else if (k === 'no') { s.offerPending = false; s.active = false; tutRender(); log('No problem. The tour is in the menu (Esc) if you change your mind.', 'dim'); } else if (k === 'next') tutNext(); else if (k === 'skip') skipTutorial(); b.blur(); }); }
+// gentle pointer: an arrow near you toward the objective, and a pulsing ring on it (world coordinates)
+function drawTutArrow(now) { const s = tutState(); if (!s || !s.active || s.doneT || G.player.map !== 'world') return; const st = TUT_STEPS[s.step]; if (!st || !st.target) return;
+  s.tgtT = (s.tgtT || 0) - 0.016; if (s.tgtT <= 0) { s.tgtT = 0.5; s.tgt = st.target(); } const t = s.tgt; if (!t) return; const P = G.player, d = dist(P.x, P.y, t.x, t.y);
+  const pu = 0.55 + Math.sin(now * 4) * 0.3; ctx.strokeStyle = `rgba(255,210,74,${pu})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(t.x, t.y + 6, 18 + Math.sin(now * 4) * 3, 0, 7); ctx.stroke();
+  if (d > 70) { const a = Math.atan2(t.y - P.y, t.x - P.x), r = 46, x = P.x + Math.cos(a) * r, y = P.y - 8 + Math.sin(a) * r; ctx.fillStyle = `rgba(255,210,74,${0.6 + pu * 0.3})`; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10); ctx.lineTo(x + Math.cos(a + 2.5) * 9, y + Math.sin(a + 2.5) * 9); ctx.lineTo(x + Math.cos(a - 2.5) * 9, y + Math.sin(a - 2.5) * 9); ctx.fill(); }
+  ctx.lineWidth = 1; }
+// hooks: notice what the player does
+{ const _npc = UI.npc; UI.npc = function (n) { const s = tutState(); if (s && s.active) { s.talked = true; if (n && n.cid === 'steward') s.steward = true; } const r = _npc.apply(this, arguments); tutCheck(); return r; };
+  for (const [k, f] of [['inv', 'sawInv'], ['jobs', 'sawJournal'], ['craft', 'sawCraft']]) { const o = UI[k]; UI[k] = function () { const s = tutState(); if (s && s.active) s[f] = true; const r = o.apply(this, arguments); tutCheck(); return r; }; } }
+const _finishGatherTut = finishGather; finishGather = function (c) { const r = _finishGatherTut(c); const s = tutState(); if (s && s.active) s.gathered = true; return r; };
+const _killMonsterTut = killMonster; killMonster = function (mo) { const mine = mo.lastHitBy === 'player' && !mo.dead; _killMonsterTut(mo); const s = tutState(); if (mine && s && s.active) s.kills = (s.kills || 0) + 1; };
+const _restAtInnTut = restAtInn; restAtInn = function () { const s = tutState(); const t0 = G.time; const r = _restAtInnTut.apply(this, arguments); if (s && s.active && G.time !== t0) s.slept = true; return r; };
+
+// ===== 09d_housing.js =====
+// ============================================================
+// v1.6 PLAYER HOUSING: buy a home on one of three lots, furnish it, grow a garden,
+// craft at home stations, pay a small weekly property tax (Auto-Pay from the bank),
+// mailbox gifts & favors, visiting friends, trophy wall, and gentle night raids.
+// State lives on the player: P.home (null until you buy). Never takes items away.
+// ============================================================
+const HOME_LOTS = {
+  square: { name: 'Lantern Row', where: 'inside the walls, by the town square', dx: -14, dy: -16, price: 1500, patrol: true, roof: '#b0603a' },
+  castle: { name: 'Kingsway Plot', where: 'just below the castle walls, by the north gate', dx: 15, dy: -20, price: 2200, patrol: true, roof: '#5a5a8a' },
+  river:  { name: 'Willow Bank', where: 'by Mirror Lake, outside the town walls', dx: 27, dy: 12, price: 900, patrol: false, roof: '#6a8a4a' },
+};
+const HOME_UPGRADES = {
+  townhouse: { name: 'Townhouse extension', price: 3500, desc: 'A much bigger home: more furniture spots, room for a Home Forge, a bigger chest and a 6-trophy wall.' },
+  cellar: { name: 'Cellar', price: 1200, desc: '+30 storage slots, through a hatch in the floor.' },
+  yard: { name: 'Porch & yard', price: 800, desc: 'Two more garden plots out back (needs a garden first).' },
+};
+const HOME_STATIONS = {
+  garden: { name: 'Garden plots', price: 250, desc: 'Grow crops at home (Farmer job).' },
+  stove: { name: 'Cooking Hearth', price: 300, job: 'cook', desc: 'Cook at home.' },
+  workbench: { name: 'Home Workbench', price: 400, job: 'carpenter', desc: 'Carpentry at home.' },
+  alembic: { name: 'Alchemy Table', price: 500, job: 'alchemist', desc: 'Brew potions at home.' },
+  forge: { name: 'Home Forge', price: 900, job: 'blacksmith', townhouse: true, desc: 'Smithing at home (Townhouse only).' },
+};
+const HOME_STATION_CHAR = { '@': 'stove', '&': 'workbench', '*': 'alembic', '%': 'forge' };
+const FURNITURE = {
+  chair: { name: 'Oak Chair', value: 40, job: 'carpenter', station: 'workbench', rank: 1, inputs: [['plank_pine', 3]] },
+  plant: { name: 'Potted Fern', value: 35, job: 'carpenter', station: 'workbench', rank: 1, inputs: [['plank_pine', 1], ['herb_meadowleaf', 2]] },
+  table: { name: 'Dining Table', value: 90, job: 'carpenter', station: 'workbench', rank: 4, inputs: [['plank_pine', 5]] },
+  bookshelf: { name: 'Bookshelf', value: 140, job: 'carpenter', station: 'workbench', rank: 8, inputs: [['plank_oak', 4]] },
+  rug: { name: 'Woven Rug', value: 70, job: 'tailor', station: 'loom', rank: 2, inputs: [['linen', 4]], flat: true },
+  banner: { name: 'Hearthvale Banner', value: 120, job: 'tailor', station: 'loom', rank: 6, inputs: [['linen', 5]] },
+  lamp: { name: 'Iron Lantern', value: 110, job: 'blacksmith', station: 'forge', rank: 5, inputs: [['bar_iron', 2]] },
+  armorstand: { name: 'Armor Stand', value: 160, job: 'blacksmith', station: 'forge', rank: 8, inputs: [['bar_iron', 3], ['plank_pine', 2]] },
+};
+for (const [k, f] of Object.entries(FURNITURE)) {
+  defItem('furn_' + k, { name: f.name, value: f.value, color: '#d8b070', type: 'furniture', furn: k, stack: 5, desc: 'Furniture. Click an empty spot inside your home to place it. More furniture = longer Well-Rested.' });
+  defRecipe({ job: f.job, station: f.station, rank: f.rank, inputs: f.inputs, out: { item: 'furn_' + k, qty: 1 }, xp: 10 + f.rank * 2, time: 1.6 });
+}
+defItem('house_key', { name: 'House Key', value: 0, color: '#e0c060', type: 'key', stack: 1, desc: 'Right-click to go straight home (once per day).' });
+SHOPS.workshop.stock.push('furn_chair', 'furn_table', 'furn_bookshelf', 'furn_plant');
+SHOPS.tailor.stock = (SHOPS.tailor.stock || []).concat(['furn_rug', 'furn_banner']);
+SHOPS.general.stock.push('furn_plant', 'furn_lamp');
+BUFF_NAMES.rested = '😴 Well-Rested';
+
+const HOME_LAYOUTS = {
+  cottage: [
+    "################",
+    "#Q.X.1.h.X$#uvg#",
+    "#..........,ggg#",
+    "#2...TT..3.#uvg#",
+    "#....J.....,ggg#",
+    "#@..&..*.DR#UWg#",
+    "#Z...S.....#UWg#",
+    "#####E##########",
+  ],
+  townhouse: [
+    "########################",
+    "#Q.X1.X.h.X.2.X$$#uvguv#",
+    "#................,ggggg#",
+    "#3..TT....4...5..#uvguv#",
+    "#....J...........,ggggg#",
+    "#6...........7..X#UWgUW#",
+    "#%..&..*..@...8DR#ggggg#",
+    "#Z........S......#ggggg#",
+    "##########E#############",
+  ],
+};
+const HOME_SIZE = { cottage: { chest: 20, name: 'Cottage' }, townhouse: { chest: 40, name: 'Townhouse' } };
+INTERIORS.home = { name: 'Your Home', building: null, need: 0, enter: 'Home sweet home.' };
+INTERIOR_LAYOUTS.home = HOME_LAYOUTS.cottage;
+
+// ---------- lots in the world ----------
+function findLotSpot(m, dx, dy, w, h, water) {
+  const cx = m.town.x, cy = m.town.y, ok = new Set([T.GRASS, T.TREE, T.SAND]), bad = new Set([T.WATER, T.DEEP, T.WALL, T.PALISADE, T.CWALL]);
+  const nearWater = (x0, y0) => { for (let y = y0 - 6; y <= y0 + h + 6; y++) for (let x = x0 - 6; x <= x0 + w + 6; x++) if (m.in(x, y) && m.tile(x, y) === T.WATER) return true; return false; };
+  for (let r = 0; r <= 12; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) { if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+    const x0 = cx + dx + ox, y0 = cy + dy + oy, dX = x0 + (w >> 1); let good = true;
+    for (let y = y0; y < y0 + h && good; y++) for (let x = x0; x < x0 + w; x++) if (!m.in(x, y) || !ok.has(m.tile(x, y)) || inCastleRel(x - cx, y - cy, 2)) { good = false; break; }
+    if (good) for (const [x, y] of [[dX, y0 + h], [dX + 1, y0 + h], [dX, y0 + h + 1]]) if (!m.in(x, y) || bad.has(m.tile(x, y)) || m.tile(x, y) === T.ROCK) good = false;
+    if (good) for (let x = x0 - 1; x <= x0 + w; x++) for (const y of [y0 - 1]) if (bad.has(m.tile(x, y)) && m.tile(x, y) === T.WATER) good = false;
+    if (good && m.objects.some(o => o.x >= x0 - 1 && o.x <= x0 + w && o.y >= y0 - 1 && o.y <= y0 + h + 1)) good = false;
+    if (good && water && !nearWater(x0, y0)) good = false;
+    if (good) return [x0 - cx, y0 - cy]; }
+  return [dx, dy];
+}
+function placeHomeLots(m) {
+  for (const [k, L] of Object.entries(HOME_LOTS)) { const [x, y] = findLotSpot(m, L.dx, L.dy, 4, 3, k === 'river');
+    placeBuilding(m, { id: 'lot_' + k, name: L.name, homeLot: k, x, y, w: 4, h: 3, door: 's', roof: L.roof, services: [] }, m.town.x, m.town.y);
+    const b = m.buildings[m.buildings.length - 1]; L.b = b; m.addObj({ type: 'decor', kind: 'lotpost', lot: k, x: b.outX + 1, y: b.outY, name: L.name, solid: true }); }
+}
+const _genOverworldHome = genOverworld; genOverworld = function () { const m = _genOverworldHome.apply(this, arguments); placeHomeLots(m); return m; };
+function lotB(k) { return G.maps.world.buildings.find(b => b.homeLot === k); }
+function homeTax(h = G.player.home) { return h ? Math.max(5, Math.round(h.basePrice * CFG.HOME_TAX_RATE)) : 0; }
+function homeProtected() { const h = G.player.home; return !!(h && HOME_LOTS[h.lot].patrol && !h.arrears); }
+function coverageText(k, h) { const L = HOME_LOTS[k]; if (!L.patrol) return '⚠ Outside the Town Watch patrols: cheaper, but guards will not come if raiders show up at night.';
+  if (h && h.arrears) return '⚠ Inside the Town Watch patrols, but your property tax is overdue: guards will NOT patrol or defend your home until you pay.';
+  return '🛡 Inside the Town Watch patrols: while your property tax is paid, guards patrol by and defend your home from night raiders.'; }
+function homeDue() { const h = G.player.home; if (!h) return { cur: 0, arrears: 0, total: 0 }; const w = gameWeek(); const cur = w > h.boughtWeek && h.paidWeek < w ? homeTax(h) : 0; return { cur, arrears: h.arrears || 0, total: cur + (h.arrears || 0) }; }
+function taxLine() { const h = G.player.home; if (!h) return ''; const d = homeDue();
+  return `Property tax: <b class="gold">${homeTax(h)}g/week</b> (${Math.round(CFG.HOME_TAX_RATE * 100)}% of the ${fmt(h.basePrice)}g you paid). ${d.total ? `<span class="${d.arrears ? 'bad' : 'warn'}">Due now: ${d.total}g${d.arrears ? ` (${d.arrears}g overdue)` : ''}</span>` : '<span class="gold">Paid up ✓</span>'} · Auto-Pay from bank: <b>${h.autoPay ? 'ON' : 'off'}</b>`; }
+function newHome(k, price) { return { lot: k, size: 'cottage', basePrice: price, spent: price, boughtWeek: gameWeek(), boughtDay: gameDay(), paidWeek: gameWeek(), arrears: 0, lateCount: 0, autoPay: false, standWeek: -1,
+  chest: new Array(HOME_SIZE.cottage.chest).fill(null), cellar: false, yard: false, garden: false, plots: [], stations: {}, furn: [], damage: 0, nightDmg: 0, raidNight: -1, mail: [], visit: null, warmed: false, keyDay: -1, compHome: false }; }
+function payFrom(cost) { const P = G.player; if (P.gold + P.bank.gold < cost) return false; const a = Math.min(P.gold, cost); P.gold -= a; P.bank.gold -= cost - a; return true; }
+function buyHome(k) { const P = G.player, L = HOME_LOTS[k]; if (P.home) return log('You already own a home. Sell it first (House Ledger inside).', 'warn');
+  if (!payFrom(L.price)) return log(`You need ${fmt(L.price)}g (carried + banked).`, 'warn');
+  P.home = newHome(k, L.price); if (!invCount(P.inv, 'house_key')) invAdd(P.inv, 'house_key', 1);
+  log(`🏠 You bought a Cottage at ${L.name}! Here is your House Key (right-click it to go home once a day). Property tax is ${homeTax()}g a week, starting next week.`, 'gold'); sfx('quest');
+  if (P.tut && P.tut.active) tutCheck(); UI.close(); UI.dirty = true; }
+function sellHome() { const P = G.player, h = P.home; if (!h) return; const back = Math.floor(h.spent * CFG.HOME_SELLBACK) - (h.arrears || 0);
+  const moved = []; const toBank = it => { if (!it) return; if (it.kind === 'equip') { let i = P.bank.items.indexOf(null); if (i < 0) { P.bank.items.push(null); i = P.bank.items.length - 1; } P.bank.items[i] = it; } else { const left = invAdd(P.bank.items, it.id, it.qty); if (left) { P.bank.items.push({ id: it.id, qty: left }); } } moved.push(it); };
+  for (const it of h.chest) toBank(it); for (const f of h.furn) if (f) toBank({ id: 'furn_' + f, qty: 1 });
+  P.bank.gold += Math.max(0, back); if (h.compHome) h.compHome = false; invRemove(P.inv, 'house_key', 9);
+  if (P.map === 'home') changeMap('world'); P.home = null;
+  log(`You sold your home for ${fmt(Math.max(0, back))}g (${Math.round(CFG.HOME_SELLBACK * 100)}% of what you spent${h.arrears ? ', minus overdue tax' : ''}), paid into your bank. ${moved.length} stored item stacks and furniture went to your bank vault. Your trophies will hang in your next home.`, 'gold'); UI.close(); }
+function payTax(fromBank) { const P = G.player, h = P.home, d = homeDue(); if (!h || !d.total) return log('Nothing is owed. Thank you!', 'dim');
+  if (fromBank) { if (P.bank.gold < d.total) return false; P.bank.gold -= d.total; } else if (!payFrom(d.total)) { log(`You need ${d.total}g.`, 'warn'); return false; }
+  const w = gameWeek(); h.arrears = 0; if (d.cur) { h.paidWeek = w; if (h.standWeek !== w) { h.standWeek = w; addStanding(CFG.TAX_STANDING_ONTIME, 'paying your property tax on time'); } }
+  log(`Paid ${d.total}g property tax${fromBank ? ' from your bank (Auto-Pay)' : ''}. ${HOME_LOTS[h.lot].patrol ? 'The Town Watch will keep an eye on your home.' : ''}`, 'gold'); UI.dirty = true; return true; }
+function homePlotCount(h) { if (!h.garden) return 0; const s = homeLayout(h).join(''); return (s.match(/u/g) || []).length + (h.yard ? (s.match(/U/g) || []).length : 0); }
+function homeFurnCount() { const h = G.player.home; return h ? h.furn.filter(Boolean).length : 0; }
+function homeChestSize(h) { return HOME_SIZE[h.size].chest + (h.cellar ? 30 : 0); }
+function fitChest(h) { const n = homeChestSize(h); while (h.chest.length < n) h.chest.push(null); }
+
+// ---------- weekly / daily / evening ticks ----------
+function weekRollover(k) { const P = G.player, h = P.home;
+  // tiny weekly interest on savings (capped so it can't be farmed)
+  if (P.bank.gold > 0) { const g = Math.min(CFG.BANK_INTEREST_CAP, Math.floor(P.bank.gold * CFG.BANK_INTEREST)); if (g > 0) { P.bank.gold += g; log(`🏦 The bank paid ${g}g interest on your savings.`, 'gold'); } }
+  if (!h) return;
+  if (k - 1 > h.boughtWeek && h.paidWeek < k - 1) { h.arrears = (h.arrears || 0) + homeTax(h); h.lateCount++; addStanding(-CFG.TAX_STANDING_LATE, 'late property tax'); h.paidWeek = k - 1;
+    log(`⚠ Last week's property tax (${homeTax(h)}g) was not paid. It is now overdue (−Royal Standing). Pay Treasurer Ilsabet Coyne at the castle${HOME_LOTS[h.lot].patrol ? ': until then the Town Watch will not patrol your home' : ''}. Your home is never taken away.`, 'warn'); }
+  if (k > h.boughtWeek) { if (h.autoPay) autoPayTry(true); else log(`🏠 Property tax for this week: ${homeTax(h)}g. Pay Treasurer Ilsabet Coyne (castle Tax Table 11:00-15:00), or turn on Auto-Pay at the bank.`, 'warn'); }
+}
+function autoPayTry(loud) { const h = G.player.home; const d = homeDue(); if (!h || !h.autoPay || !d.total) return;
+  if (payTax(true) !== false) return; if (loud || !h.apWarnDay || h.apWarnDay !== gameDay()) { h.apWarnDay = gameDay(); log(`⚠ Auto-Pay: not enough gold in the bank for your ${d.total}g property tax. Deposit gold before the week ends or it will be marked late.`, 'warn'); } }
+function dailyHome(d) { const P = G.player, h = P.home; if (!h) return; const wd = weekday(d);
+  if (h.autoPay) autoPayTry(false);
+  if (wd === 3 && homeDue().cur && !h.autoPay) log(`Reminder: this week's property tax (${homeTax(h)}g) is still unpaid.`, 'warn');
+  if (wd === 6 && h.autoPay && P.bank.gold < homeTax(h) + (h.arrears || 0)) log(`⚠ Low balance: tomorrow Auto-Pay takes ${homeTax(h) + (h.arrears || 0)}g property tax, but your bank holds only ${fmt(P.bank.gold)}g.`, 'warn');
+  if (h.mail.length < 8 && chance(CFG.MAIL_CHANCE)) { const fr = G.npcs.filter(n => (P.affinity[n.id] || 0) >= 20); const any = G.npcs.filter(n => (P.affinity[n.id] || 0) >= 5);
+    if (fr.length && chance(0.55)) mailGift(pick(fr), 'thanks'); else if (any.length) mailFavor(pick(any)); }
+  if (h.visit && h.visit.day < d - 1) h.visit = null;
+}
+const GIFT_POOL = ['bread', 'potion_hp1', 'grilled_fish', 'herb_meadowleaf', 'plank_pine', 'linen', 'furn_plant', 'ore_copper'];
+const FAVOR_POOL = [['ore_copper', 5], ['plank_pine', 5], ['herb_meadowleaf', 4], ['linen', 3], ['bread', 3], ['bar_copper', 3], ['hide_boar', 2]];
+function mailGift(n, why) { const h = G.player.home; const gold = chance(0.35) ? randi(10, 30) : 0; const item = gold ? null : pick(GIFT_POOL);
+  h.mail.push({ id: 'm' + Date.now().toString(36) + randi(0, 999), kind: 'gift', from: n.name, npcId: n.id, item, qty: item ? randi(1, 3) : 0, gold, text: why === 'warm' ? `Welcome to the neighbourhood! A little something for the new house. — ${n.name}` : `Thank you for being such a good friend. — ${n.name}`, unread: true }); }
+function mailFavor(n) { const h = G.player.home; const [item, qty] = pick(FAVOR_POOL);
+  h.mail.push({ id: 'm' + Date.now().toString(36) + randi(0, 999), kind: 'favor', from: n.name, npcId: n.id, item, qty, gold: 15 + qty * 8, text: `Could you spare ${qty}× ${ITEMS[item].name}? Leave them in the mailbox and I'll pay ${15 + qty * 8}g. — ${n.name}`, unread: true }); }
+function eveningHome(d) { const P = G.player, h = P.home; if (!h) return;
+  if (!h.warmed && d >= h.boughtDay) { h.warmed = true; const fr = G.npcs.filter(n => (P.affinity[n.id] || 0) >= 20).sort((a, b) => P.affinity[b.id] - P.affinity[a.id]).slice(0, 3); const who = fr.length ? fr : G.npcs.filter(n => !n.hidden && n.job !== 'guard').slice(0, 2);
+    for (const n of who) mailGift(n, 'warm'); if (who[0]) h.visit = { day: d, npcId: who[0].id, talked: false };
+    log(`🎉 Housewarming! ${who.map(n => n.name).join(', ')} left gifts in your mailbox${who[0] ? ` and ${who[0].name} is visiting tonight` : ''}.`, 'gold'); refreshHomeObjs(); return; }
+  if (h.visitRoll !== d) { h.visitRoll = d; const close = G.npcs.filter(n => (P.affinity[n.id] || 0) >= CFG.RECRUIT_AFFINITY && !(P.companion && P.companion.npcId === n.id));
+    if (close.length && chance(CFG.VISIT_CHANCE)) { const n = pick(close); h.visit = { day: d, npcId: n.id, talked: false }; log(`${n.name} dropped by your home this evening.`, 'dim'); refreshHomeObjs(); } }
+}
+let _homeT = 0, _raidT = 0;
+function homeTick(dt) { const P = G.player; if (!P) return; _homeT -= dt; _raidT -= dt;
+  if (_raidT <= 0) { _raidT = 0.25; homeRaidTick(0.25); }
+  if (_homeT > 0) return; _homeT = 1;
+  const w = gameWeek(), d = gameDay(), hr = hour();
+  if (P.taxWeek === undefined) P.taxWeek = w; while (P.taxWeek < w) { P.taxWeek++; weekRollover(P.taxWeek); }
+  if (P.homeDay !== d && hr >= 7) { P.homeDay = d; dailyHome(d); }
+  if (P.home && hr >= 18 && hr < 23 && P.home.evenDay !== d) { P.home.evenDay = d; eveningHome(d); }
+}
+
+// ---------- night raids on your property ----------
+function homeRaidTick(dt) { const P = G.player, h = P.home, w = G.maps.world; if (!h || !w) return; const b = lotB(h.lot); if (!b) return;
+  const night = Math.floor(G.time / CFG.DAY_LENGTH_SEC + 0.25); if (h.dmgNight !== night) { h.dmgNight = night; h.nightDmg = 0; }
+  for (const mo of w.monsters) { if (!mo.homeRaid || mo.dead) continue; const d = dist(mo.x, mo.y, (b.outX + 0.5) * CFG.TILE, (b.outY + 0.5) * CFG.TILE);
+    if (mo.state === 'chase' && mo.target !== 'player') { mo.state = 'raid'; mo.target = null; } // they came for the house, not the neighbours
+    if (mo.state === 'raid') { if (!mo.route || !mo.route.length) mo.route = [[b.outX + randi(-1, 1), b.outY + 1]];
+      if (d < 2.6 * CFG.TILE && h.nightDmg < CFG.HOME_DAMAGE_NIGHT_CAP && h.damage < 90) { const a = CFG.HOME_DAMAGE_PER_SEC * dt; h.damage = Math.min(90, h.damage + a); h.nightDmg += a; if (!h.dmgMsg || h.dmgMsg !== night) { h.dmgMsg = night; log('⚠ Raiders are battering your home! (Damage is repairable; nothing is stolen.)', 'warn'); } } } }
+}
+function startHomeRaid(m, force) { const P = G.player, h = P.home; if (!h) return null; const b = lotB(h.lot); const night = Math.floor(G.time / CFG.DAY_LENGTH_SEC + 0.25); if (!force && h.raidNight === night) return null; h.raidNight = night;
+  const a0 = Math.atan2(b.outY - m.town.y, b.outX - m.town.x) || 0; let sx = null, sy = null;
+  for (let k = 0; k < 12 && sx === null; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5, x = (b.outX + Math.cos(a) * 11 + 0.5) * CFG.TILE, y = (b.outY + Math.sin(a) * 11 + 0.5) * CFG.TILE; if (!m.solidPx(x, y)) { sx = x; sy = y; } }
+  if (sx === null) { sx = (b.outX + 0.5) * CFG.TILE; sy = (b.outY + 6.5) * CFG.TILE; }
+  const key = pick(['goblin', 'bandit', 'wolf']), out = [];
+  for (let k = 0; k < 2; k++) { const mo = makeMonster(key, 2 + P.level * 0.5, sx + randf(-30, 30), sy + randf(-30, 30), { raid: true, noElite: true }); mo.state = 'raid'; mo.homeRaid = true; mo.route = [[b.outX, b.outY + 1]]; if (!m.solidPx(mo.x, mo.y)) { m.monsters.push(mo); out.push(mo); } }
+  const prot = homeProtected(); let guards = [];
+  if (prot) { guards = G.npcs.filter(n => n.job === 'guard' && !n.ko).sort((x, y) => (x.hidden - y.hidden) || dist(x.x, x.y, b.outX * CFG.TILE, b.outY * CFG.TILE) - dist(y.x, y.y, b.outX * CFG.TILE, b.outY * CFG.TILE)).slice(0, 2);
+    guards.forEach((n, i) => { n.homeDuty = { until: G.time + 300, b }; n.hidden = false; n.fadeIn = 0.5; n.x = (b.outX + (i ? 2 : -2) + 0.5) * CFG.TILE; n.y = (b.outY + 1.5) * CFG.TILE; n.path = null; n.state = 'idle'; npcSay(n, 'Watch! To the house!'); }); }
+  log(`⚠ Raiders are heading for your home at ${HOME_LOTS[h.lot].name}! ${prot ? 'The Town Watch hurries over to defend it.' : HOME_LOTS[h.lot].patrol ? 'The Watch will not come: your property tax is overdue.' : 'It is outside the Watch patrols, so no guards will come.'}`, 'warn'); sfx('bell');
+  return { mobs: out, guards };
+}
+const _startRaidHome = startRaid; startRaid = function (m) { const r = _startRaidHome.apply(this, arguments); if (G.player.home && chance(CFG.HOME_RAID_CHANCE)) startHomeRaid(m); return r; };
+const _updateNpcHome = updateNpc; updateNpc = function (n, m, dt) {
+  if (n.homeDuty) { const D = n.homeDuty, b = D.b; const raiders = m.monsters.filter(mo => mo.homeRaid && !mo.dead);
+    if (G.time > D.until || !raiders.length || !homeProtected()) { delete n.homeDuty; n.act = null; }
+    else if (!raiders.some(mo => dist(mo.x, mo.y, n.x, n.y) < 9 * CFG.TILE)) { const tx = (b.outX + 0.5) * CFG.TILE, ty = (b.outY + 1.5) * CFG.TILE; if (dist(n.x, n.y, tx, ty) > 40) steer(m, n, tx, ty, n.speed * 1.5, dt, 8); n.moving = dist(n.x, n.y, tx, ty) > 40; return; } }
+  if (n.job === 'guard' && G.player && G.player.home && !homeProtected() && m.monsters.some(mo => mo.homeRaid)) { const all = m.monsters; m.monsters = all.filter(mo => !mo.homeRaid); try { return _updateNpcHome(n, m, dt); } finally { m.monsters = all; } } // tax overdue: the Watch won't defend your property
+  return _updateNpcHome(n, m, dt); };
+const _pickWorkSpotHome = pickWorkSpot; pickWorkSpot = function (n, m) { const r = _pickWorkSpotHome(n, m); const h = G.player && G.player.home;
+  if (r && n.job === 'guard' && h && homeProtected() && chance(CFG.HOME_PATROL_CHANCE)) { const b = lotB(h.lot); if (b) { r.tx = b.outX + randi(-1, 1); r.ty = b.outY + 1; r.homePatrol = true; } } return r; };
+
+// ---------- the home interior ----------
+function homeLayout(h) { return HOME_LAYOUTS[h.size]; }
+function enterHome() { const P = G.player, h = P.home; if (!h) return; INTERIOR_LAYOUTS.home = homeLayout(h); INTERIORS.home.name = `Your ${HOME_SIZE[h.size].name} (${HOME_LOTS[h.lot].name})`; INTERIORS.home.building = 'lot_' + h.lot;
+  INTERIORS.home.enter = h.damage > 0 ? `Home sweet home... though the raiders left their mark (${Math.round(h.damage)}% damage, repair at the House Ledger).` : 'Home sweet home.'; enterInterior('home', lotB(h.lot)); }
+function homeDoor(b) { const P = G.player, k = b.homeLot; if (P.home && P.home.lot === k) return enterHome(); return UI.lotInfo(k); }
+function bossTrophies() { const P = G.player; return Object.keys(BOSSES).filter(id => P.bosses && P.bosses[id] && P.bosses[id].kills > 0); }
+const _genInteriorHome = genInterior; genInterior = function (id) { const m = _genInteriorHome(id); if (id === 'home') populateHome(m); return m; };
+function populateHome(m) { const P = G.player, h = P.home; if (!h) return; const rows = homeLayout(h); fitChest(h); let gi = 0, ti = 0; const troph = bossTrophies();
+  for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) { const ch = rows[y][x];
+    if (ch === 'Q') m.addObj({ type: 'decor', kind: 'homebed', x, y, name: 'Your Bed', solid: true });
+    else if (ch === '$') m.addObj({ type: 'decor', kind: 'homechest', x, y, name: 'Storage Chest', solid: true });
+    else if (ch === 'D') m.addObj({ type: 'decor', kind: 'homedesk', x, y, name: 'House Ledger', solid: true });
+    else if (ch >= '1' && ch <= '9') { const i = +ch - 1, f = h.furn[i]; if (f) { m.addObj({ type: 'decor', kind: 'furn', furn: f, slot: i, x, y, name: FURNITURE[f].name, solid: !FURNITURE[f].flat }); if (f === 'lamp') m.lights.push({ x: (x + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: 150, torch: true }); } else m.addObj({ type: 'decor', kind: 'fslot', slot: i, x, y, name: 'Empty spot (place furniture)', solid: false }); }
+    else if (HOME_STATION_CHAR[ch]) { const s = HOME_STATION_CHAR[ch]; if (h.stations[s]) m.addObj({ type: 'station', station: s, job: STATIONS[s], home: true, x, y, name: HOME_STATIONS[s].name, solid: true }); else m.addObj({ type: 'decor', kind: 'sslot', st: s, x, y, name: `Space for a ${HOME_STATIONS[s].name}`, solid: false }); }
+    else if (ch === 'u' || (ch === 'U' && h.yard)) { if (h.garden) { m.set(x, y, T.FARM); m.set(x + 1, y, T.FARM); const s = h.plots[gi] || (h.plots[gi] = { crop: null, plantedAt: 0, growDur: 0 }); m.addObj({ type: 'plot', x, y, w: 2, name: 'Garden Plot', crop: s.crop, plantedAt: s.plantedAt, growDur: s.growDur, homeGi: gi, solid: false }); } else if (gi === 0) m.addObj({ type: 'decor', kind: 'sslot', st: 'garden', x, y, name: 'Space for a garden', solid: false }); gi++; }
+    else if (ch === 'U' && !h.yard && h.garden && x === rows[y].indexOf('U')) m.addObj({ type: 'decor', kind: 'sslot', st: 'yard', x, y, name: 'Space for a porch & yard (more plots)', solid: false });
+    else if (ch === 'X') { const id = troph[ti++]; if (id) m.addObj({ type: 'decor', kind: 'trophy', boss: id, x, y, name: MONSTERS[BOSSES[id].mon].name + ' (trophy)', solid: true }); }
+    else if (ch === 'Z' && h.cellar) m.addObj({ type: 'decor', kind: 'cellar', x, y, name: 'Cellar hatch', solid: false });
+    else if (ch === 'R' && P.companion && h.compHome) m.addObj({ type: 'decor', kind: 'resident', x, y, name: P.companion.name, solid: true, staff: { name: P.companion.name, race: P.companion.race, color: P.companion.color, hair: P.companion.hair } });
+    else if (ch === 'J' && h.visit && h.visit.day >= gameDay() - (hour() < 7 ? 1 : 0) && (hour() >= 18 || hour() < 2)) { const n = G.npcs.find(q => q.id === h.visit.npcId); if (n) m.addObj({ type: 'decor', kind: 'visitor', npcId: n.id, x, y, name: n.name + ' (visiting)', solid: true, staff: { name: n.name, race: n.race, color: n.color, hair: n.hair } }); }
+  }
+}
+function refreshHomeObjs() { if (G.player.map !== 'home') return; const P = G.player, x = P.x, y = P.y; INTERIOR_LAYOUTS.home = homeLayout(P.home); const im = genInterior('home'); G.maps.home = im; rebuildMapImage(im); P.x = x; P.y = y; }
+// garden plots save their state on P.home.plots
+function syncPlot(p) { if (p && p.homeGi !== undefined && G.player.home) G.player.home.plots[p.homeGi] = { crop: p.crop, plantedAt: p.plantedAt, growDur: p.growDur }; }
+const _usePlotHome = usePlot; usePlot = function (p) { const r = _usePlotHome(p); syncPlot(p); return r; };
+const _plantSeedHome = plantSeed; plantSeed = function (p, s) { const r = _plantSeedHome(p, s); syncPlot(p); return r; };
+// Well-Rested: +10% XP and regen; longer with more furniture, shorter while the house is damaged
+function sleepAtHome() { const P = G.player, h = P.home; const day = Math.floor(G.time / CFG.DAY_LENGTH_SEC), hr = hour(); G.time = (hr >= 7 ? day + 1 : day) * CFG.DAY_LENGTH_SEC + 7 / 24 * CFG.DAY_LENGTH_SEC;
+  P.hp = P.maxHp; P.mana = P.maxMana; for (const m of G.maps.world.monsters) if (m.raid) m.dead = true;
+  const dur = Math.round(CFG.DAY_LENGTH_SEC * clamp(0.5 + 0.1 * homeFurnCount(), 0.5, 1.2) * (1 - h.damage / 100));
+  addBuff(P, { id: 'rested', dur, regen: 3, xpMult: 0.1 }); if (P.tut && P.tut.active) { P.tut.slept = true; }
+  log(`You sleep in your own bed and wake at 7:00. Well-Rested: +10% XP and faster healing for ${Math.round(dur / 60)} min${h.damage ? ' (shorter until you repair the damage)' : ''}. (Game saved)`, 'gold'); saveGame(G.slot); UI.close(); }
+const _gainXpHome = gainXp; gainXp = function (P, n) { return _gainXpHome(P, n > 0 && P.buffs && P.buffs.some(b => b.id === 'rested') ? n * 1.1 : n); };
+const _gainJobXpHome = gainJobXp; gainJobXp = function (P, job, n) { return _gainJobXpHome(P, job, n > 0 && P.buffs && P.buffs.some(b => b.id === 'rested') ? n * 1.1 : n); };
+// the companion can live at your home
+const _compAvailableHome = compAvailable; compAvailable = function () { const P = G.player; return _compAvailableHome() && !(P.home && P.home.compHome); };
+function useHouseKey() { const P = G.player, h = P.home; if (!h) return log('This key fits no door you own any more.', 'dim'); if (h.keyDay === gameDay()) return log('You already used your House Key today. (Once per day.)', 'warn');
+  if (P.map === 'home') return log('You are already home.', 'dim'); if (P.map === 'lists') return log('Not in the middle of the tournament!', 'warn');
+  h.keyDay = gameDay(); UI.close(); if (P.map !== 'world') changeMap('world'); enterHome(); log('You turn the House Key and step through your own front door.', 'gold'); }
+
+// ---------- clickable things ----------
+Object.assign(INTERIOR_ACTIONS, {
+  homebed: () => UI.choose('Your bed', `Sleep until 7:00 and wake Well-Rested (+10% XP, faster healing). Furniture placed: ${homeFurnCount()} (more = longer).${G.player.home.damage ? ` <span class="warn">Damage ${Math.round(G.player.home.damage)}% shortens it.</span>` : ''}`, [{ label: 'Sleep', fn: () => sleepAtHome() }]),
+  homechest: () => UI.homeChest(), cellar: () => UI.homeChest(), homedesk: () => UI.homeMenu(),
+  fslot: o => UI.furnPlace(o.slot), furn: o => UI.choose(FURNITURE[o.furn].name, 'Pick it up and put it back in your bag?', [{ label: 'Pick up', fn: () => { const h = G.player.home; if (invAdd(G.player.inv, 'furn_' + o.furn, 1)) return log('Your bag is full.', 'warn'); h.furn[o.slot] = null; UI.close(); refreshHomeObjs(); } }]),
+  sslot: o => UI.buyHomeThing(o.st),
+  trophy: o => { const B = BOSSES[o.boss], r = G.player.bosses[o.boss]; UI.dialog(MONSTERS[B.mon].name, `<div class="dlg-line">Mounted proudly on your wall. Slain ${r.kills} time${r.kills > 1 ? 's' : ''} (${esc(B.zone)}).</div>`, [{ label: 'Close', fn: () => UI.close() }]); },
+  resident: () => { const c = G.player.companion; UI.choose(c.name, `"Home is nice. But I miss the road."`, [{ label: 'Come adventuring with me', fn: () => { G.player.home.compHome = false; UI.close(); refreshHomeObjs(); log(`${c.name} grabs their pack and joins you.`, 'gold'); } }]); },
+  visitor: o => { const n = G.npcs.find(q => q.id === o.npcId), h = G.player.home; if (!n) return; const first = !h.visit.talked; if (first) { h.visit.talked = true; addAffinity(n, 3); }
+    UI.dialog(n.name, `<div class="dlg-line">"${pick(['What a lovely home you have!', 'I brought some tea. Mind if I sit?', 'This is cosier than the inn, I must say.', 'You have done well for yourself, friend.'])}"</div>${first ? '<div class="small gold">Friendship +3</div>' : ''}`, [{ label: 'Close', fn: () => UI.close() }]); },
+  lotpost: o => { const h = G.player.home; if (h && h.lot === o.lot) return UI.mailbox(); return UI.lotInfo(o.lot); },
+});
+
+// ---------- panels ----------
+Object.assign(UI, {
+  lotInfo(k) { const P = G.player, L = HOME_LOTS[k], tax = Math.max(5, Math.round(L.price * CFG.HOME_TAX_RATE)); const mine = P.home && P.home.lot === k;
+    const body = `<div class="quest"><b>${esc(L.name)}</b> · ${esc(L.where)}<br>Cottage for sale: <b class="gold">${fmt(L.price)}g</b> · Property tax <b>${tax}g/week</b> (${Math.round(CFG.HOME_TAX_RATE * 100)}% of the price, first week free)<br><span class="small">${coverageText(k, P.home && P.home.lot === k ? P.home : null)}</span></div>
+      <div class="small">Includes: a bed (Well-Rested), a storage chest, spots for furniture, a trophy wall, a mailbox. Buy home crafting stations, a garden, a cellar, a porch & yard and a Townhouse extension later. Gold is taken from your purse first, then the bank.</div>
+      <div class="small dim">Other lots: ${Object.entries(HOME_LOTS).filter(([q]) => q !== k).map(([q, l]) => `${esc(l.name)} (${esc(l.where)}) ${fmt(l.price)}g, ${l.patrol ? 'patrolled' : 'not patrolled'}`).join(' · ')}</div>`;
+    const btns = mine ? [{ label: 'This is your home', disabled: true }] : P.home ? [{ label: 'Sell your current home first (House Ledger inside it)', disabled: true }] : [{ label: `🏠 Buy this Cottage (${fmt(L.price)}g)`, disabled: P.gold + P.bank.gold < L.price, fn: () => UI.choose('Buy this home?', `${esc(L.name)} for ${fmt(L.price)}g. Weekly tax ${tax}g.`, [{ label: 'Buy it', fn: () => buyHome(k) }], () => UI.lotInfo(k)) }];
+    btns.push({ label: 'Close', fn: () => UI.close() }); this.dialog('Home for sale', body, btns); },
+  homeOffers() { const body = Object.entries(HOME_LOTS).map(([k, L]) => `<div class="quest"><b>${esc(L.name)}</b> · ${esc(L.where)} · <b class="gold">${fmt(L.price)}g</b> · tax ${Math.max(5, Math.round(L.price * CFG.HOME_TAX_RATE))}g/week<br><span class="small">${coverageText(k)}</span></div>`).join('');
+    this.dialog('Homes for sale', `<div class="dlg-line">"Three cottages are for sale. Each has a For Sale sign by its door. Walk over, or I can draw up the deed right here."</div>${body}`, Object.keys(HOME_LOTS).map(k => ({ label: `About ${HOME_LOTS[k].name}`, fn: () => UI.lotInfo(k) })).concat([{ label: 'Close', fn: () => UI.close() }])); },
+  homeMenu() { const P = G.player, h = P.home; if (!h) return; const L = HOME_LOTS[h.lot]; const rep = Math.ceil(h.damage * CFG.HOME_REPAIR_PER_PCT);
+    const ups = Object.entries(HOME_UPGRADES).map(([k, u]) => ({ label: `${h[k] || (k === 'townhouse' && h.size === 'townhouse') ? '✓ ' : ''}${u.name} (${fmt(u.price)}g)`, sub: u.desc, disabled: !!(h[k] || (k === 'townhouse' && h.size === 'townhouse')) || (k === 'yard' && !h.garden) || P.gold + P.bank.gold < u.price, fn: () => buyHomeUpgrade(k) }));
+    const body = `<div class="quest"><b>${esc(HOME_SIZE[h.size].name)} at ${esc(L.name)}</b><br>${taxLine()}<br><span class="small">${coverageText(h.lot, h)}</span><br><span class="small">Storage: ${homeChestSize(h)} slots · Furniture: ${homeFurnCount()} · Trophies: ${bossTrophies().length} · Garden plots: ${homePlotCount(h)}${h.damage ? ` · <span class="warn">Raid damage ${Math.round(h.damage)}%</span>` : ''}</span></div>`;
+    const btns = [];
+    if (homeDue().total) btns.push({ label: `Pay property tax now (${homeDue().total}g)`, fn: () => { payTax(false); UI.homeMenu(); } });
+    if (h.damage) btns.push({ label: `🔨 Repair the damage (${rep}g)`, disabled: P.gold + P.bank.gold < rep, fn: () => { if (payFrom(rep)) { h.damage = 0; log('Your home is repaired, good as new.', 'gold'); } UI.homeMenu(); } });
+    if (P.companion) btns.push({ label: h.compHome ? `Ask ${P.companion.name} to come adventuring again` : `Let ${P.companion.name} live here (rests at home)`, fn: () => { h.compHome = !h.compHome; if (h.compHome) G.comp = null; UI.close(); refreshHomeObjs(); log(h.compHome ? `${P.companion.name} settles in at your home.` : `${P.companion.name} joins you again.`, 'gold'); } });
+    btns.push(...ups);
+    btns.push({ label: `Sell this home (${fmt(Math.floor(h.spent * CFG.HOME_SELLBACK) - (h.arrears || 0))}g)`, sub: `${Math.round(CFG.HOME_SELLBACK * 100)}% of what you spent; storage & furniture go to your bank`, danger: true, fn: () => UI.choose('Sell your home?', `You get ${fmt(Math.floor(h.spent * CFG.HOME_SELLBACK) - (h.arrears || 0))}g into your bank. Everything in the chest and all furniture moves to your bank vault. Growing crops are lost. Trophies hang in your next home.`, [{ label: 'Sell it', danger: true, fn: () => sellHome() }], () => UI.homeMenu()) });
+    this.choose('House Ledger', body, btns); },
+  buyHomeThing(st) { const P = G.player, h = P.home; if (st === 'yard') return buyHomeUpgrade('yard'); const S = HOME_STATIONS[st];
+    if (S.townhouse && h.size !== 'townhouse') return log('A Home Forge needs the Townhouse extension.', 'warn');
+    this.choose(`Buy: ${S.name}`, `${esc(S.desc)} ${st !== 'garden' ? `<div class="small dim">Home stations handle recipes up to rank ${CFG.HOME_STATION_MAX_RANK}; master work needs the town or Royal stations.</div>` : ''}`, [{ label: `Buy for ${fmt(S.price)}g`, disabled: P.gold + P.bank.gold < S.price, fn: () => { if (!payFrom(S.price)) return; if (st === 'garden') h.garden = true; else h.stations[st] = true; h.spent += S.price; log(`${S.name} added to your home.`, 'gold'); sfx('craft'); UI.close(); refreshHomeObjs(); } }]); },
+  homeChest() { const P = G.player, h = P.home; fitChest(h); const inv = P.inv.map((it, i) => this.slotHtml(it, i, 'binv')).join(''), bk = h.chest.map((it, i) => this.slotHtml(it, i, 'hchest')).join('');
+    this.show('bank', 'Storage Chest', `<div class="small dim">Your home storage (separate from the bank). ${h.cellar ? 'Includes the cellar.' : 'Buy a Cellar for 30 more slots.'}</div><div class="cols"><div><h3>Bag — click to store</h3><div class="grid">${inv}</div></div><div><h3>Chest — click to take</h3><div class="grid">${bk}</div></div></div>`, true);
+    const root = $('#panel');
+    this.bindGrid(root, 'binv', P.inv, (i, it) => { if (!it) return; if (it.kind === 'equip') { const k = h.chest.indexOf(null); if (k < 0) return; h.chest[k] = it; } else { const left = invAdd(h.chest, it.id, it.qty); if (left) { it.qty = left; this.homeChest(); return; } } P.inv[i] = null; this.homeChest(); });
+    this.bindGrid(root, 'hchest', h.chest, (i, it) => { if (!it) return; if (it.kind === 'equip') { if (!invAddEquip(P.inv, it)) return; } else { const left = invAdd(P.inv, it.id, it.qty); if (left) { it.qty = left; this.homeChest(); return; } } h.chest[i] = null; this.homeChest(); }); G.paused = true; },
+  furnPlace(slot) { const P = G.player, h = P.home; const have = Object.keys(FURNITURE).filter(k => invCount(P.inv, 'furn_' + k) > 0);
+    if (!have.length) return this.dialog('Empty spot', '<div class="dlg-line">Nothing to place. Buy furniture at the Workshop, Tailor or Market, or craft it (Carpenter, Tailor, Blacksmith).</div>', [{ label: 'Close', fn: () => UI.close() }]);
+    this.choose('Place furniture', 'Pick something from your bag to put here.', have.map(k => ({ label: FURNITURE[k].name, sub: `you have ${invCount(P.inv, 'furn_' + k)}`, fn: () => { invRemove(P.inv, 'furn_' + k, 1); h.furn[slot] = k; UI.close(); refreshHomeObjs(); log(`Placed: ${FURNITURE[k].name}.`, 'gold'); } }))); },
+  mailbox() { const P = G.player, h = P.home; h.mail.forEach(m => m.unread = false);
+    const rows = h.mail.map((m, i) => ({ label: m.kind === 'gift' ? `🎁 From ${m.from}: ${m.gold ? m.gold + 'g' : m.qty + '× ' + ITEMS[m.item].name}` : `📜 Favor for ${m.from}: ${m.qty}× ${ITEMS[m.item].name} → ${m.gold}g (you have ${invCount(P.inv, m.item)})`, sub: m.text, disabled: m.kind === 'favor' && invCount(P.inv, m.item) < m.qty, fn: () => { takeMail(i); UI.mailbox(); } }));
+    const dec = h.mail.map((m, i) => m.kind === 'favor' ? { label: `Decline ${m.from}'s request`, fn: () => { h.mail.splice(i, 1); UI.mailbox(); } } : null).filter(Boolean);
+    this.choose('Mailbox', h.mail.length ? 'Letters and parcels from the townsfolk.' : 'Empty. Friends sometimes leave thank-you gifts or ask small favors here.', rows.concat(dec)); },
+});
+function takeMail(i) { const P = G.player, h = P.home, m = h.mail[i]; if (!m) return; const n = G.npcs.find(q => q.id === m.npcId);
+  if (m.kind === 'gift') { if (m.gold) P.gold += m.gold; else if (invAdd(P.inv, m.item, m.qty)) return log('Your bag is full.', 'warn'); log(`You open ${m.from}'s parcel.`, 'gold'); }
+  else { if (!invRemove(P.inv, m.item, m.qty)) return; P.gold += m.gold; if (n) addAffinity(n, 4); log(`You leave ${m.qty}× ${ITEMS[m.item].name} for ${m.from}: +${m.gold}g and friendship.`, 'gold'); sfx('coin'); }
+  h.mail.splice(i, 1); UI.dirty = true; }
+function buyHomeUpgrade(k) { const P = G.player, h = P.home, U = HOME_UPGRADES[k]; if (!h || h[k] || (k === 'townhouse' && h.size === 'townhouse')) return;
+  if (k === 'yard' && !h.garden) return log('Buy a garden first.', 'warn'); if (!payFrom(U.price)) return log(`You need ${fmt(U.price)}g.`, 'warn');
+  if (k === 'townhouse') h.size = 'townhouse'; else h[k] = true; h.spent += U.price; fitChest(h); log(`${U.name} built!`, 'gold'); sfx('quest'); UI.close(); refreshHomeObjs(); }
+// court & bank hooks
+const _courtButtonsHome = courtButtons; courtButtons = function (n, btns) { _courtButtonsHome(n, btns); const P = G.player;
+  if (n.cid === 'steward') btns.push({ label: P.home ? '🏠 About your home' : '🏠 "I\'d like to buy a home"', fn: () => P.home ? UI.lotInfo(P.home.lot) : UI.homeOffers() });
+  if (n.cid === 'treasurer' && P.home) { const d = homeDue(); btns.push({ label: d.total ? `🏠 Pay property tax (${d.total}g)` : '🏠 Property tax: paid up ✓', disabled: !d.total, tt: `${homeTax()}g/week · Auto-Pay ${P.home.autoPay ? 'ON' : 'off'} · ${coverageText(P.home.lot, P.home)}`, fn: () => { payTax(false); UI.npc(n); } }); } };
+const _deskClickHome = deskClick; deskClick = function (o) { const P = G.player; const here = (G.court || []).some(x => x.cid === o.who && x.map === 'world' && !x.hidden && dist(x.x, x.y, (o.x + 0.5) * CFG.TILE, (o.y + 0.5) * CFG.TILE) < 3 * CFG.TILE);
+  if (o.who === 'treasurer' && !here && P.home && homeDue().total) return UI.choose('Tax Table', `The Treasurer is away, but there is a locked tax box. ${taxLine()}`, [{ label: `Drop ${homeDue().total}g in the tax box`, fn: () => { payTax(false); UI.close(); } }]);
+  return _deskClickHome(o); };
+const _bankHome = UI.bank; UI.bank = function () { _bankHome.apply(this, arguments); const P = G.player, h = P.home; const el = document.createElement('div'); el.className = 'small'; el.id = 'bankhome';
+  el.innerHTML = `<div class="quest">${h ? `${taxLine()}<br><button id="apbtn">${h.autoPay ? 'Turn Auto-Pay off' : 'Turn on Auto-Pay (pay property tax from bank gold each week)'}</button>` : 'No property yet. (Buy a home from the Steward at the castle.)'}<br><span class="dim">Savings earn ${(CFG.BANK_INTEREST * 100).toFixed(1)}% interest a week (up to ${CFG.BANK_INTEREST_CAP}g).</span></div>`;
+  const p = $('#panel'); const first = p.querySelector('.row'); if (first) first.parentNode.insertBefore(el, first.nextSibling); else p.appendChild(el);
+  const b = el.querySelector('#apbtn'); if (b) b.onclick = () => { h.autoPay = !h.autoPay; log(h.autoPay ? `Auto-Pay on: the bank will pay your ${homeTax()}g weekly property tax from your banked gold.` : 'Auto-Pay off.', 'gold'); if (h.autoPay) autoPayTry(true); UI.bank(); }; };
+
+// ---------- drawing ----------
+function drawHomeDecor(o, px, py, now) { const k = o.kind;
+  if (k === 'homebed') { drawDecor({ kind: 'bed' }, px, py, now); return true; }
+  if (k === 'homechest') { ctx.fillStyle = '#6a4424'; ctx.fillRect(px + 3, py + 10, 26, 18); ctx.fillStyle = '#8a5a30'; ctx.fillRect(px + 3, py + 8, 26, 6); ctx.fillStyle = '#d8b040'; ctx.fillRect(px + 14, py + 14, 4, 5); return true; }
+  if (k === 'homedesk') { drawDecor({ kind: 'desk' }, px, py, now); return true; }
+  if (k === 'cellar') { ctx.fillStyle = '#4a3420'; ctx.fillRect(px + 4, py + 6, 24, 20); ctx.strokeStyle = '#2a1a10'; ctx.strokeRect(px + 4, py + 6, 24, 20); ctx.fillStyle = '#aaa'; ctx.fillRect(px + 14, py + 14, 4, 3); return true; }
+  if (k === 'fslot' || k === 'sslot') { ctx.strokeStyle = k === 'sslot' ? 'rgba(255,210,74,0.45)' : 'rgba(255,255,255,0.25)'; ctx.setLineDash([4, 3]); ctx.strokeRect(px + 3, py + 3, 26, 26); ctx.setLineDash([]); if (k === 'sslot') { ctx.fillStyle = 'rgba(255,210,74,0.7)'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+', px + 16, py + 21); } return true; }
+  if (k === 'trophy') { ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.moveTo(px + 6, py + 4); ctx.lineTo(px + 26, py + 4); ctx.lineTo(px + 22, py + 26); ctx.lineTo(px + 10, py + 26); ctx.fill(); const mc = (MONSTERS[BOSSES[o.boss].mon] || {}).color || '#ccc'; ctx.fillStyle = mc; ctx.beginPath(); ctx.arc(px + 16, py + 14, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 11, py + 22, 10, 2); return true; }
+  if (k === 'resident' || k === 'visitor') { drawDecor({ kind: 'staff', staff: o.staff }, px, py, now); return true; }
+  if (k === 'lotpost') { const h = G.player.home, mine = h && h.lot === o.lot; ctx.fillStyle = '#6a4a2a'; ctx.fillRect(px + 14, py + 10, 4, 20);
+    if (mine) { ctx.fillStyle = '#4a5a7a'; ctx.fillRect(px + 7, py + 4, 18, 11); if (h.mail.some(m => m.unread)) { ctx.fillStyle = '#e04040'; ctx.fillRect(px + 24, py - 4, 3, 10); ctx.fillRect(px + 24, py - 4, 7, 4); } }
+    else if (!h || h.lot !== o.lot) { ctx.fillStyle = '#e8dcb0'; ctx.fillRect(px + 2, py + 2, 28, 12); ctx.fillStyle = '#a02020'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('FOR SALE', px + 16, py + 11); }
+    return true; }
+  if (k === 'furn') { const f = o.furn;
+    if (f === 'rug') { ctx.fillStyle = '#8a3a3a'; ctx.fillRect(px - 4, py + 4, 40, 24); ctx.fillStyle = '#c8a050'; ctx.fillRect(px, py + 8, 32, 2); ctx.fillRect(px, py + 22, 32, 2); }
+    else if (f === 'chair') { ctx.fillStyle = '#7a5030'; ctx.fillRect(px + 10, py + 6, 12, 4); ctx.fillRect(px + 10, py + 14, 12, 4); ctx.fillRect(px + 10, py + 18, 2, 10); ctx.fillRect(px + 20, py + 18, 2, 10); ctx.fillRect(px + 10, py + 6, 2, 12); }
+    else if (f === 'table') drawDecor({ kind: 'table' }, px, py, now);
+    else if (f === 'bookshelf') drawDecor({ kind: 'shelf' }, px, py, now);
+    else if (f === 'plant') { ctx.fillStyle = '#a0603a'; ctx.fillRect(px + 10, py + 18, 12, 10); ctx.fillStyle = '#3a8a3a'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(px + 16 + Math.cos(i * 1.3) * 6, py + 12 + Math.sin(i * 1.3) * 4, 5, 3, i, 0, 7); ctx.fill(); } }
+    else if (f === 'banner') { ctx.fillStyle = '#6a4a2a'; ctx.fillRect(px + 6, py + 2, 20, 2); ctx.fillStyle = '#2a4a9a'; ctx.fillRect(px + 9, py + 4, 14, 20); ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(px + 16, py + 13, 4, 0, 7); ctx.fill(); }
+    else if (f === 'lamp') { ctx.fillStyle = '#333'; ctx.fillRect(px + 15, py + 12, 2, 18); ctx.fillStyle = `rgba(255,${200 + Math.sin(now * 5) * 30 | 0},90,0.95)`; ctx.fillRect(px + 11, py + 4, 10, 10); }
+    else if (f === 'armorstand') drawDecor({ kind: 'rack' }, px, py, now);
+    return true; }
+  return false; }
+// world overlay: raid damage on your house
+function drawHomeWorld(now) { const h = G.player.home; if (!h || !h.damage || G.player.map !== 'world') return; const b = lotB(h.lot); if (!b) return; const x = b.x * CFG.TILE, y = b.y * CFG.TILE;
+  ctx.fillStyle = `rgba(30,20,10,${0.15 + h.damage / 200})`; ctx.fillRect(x + 6, y + 10, b.w * CFG.TILE * 0.5, b.h * CFG.TILE * 0.5);
+  for (let i = 0; i < 3; i++) { const t = (now * 0.4 + i / 3) % 1; ctx.fillStyle = `rgba(90,90,90,${0.35 * (1 - t)})`; ctx.beginPath(); ctx.arc(x + b.w * CFG.TILE * 0.6 + Math.sin(now + i) * 6, y - t * 40, 6 + t * 10, 0, 7); ctx.fill(); } }
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
@@ -3428,7 +3983,7 @@ function serialize() {
     tasks: G.tasks, taskDay: G.taskDay, buyback: G.buyback || [] };
 }
 function saveGame(slot) {
-  try { const data = serialize(); localStorage.setItem(SAVE_KEY(slot), JSON.stringify(data)); localStorage.setItem('hearthvale_last', String(slot)); G.lastSave = Date.now(); if (UI.open !== 'menu') log(`Game saved (slot ${slot}).`, 'dim'); return true; }
+  try { const data = serialize(); const json = JSON.stringify(data); localStorage.setItem(SAVE_KEY(slot), json); maybeBackup(slot, json); localStorage.setItem('hearthvale_last', String(slot)); G.lastSave = Date.now(); if (UI.open !== 'menu') log(`Game saved (slot ${slot}).`, 'dim'); return true; }
   catch (e) { log('Save failed: ' + e.message, 'bad'); return false; }
 }
 function saveInfo(slot) { try { const s = localStorage.getItem(SAVE_KEY(slot)); if (!s) return null; const d = JSON.parse(s); return `${d.player.name} · Lv ${d.player.level} ${RACES[d.player.race].name} ${CLASSES[d.player.cls].name} · ${new Date(d.savedAt).toLocaleString()}`; } catch (e) { return 'corrupt save'; } }
@@ -3445,6 +4000,7 @@ function migrateSave(d) {
     d.migratedFrom = v;
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
+  if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
   if (older(v, '1.5.0')) { d.migratedFrom15 = v; delete p.attackMove; }
   if (older(v, '1.4.0')) { d.migratedFrom14 = v; p.horses = p.horses || []; p.pets = p.pets || []; p.companion = p.companion || null; p.mounted = false; }
   d.v = CFG.VERSION; return d;
@@ -3453,6 +4009,7 @@ function applySave(d, slot) {
   d = migrateSave(d);
   startWorld();
   const P = Object.assign(newPlayer(d.player.name, d.player.race, d.player.color), d.player);
+  if (d.migratedFrom16 && !P.tut) P.tut = { offered: true, offerPending: true, active: false }; // existing saves: offer the tour once, don't force it
   P.bank.items = (P.bank.items || []).concat(new Array(Math.max(0, CFG.BANK_SLOTS - (P.bank.items || []).length)).fill(null));
   while (P.inv.length < CFG.INV_SLOTS) P.inv.push(null);
   G.player = P; P.map = 'world'; recalc(P); royal();
@@ -3467,11 +4024,31 @@ function applySave(d, slot) {
 }
 function loadGame(slot) { const s = localStorage.getItem(SAVE_KEY(slot)); if (!s) return; try { applySave(JSON.parse(s), slot); UI.close(); } catch (e) { alert('Could not load save: ' + e.message); console.error(e); } }
 function exportSaveText() { return 'HV1:' + btoa(unescape(encodeURIComponent(JSON.stringify(serialize())))); }
-function importSaveText(txt, slot) {
-  try { txt = txt.trim(); if (!txt.startsWith('HV1:')) throw new Error('Not a Hearthvale save'); const d = JSON.parse(decodeURIComponent(escape(atob(txt.slice(4))))); if (!d.player) throw new Error('Missing player');
-    localStorage.setItem(SAVE_KEY(slot), JSON.stringify(d)); alert('Imported into slot ' + slot + '. Loading now.'); loadGame(slot); }
-  catch (e) { alert('Import failed: ' + e.message); }
-}
+function importSaveText(txt, slot) { const r = parseSaveInput(txt); if (!r.ok) return alert('Import failed: ' + r.err); alert('Imported into slot ' + slot + '. Loading now.'); importSaveData(r.d, slot); }
+// ---------- v1.6 save safety: save files, validation, rolling backups ----------
+function verOlder(a, b) { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
+// accepts a .json save file, an old "HV1:" text save, or raw save JSON. Never touches storage.
+function parseSaveInput(txt) {
+  try { txt = String(txt || '').trim(); if (!txt) throw new Error('The file is empty.'); let d;
+    if (txt.startsWith('HV1:')) { try { d = JSON.parse(decodeURIComponent(escape(atob(txt.slice(4))))); } catch (e) { throw new Error('This save text is damaged or incomplete.'); } }
+    else { let o; try { o = JSON.parse(txt); } catch (e) { throw new Error('This is not a Hearthvale save file.'); } d = o && o.format === 'hearthvale-save' ? o.save : o; }
+    if (!d || typeof d !== 'object' || !d.player || typeof d.player !== 'object') throw new Error('No character found in this file.');
+    const p = d.player; if (typeof p.name !== 'string' || !RACES[p.race] || typeof p.level !== 'number' || !Array.isArray(p.inv) || !p.equip || typeof p.equip !== 'object') throw new Error('The character data looks damaged.');
+    const v = d.v || '1.0.0'; if (verOlder(CFG.VERSION, v)) throw new Error(`This save was made with a newer version (v${v}). Update the game first (you have v${CFG.VERSION}).`);
+    migrateSave(JSON.parse(JSON.stringify(d))); // dry run: will it update cleanly?
+    return { ok: true, d, info: { name: p.name, level: p.level, race: RACES[p.race].name, v, savedAt: d.savedAt } };
+  } catch (e) { return { ok: false, err: e.message }; } }
+function saveFileText() { const d = serialize(); return JSON.stringify({ format: 'hearthvale-save', version: CFG.VERSION, exportedAt: new Date().toISOString(), name: d.player.name, level: d.player.level, save: d }); }
+function saveFileName() { const P = G.player, dt = new Date(); const p2 = n => String(n).padStart(2, '0'); return `hearthvale-${(P.name || 'hero').replace(/[^a-z0-9_-]+/gi, '_')}-lv${P.level}-v${CFG.VERSION}-${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}.json`; }
+function downloadSaveFile() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([saveFileText()], { type: 'application/json' })); a.download = saveFileName(); document.body.appendChild(a); a.click(); a.remove(); log('Save file downloaded. Keep it safe, or send it to a friend to load.', 'gold'); }
+function importSaveData(d, slot) { const cur = localStorage.getItem(SAVE_KEY(slot)); if (cur) addBackup(slot, cur, 'before import'); localStorage.setItem(SAVE_KEY(slot), JSON.stringify(d)); loadGame(slot); }
+const BAK_KEY = s => 'hearthvale_bak_' + s;
+function getBackups(slot) { try { return JSON.parse(localStorage.getItem(BAK_KEY(slot)) || '[]'); } catch (e) { return []; } }
+function addBackup(slot, json, why) { let d; try { d = JSON.parse(json); } catch (e) { return; } if (!d || !d.player) return; const list = getBackups(slot);
+  list.unshift({ at: Date.now(), why: why || 'auto', name: d.player.name, level: d.player.level, v: d.v, data: json }); while (list.length > CFG.BACKUP_KEEP) list.pop();
+  for (let k = 0; k < 3; k++) { try { localStorage.setItem(BAK_KEY(slot), JSON.stringify(list)); return; } catch (e) { if (list.length <= 1) return; list.pop(); } } }
+function maybeBackup(slot, json) { const l = getBackups(slot); if (!l.length || Date.now() - l[0].at > CFG.BACKUP_EVERY_MIN * 60000) addBackup(slot, json, 'auto'); }
+function restoreBackup(slot, i) { const b = getBackups(slot)[i]; if (!b) return; const cur = localStorage.getItem(SAVE_KEY(slot)); if (cur && cur !== b.data) addBackup(slot, cur, 'before restore'); localStorage.setItem(SAVE_KEY(slot), b.data); loadGame(slot); log(`Restored slot ${slot} from the backup of ${new Date(b.at).toLocaleString()}.`, 'gold'); }
 
 // ===== 11_main.js =====
 // ---------- game state & main loop ----------
@@ -3489,14 +4066,14 @@ function beginPlay() {
   // simulate the town for a bit so townsfolk are already going about their day
   for (let k = 0; k < 40; k++) for (const n of G.npcs) updateNpc(n, G.maps.world, 0.5);
   for (const n of G.court) if (!n.guard) courtSnap(n);
-  initCompanionState(G.player); applyCompanionFlags();
+  initCompanionState(G.player); applyCompanionFlags(); tutRender();
   Chat.lines = []; Chat.load(); chat('system', 'Welcome to Hearthvale. Press L or Enter to open/close this chat log.', 'dim'); Chat.render();
 }
 function newGame(name, race, color, slot) {
   startWorld(); const P = newPlayer(name || 'Wanderer', race, color); const w = G.maps.world;
   P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; G.player = P; G.slot = slot;
   beginPlay();
-  log(`Welcome to Hearthvale, ${P.name}. Talk to the Elder in the square (click them) for rumors.`, 'gold');
+  log(`Welcome to Hearthvale, ${P.name}. Talk to the Elder in the square (click them) for rumors.`, 'gold'); startTutorial(true);
   log('Left-click to move/attack/interact. A + click to attack-move. I inventory, C character, J jobs, M map, Esc menu.', 'dim');
   saveGame(slot);
 }
@@ -3567,8 +4144,8 @@ function doInteract(t) {
   const o = t.ref;
   switch (o.type) {
     case 'node': return startGather(o);
-    case 'station': if (!hasJob(o.job)) return needJobMsg(o.job); return UI.craft(o.station);
-    case 'door': return UI.building(o.building);
+    case 'station': if (!hasJob(o.job)) return needJobMsg(o.job); UI._homeCap = o.home ? CFG.HOME_STATION_MAX_RANK : 0; return UI.craft(o.station);
+    case 'door': if (o.building.homeLot) return homeDoor(o.building); return o.building.walkIn ? enterInterior(o.building.interior, o.building) : UI.building(o.building);
     case 'board': return UI.board();
     case 'plot': return usePlot(o);
     case 'sign': return UI.dialog(o.name, `<div class="dlg-line">${esc(o.text)}</div>`, [{ label: 'Close', fn: () => UI.close() }]);
@@ -3611,7 +4188,7 @@ function update(dt) {
   for (const mo of m.monsters) if (m.id !== 'world' || dist(mo.x, mo.y, P.x, P.y) < 60 * CFG.TILE || mo.raid) updateMonster(m, mo, dt);
   if (m.id !== 'world') m.monsters = m.monsters.filter(mo => !(mo.dead && mo.deathT > 1));
   updateProjectiles(m, dt); updateEffects(m, dt);
-  const w = G.maps.world; for (const n of G.npcs) updateNpc(n, w, dt); for (const n of G.trainers) updateNpc(n, w, dt); for (const n of G.court) updateCourt(n, dt); updateCompanions(dt); updateTourney(dt); courtAnnouncements();
+  const w = G.maps.world; for (const n of G.npcs) updateNpc(n, w, dt); for (const n of G.trainers) updateNpc(n, w, dt); for (const n of G.court) updateCourt(n, dt); updateCompanions(dt); tutTick(dt); homeTick(dt); updateTourney(dt); courtAnnouncements();
   if (m !== w) { w.monsters = w.monsters.filter(mo => !mo.raid); }
   updateNodes(w, dt);
   for (const mo of m.monsters) { if (mo.bubble) { mo.bubble.t -= dt; if (mo.bubble.t <= 0) mo.bubble = null; } if (mo.atkAnim > 0) mo.atkAnim -= dt; }
@@ -3645,8 +4222,8 @@ function updatePlayerMove(dt) {
     const d = dist(mo.x, mo.y, P.x, P.y); const reach = P.wpn.melee ? P.wpn.range + mo.size * 0.6 : P.wpn.range;
     if (d <= reach) { P.facing = Math.atan2(mo.y - P.y, mo.x - P.x); P.path = null;
       if (P.atkCd <= 0) { P.atkCd = 1 / (P.wpn.speed * P.aspd); P.atkAnim = 0.18; if (P.stealth) P.stealth = 0;
-        if (P.wpn.melee) { playerStrike(mo, 1, P.wpn.type, {}); sfx('hit'); }
-        else { spawnProj({ owner: 'player', basic: true, x: P.x, y: P.y, ang: P.facing, speed: 600, range: reach + 60, type: P.wpn.type, color: DMG_COLORS[P.wpn.type], r: 4 }); sfx('shoot'); } }
+        if (P.wpn.melee) { playerStrike(mo, 1, P.wpn.type, {}); sfx('hit'); if (P.wpn.sweep) polearmSweep(P, m, mo, reach); }
+        else { spawnProj({ owner: 'player', basic: true, x: P.x, y: P.y, ang: P.facing, speed: P.wpn.proj === 'bolt' ? 760 : 600, range: reach + 60, type: P.wpn.type, color: P.wpn.proj === 'bolt' ? '#d8d0b0' : DMG_COLORS[P.wpn.type], r: P.wpn.proj === 'bolt' ? 3 : 4 }); sfx('shoot'); } }
     } else chaseToward(P, m, mo, spd, dt);
     return;
   }
@@ -3660,6 +4237,9 @@ function updatePlayerMove(dt) {
   for (const dr of m.drops.slice()) if (dr.t > 0.4 && dist(dr.x, dr.y, P.x, P.y) < 24) pickupDrop(dr, false);
 }
 // v1.5 attack-move (press A, then left-click a spot): walk there, fighting anything hostile on the way
+// v1.6 polearm sweep: the swing also catches up to N other enemies in front of you
+function polearmSweep(P, m, main, reach) { let n = 0; for (const o of m.monsters) { if (o === main || o.dead || o.def.passive && o.state !== 'chase') continue; const d = dist(o.x, o.y, P.x, P.y); if (d > P.wpn.range + o.size * 0.6 + 6) continue; let da = Math.abs(Math.atan2(o.y - P.y, o.x - P.x) - P.facing); if (da > Math.PI) da = 2 * Math.PI - da; if (da > 1.0) continue; playerStrike(o, 0.6, P.wpn.type, { small: true }); if (++n >= P.wpn.sweep) break; }
+  addEffect({ kind: 'ring', x: P.x + Math.cos(P.facing) * 30, y: P.y + Math.sin(P.facing) * 30, t: 0.2, r: 26, color: '#e8e0c8' }); return n; }
 function attackMoveFoe(P, m) { const R = P.wpn.melee ? CFG.ATTACK_MOVE_RADIUS : Math.max(CFG.ATTACK_MOVE_RADIUS, Math.min(P.wpn.range, 300)); let best = null, bd = R;
   for (const mo of m.monsters) { if (mo.dead || (mo.def.passive && mo.state !== 'chase') || mo.evadeT > 0) continue; const d = dist(mo.x, mo.y, P.x, P.y) - (mo.state === 'chase' && mo.target === 'player' ? 40 : 0); if (d < bd) { bd = d; best = mo; } }
   return best; }
@@ -3712,7 +4292,9 @@ function showTitle() {
     <button onclick="UI.importSaveTitle()">Import save</button>
     <div class="small dim" style="margin-top:12px">Pick a race, then find your class and trades out in the world.</div></div>`;
 }
-UI.importSaveTitle = function () { $('#title').innerHTML = `<div class="tbox"><h2>Import save</h2><textarea id="io"></textarea>${[1, 2, 3].map(s => `<button onclick="importSaveText(document.querySelector('#io').value, ${s})">Import to slot ${s}</button>`).join(' ')}<br><button onclick="showTitle()">Back</button></div>`; };
+UI.importSaveTitle = function () { $('#title').innerHTML = `<div class="tbox"><h2>Import save</h2><div class="small">Choose a save file (.json or .txt) or paste save text.</div><input type="file" id="iofile" accept=".json,.txt,application/json,text/plain"><div id="iomsg" class="small"></div><textarea id="io"></textarea>${[1, 2, 3].map(s => `<button data-is="${s}">Import to slot ${s}</button>`).join(' ')}<br><button onclick="showTitle()">Back</button></div>`;
+  $('#iofile').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { $('#io').value = String(rd.result); const r = parseSaveInput(rd.result); $('#iomsg').innerHTML = r.ok ? `<span class="gold">${esc(r.info.name)} · Level ${r.info.level} · v${esc(r.info.v)}</span> Pick a slot.` : `<span class="bad">${esc(r.err)}</span>`; }; rd.readAsText(f); };
+  $('#title').querySelectorAll('[data-is]').forEach(b => b.onclick = () => { const s = +b.dataset.is, r = parseSaveInput($('#io').value); if (!r.ok) { $('#iomsg').innerHTML = `<span class="bad">${esc(r.err)}</span>`; return; } const cur = saveInfo(s); if (cur && !confirm(`Slot ${s} has ${cur}. Replace it with ${r.info.name} (level ${r.info.level})? A backup of the old one is kept.`)) return; importSaveData(r.d, s); }); };
 let createSel = { race: 'human', color: '#3a6ab0' };
 function showCreate() {
   const colors = ['#3a6ab0', '#a03a3a', '#3a8a4a', '#7a4a9a', '#b08a2a', '#2a8a8a', '#5a5a5a'];
@@ -3800,6 +4382,8 @@ function render() {
   for (const dr of m.drops) list.push({ y: dr.y - 20, f: drawDrop, dr });
   for (const mo of m.monsters) if (Math.abs(mo.x - P.x) < W && Math.abs(mo.y - P.y) < H) list.push({ y: mo.y, f: drawMonster, mo });
   for (const n of mapNpcs(m)) if (!n.hidden && Math.abs(n.x - P.x) < W && Math.abs(n.y - P.y) < H) list.push({ y: n.y, f: drawNpc, n });
+  if (G.fades && G.fades.length && m.id === 'world') { const fdt = Math.min(0.1, now - (G.fadeNow || now)); for (const f of G.fades) { f.t -= fdt; if (f.t > 0 && Math.abs(f.x - P.x) < W && Math.abs(f.y - P.y) < H) list.push({ y: f.y, f: drawFade, fd: f }); } G.fades = G.fades.filter(f => f.t > 0); }
+  G.fadeNow = now;
   list.push({ y: P.y, f: drawPlayer });
   if (G.pet && !G.pet.hidden && G.pet.map === m.id) list.push({ y: G.pet.kind === 'falcon' ? P.y + 400 : G.pet.y, f: drawPet });
   if (G.comp && G.comp.map === m.id) list.push({ y: G.comp.y, f: drawComp });
@@ -3809,6 +4393,8 @@ function render() {
   list.sort((a, b) => a.y - b.y);
   const hov = G.started && !G.paused ? entityUnderMouse() : null; G.hover = hov;
   for (const it of list) it.f(it, now);
+  if (G.player.tut && G.player.tut.active) drawTutArrow(now);
+  drawHomeWorld(now);
   // effects under/over
   for (const e of m.effects) drawEffect(e);
   for (const p of m.projectiles) { ctx.fillStyle = p.color || '#fff'; ctx.beginPath(); if (p.owner === 'player' && (p.type === 'physical')) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx)); ctx.fillRect(-10, -1.5, 18, 3); ctx.restore(); } else { ctx.arc(p.x, p.y, p.r || 4, 0, 7); ctx.fill(); ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(p.x - p.vx * 0.02, p.y - p.vy * 0.02, (p.r || 4) * 1.4, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } }
@@ -3949,8 +4535,9 @@ function drawPerson(x, y, o, now) {
   ctx.globalAlpha = 1;
 }
 function raceLook(race) { return { ears: race === 'elf', beard: race === 'dwarf', tusks: race === 'orc', small: race === 'halfling' || race === 'dwarf', skin: RACES[race].color }; }
+function drawFade(it, now) { const f = it.fd, n = f.n, a = Math.max(0, f.t / 0.6); drawPerson(f.x, f.y - (1 - a) * 10, Object.assign(raceLook(n.race), { tunic: n.court ? (n.guard ? '#8a1a2a' : n.color) : n.job === 'guard' ? '#6a7a9a' : n.color, hair: n.hair, moving: true, facing: -Math.PI / 2, alpha: a * 0.9, cape: n.cape }), now); }
 function drawNpc(it, now) {
-  const n = it.n; const L = raceLook(n.race);
+  const n = it.n; const L = raceLook(n.race); if (n.fadeIn > 0) { n.fadeIn -= 0.016; L.alpha = Math.max(0.15, 1 - n.fadeIn / 0.5); }
   if (n.court) return drawCourtier(n, L, now);
   const tool = { miner: '#999', woodcutter: '#8a5a2b', guard: '#ccd', fisher: '#a87', hunter: '#963' }[n.job];
   drawPerson(n.x, n.y, Object.assign(L, { tunic: n.job === 'guard' ? '#6a7a9a' : n.color, hair: n.hair, moving: n.moving, facing: n.facing, atk: n.atkAnim || (n.state === 'busy' && n.task && ['gather', 'craft'].includes(n.task.work) ? (Math.sin(now * 6) > 0.6 ? 0.1 : 0) : 0), weapon: !!tool || n.state === 'fight', weaponColor: tool, flash: n.hitFlash > 0, hat: n.trainer ? n.color : n.job === 'guard' ? '#556' : null, cape: n.trainer ? '#ffd24a' : null }), now);
@@ -4080,7 +4667,7 @@ function drawStoneBuilding(b) {
   const P = G.player; if (dist(P.x / TS, P.y / TS, b.outX, b.outY) < 12) { ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; const nm = b.name; const tw = ctx.measureText(nm).width + 10; ctx.fillStyle = 'rgba(30,20,10,0.8)'; ctx.fillRect(x + w / 2 - tw / 2, y + h * 0.62, tw, 15); ctx.fillStyle = '#ffe8b0'; ctx.fillText(nm, x + w / 2, y + h * 0.62 + 11); }
 }
 function drawDecor(o, px, py, now) {
-  const k = o.kind;
+  const k = o.kind; if (drawHomeDecor(o, px, py, now)) return;
   if (k === 'table') { ctx.fillStyle = '#6a4424'; ctx.fillRect(px, py + 6, 32, 20); ctx.fillStyle = '#8a5a30'; ctx.fillRect(px, py + 4, 32, 4); if (feastNight() && curMap().id === 'greathall') { ctx.fillStyle = '#d0a040'; ctx.beginPath(); ctx.arc(px + 10, py + 12, 4, 0, 7); ctx.fill(); ctx.fillStyle = '#b04a2a'; ctx.beginPath(); ctx.arc(px + 22, py + 14, 5, 0, 7); ctx.fill(); } }
   else if (k === 'hearth') { ctx.fillStyle = '#5a5650'; ctx.fillRect(px, py, 32, 30); ctx.fillStyle = `rgba(255,${130 + Math.sin(now * 7 + px) * 40 | 0},40,0.95)`; ctx.fillRect(px + 7, py + 10, 18, 14); }
   else if (k === 'candles') { ctx.fillStyle = '#c8b060'; ctx.fillRect(px + 14, py + 6, 4, 24); ctx.fillRect(px + 6, py + 8, 20, 3); ctx.fillStyle = '#ffe08a'; for (const cx of [7, 15, 23]) ctx.fillRect(px + cx, py + 1, 3, 6); }
@@ -4094,6 +4681,18 @@ function drawDecor(o, px, py, now) {
   else if (k === 'circle') { ctx.strokeStyle = `rgba(170,120,255,${0.5 + Math.sin(now * 2) * 0.25})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px + 16, py + 16, 14, 0, 7); ctx.stroke(); ctx.lineWidth = 1; }
   else if (k === 'crate') { ctx.fillStyle = '#7a5a30'; ctx.beginPath(); ctx.ellipse(px + 16, py + 16, 11, 13, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#4a3a20'; ctx.fillRect(px + 5, py + 10, 22, 2); ctx.fillRect(px + 5, py + 20, 22, 2); }
   else if (k === 'desk') { ctx.fillStyle = '#6a4424'; ctx.fillRect(px + 1, py + 8, 30, 16); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 8, py + 4, 6, 4); ctx.fillRect(px + 18, py + 5, 6, 3); }
+  else if (k === 'staff') { const st = o.staff; drawPerson(px + 16, py + 18, Object.assign(raceLook(st.race), { tunic: st.color, hair: st.hair }), now); ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(st.name.split(' ').pop(), px + 17, py - 17); ctx.fillStyle = '#ffd24a'; ctx.fillText(st.name.split(' ').pop(), px + 16, py - 18); }
+  else if (k === 'rack') { ctx.fillStyle = '#5a3a20'; ctx.fillRect(px + 2, py + 20, 28, 6); ctx.strokeStyle = '#c8ccd8'; ctx.lineWidth = 2; ctx.beginPath(); for (const xx of [7, 13, 19, 25]) { ctx.moveTo(px + xx, py + 24); ctx.lineTo(px + xx, py - 8); } ctx.stroke(); ctx.lineWidth = 1; }
+  else if (k === 'dummy') { ctx.fillStyle = '#6a4424'; ctx.fillRect(px + 14, py + 4, 4, 26); ctx.fillStyle = '#c8b080'; ctx.beginPath(); ctx.ellipse(px + 16, py + 8, 9, 11, 0, 0, 7); ctx.fill(); ctx.fillRect(px + 4, py + 6, 24, 4); }
+  else if (k === 'stall') { ctx.fillStyle = '#7a5a30'; ctx.fillRect(px, py + 18, 32, 5); ctx.fillRect(px, py, 3, 26); const c = ['#8a5a30', '#5a3a20', '#d8d0c0', '#2a2018', '#a0703a'][(o.x * 7 + o.y) % 5]; ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(px + 17, py + 8, 11, 6, 0, 0, 7); ctx.fill(); ctx.fillRect(px + 24, py - 6, 5, 12); ctx.fillRect(px + 9, py + 10, 3, 9); ctx.fillRect(px + 22, py + 10, 3, 9); }
+  else if (k === 'hay') { ctx.fillStyle = '#d8b850'; ctx.fillRect(px + 2, py + 8, 28, 20); ctx.fillStyle = '#b89838'; ctx.fillRect(px + 2, py + 15, 28, 2); }
+  else if (k === 'perch') { ctx.fillStyle = '#5a3a20'; ctx.fillRect(px + 15, py + 6, 3, 24); ctx.fillRect(px + 6, py + 6, 20, 3); ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.ellipse(px + 16, py, 5, 7, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#5a2a1a'; ctx.fillRect(px + 13, py - 7, 6, 4); }
+  else if (k === 'kennel') { ctx.fillStyle = '#7a5a30'; ctx.fillRect(px + 3, py + 8, 26, 20); ctx.fillStyle = '#5a3a20'; ctx.beginPath(); ctx.moveTo(px + 1, py + 9); ctx.lineTo(px + 16, py - 2); ctx.lineTo(px + 31, py + 9); ctx.fill(); ctx.fillStyle = '#1a1208'; ctx.fillRect(px + 11, py + 16, 10, 12); }
+  else if (k === 'furnace') { ctx.fillStyle = '#4a4440'; ctx.fillRect(px + 1, py - 4, 30, 34); ctx.fillStyle = `rgba(255,${120 + Math.sin(now * 6 + px) * 40 | 0},30,0.95)`; ctx.fillRect(px + 8, py + 12, 16, 12); }
+  else if (k === 'vat') { ctx.fillStyle = '#7a5a30'; ctx.beginPath(); ctx.ellipse(px + 16, py + 14, 14, 15, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#c89040'; ctx.beginPath(); ctx.ellipse(px + 16, py + 4, 11, 4, 0, 0, 7); ctx.fill(); }
+  else if (k === 'sacks') { ctx.fillStyle = '#c8b080'; for (const [a, b2] of [[9, 18], [23, 18], [16, 8]]) { ctx.beginPath(); ctx.ellipse(px + a, py + b2, 8, 9, 0, 0, 7); ctx.fill(); } ctx.fillStyle = '#a08a5a'; ctx.fillRect(px + 13, py + 1, 6, 3); }
+  else if (k === 'pew') { ctx.fillStyle = '#6a4424'; ctx.fillRect(px, py + 10, 32, 10); ctx.fillStyle = '#4a2a14'; ctx.fillRect(px, py + 4, 32, 6); }
+  else if (k === 'altar') { ctx.fillStyle = '#e8e0d0'; ctx.fillRect(px - 4, py + 6, 40, 22); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 14, py - 12, 4, 18); ctx.fillRect(px + 9, py - 7, 14, 4); }
   else if (k === 'stairs') { ctx.fillStyle = '#5a5650'; for (let k2 = 0; k2 < 4; k2++) ctx.fillRect(px + 2 + k2 * 2, py + 4 + k2 * 6, 28 - k2 * 4, 5); }
 }
 function drawCourtier(n, L, now) {
