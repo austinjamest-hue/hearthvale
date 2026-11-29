@@ -17,6 +17,8 @@
 .xb{flex:1;position:relative;height:14px;background:#111;border:1px solid #5a4a30;border-radius:3px;overflow:hidden}.xb .xf{height:100%;width:0;background:#a070ff}
 .xb span{position:absolute;left:0;right:0;top:0;text-align:center;font-size:10px;line-height:14px;color:#fff;text-shadow:0 0 3px #000;white-space:nowrap;overflow:hidden}
 #xbC .xf{background:#d08a30}
+.qdrop{outline:2px dashed #ffd24a;outline-offset:1px}.qs{cursor:grab}
+.maptip{position:fixed;z-index:60;pointer-events:none;display:none;background:rgba(20,16,10,.94);border:1px solid #8a6a30;color:#ffe9b0;font:12px sans-serif;padding:3px 7px;border-radius:4px;white-space:nowrap}
 .tt-side{display:flex;gap:12px;align-items:flex-start}.tt-col{min-width:210px;max-width:300px}.tt-col+.tt-col{border-left:1px solid #5a4a30;padding-left:10px}.tt-hdr{color:#bba;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
 .maptools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}#bigmap{max-width:100%;touch-action:none}
 #chatlog{display:none;flex-direction:column;position:fixed;right:10px;bottom:118px;width:min(380px,34vw);height:min(280px,42vh);background:rgba(12,10,7,.9);border:1px solid #6a5a3a;border-radius:6px;z-index:5}
@@ -40,7 +42,7 @@ button.choice.danger b{color:#ff8a70}button.choice:disabled{opacity:.45}
 .gold,#log .gold{color:#ffd24a}#log .bad,.bad{color:#ff7070}#log .warn{color:#ffb070}#log .dim,.dim{color:#9a9488}#log .job{color:#7fe3ff}#log .boss{color:#e0a0ff}#log .green{color:#4fd35a}#log .blue{color:#4f9bff}#log .purple{color:#b45cff}#log .orange{color:#ff9b2f}
 #buffs{position:fixed;left:50%;bottom:116px;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none!important}.buff{background:rgba(0,0,0,.65);border:1px solid #6a5a3a;border-radius:4px;font-size:11px;padding:1px 5px}.buff.bad{color:#8be37a}
 #chan{display:none;position:fixed;left:50%;bottom:146px;transform:translateX(-50%);width:240px;height:16px;background:#111;border:1px solid #7fe3ff;border-radius:3px;pointer-events:none!important}#chanf{height:100%;background:#2a7a9a}#chant{position:absolute;inset:0;text-align:center;font-size:11px;line-height:16px}
-#hotkeys{position:fixed;right:10px;bottom:10px;display:flex;gap:4px}#hotkeys button{font-size:11px;padding:4px 7px}
+#hotkeys{position:fixed;right:10px;bottom:10px;display:flex;flex-direction:column;align-items:stretch;gap:3px}#hotkeys button{font-size:11px;padding:4px 7px}
 #panel{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:88vh;overflow:auto;background:#1c160f;border:2px solid #8a7040;border-radius:8px;box-shadow:0 10px 40px #000c;z-index:20}
 #panel.wide{width:min(940px,96vw)}.ph{display:flex;justify-content:space-between;align-items:center;background:#2c2216;padding:6px 10px;font-weight:bold;color:#ffd99a;position:sticky;top:0;z-index:2}.pb{padding:10px}
 button{background:#3a2e1e;color:#f0e6cc;border:1px solid #8a7040;border-radius:4px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px;margin:2px}button:hover:not(:disabled){background:#5a4628}button:disabled{opacity:.45;cursor:default}button.big{display:block;width:100%;padding:10px;font-size:16px;margin:6px 0}button.x{padding:0 8px}
@@ -101,7 +103,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.7.1',
+  VERSION: '1.8.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.02, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -139,7 +141,8 @@ const CFG = {
   NIGHT_SPAWN_MULT: 1.4, NIGHT_AGGRO_MULT: 1.3,
   NODE_RESPAWN_SEC: 90,
   FARM_GROW_SEC: 240,       // real seconds for a crop stage-set to fully grow (scaled by crop)
-  TOWN_RADIUS: 22,
+  TOWN_RADIUS: 22, // v1.8: distance from the centre to the north (castle) wall; the walls themselves are TOWN_BOX
+  TOWN_BOX: { x0: -38, x1: 38, y0: -23, y1: 40 }, // v1.8 square-ish walls, tile offsets from the town centre (wall lines)
   // economy
   SELL_RATE: 0.25, REPAIR_COST_PER_POINT: 0.35,
   // misc
@@ -958,45 +961,59 @@ class GameMap {
 
 // ---------- overworld generation ----------
 const POI_DEFS = {
-  // outdoor guild halls / trainers, offsets from town centre (tiles)
-  quarry:        { name: 'Old Quarry', dx: 2, dy: -66, job: 'miner', trainer: 'Foreman Dalgrim', race: 'dwarf', hut: 'hut' },
-  lumber_camp:   { name: 'Lumber Camp', dx: -42, dy: -38, job: 'woodcutter', trainer: 'Hewer Bram', race: 'human', hut: 'hut' },
-  herb_cottage:  { name: 'Herb Cottage', dx: 8, dy: 40, job: 'herbalist', trainer: 'Old Mother Sedge', race: 'halfling', hut: 'cottage' },
-  dock:          { name: 'Mirror Lake Dock', dx: 31, dy: 9, job: 'fisher', trainer: 'Netter Lyle', race: 'human', hut: 'shack' },
-  hunter_lodge:  { name: 'Hunter\'s Lodge', dx: -38, dy: 5, job: 'hunter', trainer: 'Huntress Kaya', race: 'elf', hut: 'lodge' },
+  // v1.8: trade areas are landmarks only; every trade teacher now works inside a guild hall in town
+  quarry:        { name: 'Old Quarry', dx: 2, dy: -66, job: 'miner' },
+  lumber_camp:   { name: 'Lumber Camp', dx: -42, dy: -38, job: 'woodcutter' },
+  herb_cottage:  { name: 'Herb Garden', dx: 14, dy: 54, job: 'herbalist' },
+  dock:          { name: 'Mirror Lake Dock', dx: 16, dy: 26, job: 'fisher', inTown: true },
+  hunter_lodge:  { name: 'Hunters\' Camp', dx: -60, dy: 4, job: 'hunter' },
   ranger_outpost:{ name: 'Ranger Outpost', dx: 50, dy: -50, cls: 'ranger', trainer: 'Warden Thessaly', race: 'elf', hut: 'lodge' },
   spire:         { name: 'Arcanist\'s Spire', dx: 72, dy: 14, cls: 'mage', trainer: 'Magister Orrin', race: 'human', hut: 'tower' },
-  den:           { name: 'Smugglers\' Den', dx: -46, dy: 48, cls: 'rogue', trainer: 'Vex', race: 'halfling', hut: 'shack' },
+  den:           { name: 'Smugglers\' Den', dx: -52, dy: 50, cls: 'rogue', trainer: 'Vex', race: 'halfling', hut: 'shack' },
   crypt:         { name: 'Hollow Crypt', dx: 36, dy: -60, dungeon: true },
 };
+// v1.8 lakes: Mirror Lake now sits inside the walls; three more lie out in the wilds
+const LAKES = [
+  { id: 'mirror_lake', name: 'Mirror Lake', dx: 26, dy: 26, rx: 7.5, ry: 5.5, town: true },
+  { id: 'willow_mere', name: 'Willow Mere', dx: 56, dy: 20, rx: 7, ry: 5 },
+  { id: 'stillwater_tarn', name: 'Stillwater Tarn', dx: -62, dy: 30, rx: 6.5, ry: 5 },
+  { id: 'greywater_pool', name: 'Greywater Pool', dx: 58, dy: -28, rx: 6, ry: 4.5 },
+];
+// v1.8 town geometry helpers (offsets in tiles from the town centre)
+function townBoxDist(dx, dy) { const B = CFG.TOWN_BOX; const ox = Math.max(B.x0 - dx, 0, dx - B.x1), oy = Math.max(B.y0 - dy, 0, dy - B.y1); return Math.hypot(ox, oy); }
+function inTownRel(dx, dy, pad = 0) { const B = CFG.TOWN_BOX; return dx > B.x0 - pad && dx < B.x1 + pad && dy > B.y0 - pad && dy < B.y1 + pad; }
+function townGates() { const B = CFG.TOWN_BOX; return { s: [0, B.y1], e: [B.x1, 0], w: [B.x0, 0] }; }
+function hallNameForTrade(t) { const H = typeof GUILDS !== 'undefined' && Object.values(GUILDS).find(h => h.trades.includes(t)); return H ? H.name : 'guild hall'; }
+function drawLake(m, lx, ly, rx, ry, S) {
+  for (let y = Math.floor(ly - ry * 1.3 - 1); y <= ly + ry * 1.3 + 1; y++) for (let x = Math.floor(lx - rx * 1.3 - 1); x <= lx + rx * 1.3 + 1; x++) {
+    const e = ((x - lx) / rx) ** 2 + ((y - ly) / ry) ** 2 + (hash2(x, y, S) - 0.5) * 0.15;
+    if (e < 1) m.set(x, y, e < 0.55 ? T.DEEP : T.WATER); else if (e < 1.4 && m.tile(x, y) !== T.PATH && m.tile(x, y) !== T.COBBLE) m.set(x, y, T.SAND);
+  } }
 // in-town buildings: x,y offset of top-left, w,h, door side, services
+// v1.8: the old trade shops (market, smithy, apothecary, workshop, tailor, farmhouse) are gone; their counters live in the guild halls
 const TOWN_BUILDINGS = [
-  { id: 'inn', name: 'The Hearth & Kettle (Inn)', x: -12, y: -12, w: 7, h: 5, door: 's', roof: '#a04a3a', services: ['rest', 'shop:inn', 'job:cook'], station: 'stove' },
-  { id: 'market', name: 'Market Hall', x: 4, y: -12, w: 8, h: 5, door: 's', roof: '#c0903a', services: ['shop:general', 'job:merchant'] },
-  { id: 'smithy', name: 'Smithy', x: 13, y: -10, w: 5, h: 4, door: 's', roof: '#5a5a62', services: ['shop:smith', 'repair', 'job:blacksmith'], station: 'forge' },
-  { id: 'apothecary', name: 'Apothecary', x: 12, y: -5, w: 5, h: 3, door: 's', roof: '#3a8a7a', services: ['shop:apothecary', 'job:alchemist'], station: 'alembic' },
+  { id: 'inn', name: 'The Hearth & Kettle (Inn)', x: -12, y: -12, w: 7, h: 5, door: 's', roof: '#a04a3a', services: ['rest', 'shop:inn'], interior: 'inn', walkIn: true },
   { id: 'chapel', name: 'Chapel of the Dawn', x: -18, y: -8, w: 5, h: 5, door: 'e', roof: '#d8d0b0', services: ['shop:chapel', 'class:cleric'] },
   { id: 'barracks', name: 'Barracks', x: -18, y: 4, w: 6, h: 5, door: 'e', roof: '#6a7a9a', services: ['class:warrior', 'job:guard', 'board'] },
   { id: 'bank', name: 'Vault & Bank', x: -11, y: 4, w: 5, h: 4, door: 'n', roof: '#8a7a40', services: ['bank'] },
-  { id: 'workshop', name: 'Carpenter\'s Workshop', x: -11, y: 11, w: 6, h: 4, door: 'n', roof: '#9a6a3a', services: ['shop:workshop', 'job:carpenter'], station: 'workbench' },
-  { id: 'tailor_shop', name: 'Tailor', x: 7, y: 12, w: 5, h: 4, door: 'n', roof: '#a05a90', services: ['shop:tailor', 'job:tailor'], station: 'loom' },
-  { id: 'farmhouse', name: 'Farmhouse', x: 16, y: 4, w: 3, h: 3, door: 'w', roof: '#a07a40', services: ['job:farmer'] },
   { id: 'h1', house: true, x: -5, y: -19, w: 4, h: 3, door: 's' }, { id: 'h2', house: true, x: 3, y: -19, w: 4, h: 3, door: 's' },
   { id: 'h3', house: true, x: 12, y: 11, w: 4, h: 3, door: 'n' }, { id: 'h4', house: true, x: -6, y: 8, w: 4, h: 3, door: 'n' },
   { id: 'h5', house: true, x: 2, y: 15, w: 4, h: 3, door: 'n' }, { id: 'h6', house: true, x: -10, y: -18, w: 4, h: 3, door: 's' },
   { id: 'h7', house: true, x: 10, y: -17, w: 4, h: 3, door: 's' }, { id: 'h8', house: true, x: -17, y: 11, w: 4, h: 3, door: 'n' },
+  { id: 'h9', house: true, x: -30, y: 4, w: 4, h: 3, door: 'n' }, { id: 'h10', house: true, x: -30, y: 16, w: 4, h: 3, door: 'n' },
+  { id: 'h11', house: true, x: -12, y: 22, w: 4, h: 3, door: 'n' }, { id: 'h12', house: true, x: 4, y: 24, w: 4, h: 3, door: 'n' },
+  { id: 'h13', house: true, x: -28, y: 30, w: 4, h: 3, door: 'n' },
 ];
 const HUT_SIZE = { hut: [4, 3], cottage: [4, 3], shack: [3, 3], lodge: [5, 4], tower: [3, 3] };
 
 function genOverworld() {
   const W = CFG.WORLD_W, H = CFG.WORLD_H, S = CFG.SEED, m = new GameMap('world', W, H);
   const cx = W >> 1, cy = H >> 1; m.cx = cx; m.cy = cy; m.name = 'The Vale';
-  const R = CFG.TOWN_RADIUS;
   // base terrain + zones
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = m.idx(x, y); const d0 = dist(x, y, cx, cy);
     const d = zoneDist(x - cx, y - cy) + (fbm(x / 18, y / 18, S) - 0.5) * 16;
-    let z = 0; if (d0 > R + 0.5 && !inCastleRel(x - cx, y - cy, 1)) { z = 1; for (let k = 1; k < ZONES.length; k++) if (d < ZONES[k].maxD) { z = k; break; } if (d >= ZONES[ZONES.length - 2].maxD) z = ZONES.length - 1; if (z === 0) z = 1; }
+    let z = 0; if (!inTownRel(x - cx, y - cy, 0.5) && !inCastleRel(x - cx, y - cy, 1)) { z = 1; for (let k = 1; k < ZONES.length; k++) if (d < ZONES[k].maxD) { z = k; break; } if (d >= ZONES[ZONES.length - 2].maxD) z = ZONES.length - 1; if (z === 0) z = 1; }
     m.zone[i] = z; m.var[i] = (hash2(x, y, S + 1) * 255) | 0; m.tiles[i] = T.GRASS;
     if (z === 0) continue;
     const n = fbm(x / 10, y / 10, S + 3), n2 = fbm(x / 7, y / 7, S + 9), r = hash2(x, y, S + 2);
@@ -1007,14 +1024,10 @@ function genOverworld() {
     else if (zid === 'wastes') { if (n2 > 0.6) m.tiles[i] = T.MUD; if (n > 0.68 && r < 0.4) m.tiles[i] = T.TREE; if (r < 0.01) m.tiles[i] = T.ROCK; }
     // ponds
     const p = fbm(x / 13, y / 13, S + 21);
-    if (d0 > R + 6 && p > 0.73) m.tiles[i] = p > 0.78 ? T.DEEP : T.WATER; else if (d0 > R + 6 && p > 0.70) m.tiles[i] = T.SAND;
+    const far = !inTownRel(x - cx, y - cy, 6); if (far && p > 0.73) m.tiles[i] = p > 0.78 ? T.DEEP : T.WATER; else if (far && p > 0.70) m.tiles[i] = T.SAND;
   }
-  // Mirror Lake (east)
-  const lx = cx + 40, ly = cy + 9;
-  for (let y = ly - 10; y <= ly + 10; y++) for (let x = lx - 12; x <= lx + 12; x++) {
-    const e = ((x - lx) / 9) ** 2 + ((y - ly) / 6.5) ** 2 + (hash2(x, y, S) - 0.5) * 0.15;
-    if (e < 1) m.set(x, y, e < 0.55 ? T.DEEP : T.WATER); else if (e < 1.4) m.set(x, y, T.SAND);
-  }
+  // v1.8 named lakes out in the wilds (Mirror Lake is drawn by buildTown)
+  for (const L of LAKES) if (!L.town) drawLake(m, cx + L.dx, cy + L.dy, L.rx, L.ry, S);
   // world border
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 3 || y < 3 || x >= W - 3 || y >= H - 3) m.set(x, y, (x + y) % 3 ? T.TREE : T.ROCK);
   // roads from gates to POIs
@@ -1022,11 +1035,11 @@ function genOverworld() {
     for (let k = 0; k <= n; k++) { const t = k / n; const jx = (vnoise(k / 9, 0, S + 31) - 0.5) * 4 * Math.sin(t * Math.PI), jy = (vnoise(k / 9, 5, S + 37) - 0.5) * 4 * Math.sin(t * Math.PI);
       px = Math.round(lerp(x0, x1, t) + jx); py = Math.round(lerp(y0, y1, t) + jy);
       for (let a = -wdt; a <= wdt; a++) for (let b = -wdt; b <= wdt; b++) { const tt = m.tile(px + a, py + b); if (tt === T.WATER || tt === T.DEEP) m.set(px + a, py + b, T.DOCK); else if (m.in(px + a, py + b) && tt !== T.PALISADE) m.set(px + a, py + b, Math.abs(a) + Math.abs(b) < 2 ? T.PATH : (tt === T.TREE || tt === T.ROCK ? T.GRASS : tt)); } } };
-  const G4 = { n: [cx, cy - R - 1], s: [cx, cy + R + 1], e: [cx + R + 1, cy], w: [cx - R - 1, cy] };
+  const TB = CFG.TOWN_BOX; const G4 = { n: [cx, cy + TB.y0 - 1], s: [cx, cy + TB.y1 + 1], e: [cx + TB.x1 + 1, cy], w: [cx + TB.x0 - 1, cy] };
   // v1.3: the castle sits on the north gate, so northern roads leave through its sally ports
   const PW = [cx + CASTLE.x0 - 2, cy + CASTLE.sallyY], PE = [cx + CASTLE.x1 + 2, cy + CASTLE.sallyY];
   const gateFor = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? G4.e : G4.w) : (dy > 0 ? G4.s : (dx < 0 ? PW : PE));
-  for (const [id, p] of Object.entries(POI_DEFS)) { let g = gateFor(p.dx, p.dy); if ((g === PW || g === PE) && cy + p.dy + 3 < cy + CASTLE.sallyY) g = [g[0] + (g === PW ? -2 : 2), cy + CASTLE.y0 - 3]; road(g[0], g[1], cx + p.dx, cy + p.dy + 3); }
+  for (const [id, p] of Object.entries(POI_DEFS)) { if (p.inTown) continue; let g = gateFor(p.dx, p.dy); if ((g === PW || g === PE) && cy + p.dy + 3 < cy + CASTLE.sallyY) g = [g[0] + (g === PW ? -2 : 2), cy + CASTLE.y0 - 3]; road(g[0], g[1], cx + p.dx, cy + p.dy + 3); }
   const top = cy + CASTLE.y0 - 3; road(PW[0], PW[1], PW[0] - 2, top); road(PW[0] - 2, top, cx, top); road(PE[0], PE[1], PE[0] + 2, top); road(PE[0] + 2, top, cx, top); road(cx, top, cx, 5); road(G4.s[0], G4.s[1], cx, H - 6); road(G4.e[0], G4.e[1], W - 6, cy); road(G4.w[0], G4.w[1], 5, cy);
   // town
   buildTown(m, cx, cy);
@@ -1035,8 +1048,8 @@ function genOverworld() {
   m.pois = {}; m.pois.castle = { id: 'castle', x: cx, y: cy - 41, name: 'Hearthvale Keep', castle: true };
   for (const [id, p] of Object.entries(POI_DEFS)) {
     const px = cx + p.dx, py = cy + p.dy;
-    for (let y = py - 6; y <= py + 6; y++) for (let x = px - 7; x <= px + 7; x++) { if (dist(x, y, px, py) < 6.5) { const t = m.tile(x, y); if (t !== T.PATH && t !== T.DOCK && t !== T.WATER && t !== T.DEEP) m.set(x, y, T.GRASS); } }
-    m.pois[id] = { id, x: px, y: py, name: p.name, lair: p.lair, dungeon: p.dungeon };
+    if (!p.inTown) for (let y = py - 6; y <= py + 6; y++) for (let x = px - 7; x <= px + 7; x++) { if (dist(x, y, px, py) < 6.5) { const t = m.tile(x, y); if (t !== T.PATH && t !== T.DOCK && t !== T.WATER && t !== T.DEEP) m.set(x, y, T.GRASS); } }
+    m.pois[id] = { id, x: px, y: py, name: p.name, lair: p.lair, dungeon: p.dungeon, town: !!p.inTown };
     if (p.lair) { buildLair(m, id, p, px, py); m.addObj({ type: 'sign', x: px + 2, y: py + 8, solid: true, name: 'Weathered Sign', text: p.sign }); continue; }
     if (p.dungeon && p.dungeon !== 'crypt') {
       for (let y = py - 1; y <= py + 1; y++) for (let x = px - 2; x <= px + 2; x++) m.set(x, y, T.ROCK);
@@ -1053,15 +1066,19 @@ function genOverworld() {
         text: 'Scratched into the stone: "Turn back. Our blades did nothing to the bone-men - they shrugged off steel like rain. Brother Aldo\'s holy water and the torch-oil burned them well enough. And the Warden... when he raises that maul over his head, RUN from where he\'s looking."' });
       continue;
     }
+    if (p.job) { // v1.8: landmark only (no teacher hut)
+      if (id === 'dock') { for (let k = 1; k < 8; k++) { m.set(px + k, py, T.DOCK); m.set(px + k, py + 1, T.DOCK); } m.lights.push({ x: (px + 1.5) * CFG.TILE, y: (py + 0.5) * CFG.TILE, r: 140 }); }
+      if (id === 'quarry') for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.addObj(makeNode('ore', 0, Math.round(px + Math.cos(a) * 4.5), Math.round(py + 2 + Math.sin(a) * 3))); }
+      if (id === 'lumber_camp') for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.addObj(makeNode('tree', 0, Math.round(px + Math.cos(a) * 5), Math.round(py + 2 + Math.sin(a) * 4))); }
+      if (id === 'herb_cottage') for (let k = 0; k < 5; k++) m.addObj(makeNode('herb', 0, px - 4 + k * 2, py + 3));
+      if (id !== 'dock' && !m.objAt(px, py - 2)) m.addObj({ type: 'sign', x: px, y: py - 2, solid: true, name: p.name, text: `${p.name}. The ${JOBS[p.job].name} trade is taught inside the ${hallNameForTrade(p.job)} in town.` });
+      continue; }
     const [hw, hh] = HUT_SIZE[p.hut];
     const b = { id, name: p.name, x: px - (hw >> 1), y: py - hh, w: hw, h: hh, door: 's', roof: p.hut === 'tower' ? '#4a3a8a' : '#7a5a3a', services: [p.job ? 'job:' + p.job : 'class:' + p.cls], tower: p.hut === 'tower', poi: id };
     placeBuilding(m, b, 0, 0);
     m.lights.push({ x: (b.doorX + 0.5) * CFG.TILE, y: (b.doorY + 1.5) * CFG.TILE, r: 140 });
-    if (id === 'dock') { for (let k = 1; k < 8; k++) { m.set(px + k, py, T.DOCK); m.set(px + k, py + 1, T.DOCK); } }
-    if (id === 'quarry') for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.addObj(makeNode('ore', 0, Math.round(px + Math.cos(a) * 4.5), Math.round(py + 2 + Math.sin(a) * 3))); }
-    if (id === 'lumber_camp') for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.addObj(makeNode('tree', 0, Math.round(px + Math.cos(a) * 5), Math.round(py + 2 + Math.sin(a) * 4))); }
-    if (id === 'herb_cottage') for (let k = 0; k < 5; k++) m.addObj(makeNode('herb', 0, px - 4 + k * 2, py + 3));
   }
+  for (const L of LAKES) m.pois[L.id] = { id: L.id, x: cx + L.dx, y: cy + L.dy, name: L.name, lake: true };
   // resource nodes scattered by zone
   const occupied = (x, y) => m.solidAt(x, y) || m.objAt(x, y) || m.tile(x, y) === T.PATH || m.tile(x, y) === T.DOCK;
   for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) {
@@ -1080,6 +1097,13 @@ function genOverworld() {
     let land = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!TILE_DEF[m.tile(x + a, y + b)].solid) land = true;
     if (land && hash2(x, y, S + 91) < 0.07) m.addObj(makeNode('fish', z.nodes.fish[0], x, y));
   }
+  // v1.8: every named lake gets guaranteed fishing spots (Mirror Lake is in town, so it has no wild ones)
+  for (const L of LAKES) { const lx = cx + L.dx, ly = cy + L.dy, want = L.town ? 8 : 4; const edge = [];
+    for (let y = Math.floor(ly - L.ry - 2); y <= ly + L.ry + 2; y++) for (let x = Math.floor(lx - L.rx - 2); x <= lx + L.rx + 2; x++) { if (m.tile(x, y) !== T.WATER || m.objAt(x, y)) continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !TILE_DEF[m.tile(x + a, y + b)].solid && m.tile(x + a, y + b) !== T.DOCK)) edge.push([x, y]); }
+    edge.sort((p, q) => Math.atan2(p[1] - ly, p[0] - lx) - Math.atan2(q[1] - ly, q[0] - lx));
+    const z = ZONES[m.zone[m.idx(lx, ly)]], tiers = L.town ? [0, 0, 1, 0, 0, 1, 0, 0] : [z.nodes ? z.nodes.fish[0] : 0, z.nodes ? z.nodes.fish[z.nodes.fish.length - 1] : 1];
+    for (let k = 0; k < want && edge.length; k++) { const [x, y] = edge[Math.floor(k * edge.length / want)]; if (!m.objAt(x, y)) m.addObj(makeNode('fish', tiers[k % tiers.length], x, y)); } }
   // guarantee minnow spots at the dock
   const dp = m.pois.dock; for (let k = 0; k < 3; k++) { const x = dp.x + 8, y = dp.y - 1 + k * 1; if (!m.objAt(x, y)) { m.set(x, y, T.WATER); m.addObj(makeNode('fish', 0, x, y)); } }
   populateMarsh(m);
@@ -1114,15 +1138,23 @@ function placeBuilding(m, b, ox, oy) {
   return b;
 }
 function buildTown(m, cx, cy) {
-  const R = CFG.TOWN_RADIUS;
-  for (let y = cy - R - 3; y <= cy + R + 3; y++) for (let x = cx - R - 3; x <= cx + R + 3; x++) {
-    const d = dist(x, y, cx, cy);
-    if (d < R + 2.5) { const t = m.tile(x, y); if (t !== T.PATH) m.set(x, y, T.GRASS); }
-    if (d >= R && d < R + 1.2) m.set(x, y, T.PALISADE);
-    if (d < 5.5) m.set(x, y, T.COBBLE);
+  // v1.8: a wide, square-ish walled town (TOWN_BOX). The castle's south wall closes the middle of the north side.
+  const B = CFG.TOWN_BOX, S = CFG.SEED;
+  for (let dy = B.y0 - 2; dy <= B.y1 + 2; dy++) for (let dx = B.x0 - 2; dx <= B.x1 + 2; dx++) {
+    if (inCastleRel(dx, dy)) continue; const x = cx + dx, y = cy + dy, t = m.tile(x, y);
+    if (t !== T.PATH || inTownRel(dx, dy)) m.set(x, y, T.GRASS);
+    const onX = (dx === B.x0 || dx === B.x1) && dy >= B.y0 && dy <= B.y1, onY = (dy === B.y0 || dy === B.y1) && dx >= B.x0 && dx <= B.x1;
+    if (onX || onY) m.set(x, y, T.PALISADE);
+    if (dist(x, y, cx, cy) < 5.5) m.set(x, y, T.COBBLE);
   }
-  // streets + gates
-  for (let k = -R - 2; k <= R + 2; k++) for (let w = -1; w <= 1; w++) { const t1 = Math.abs(k) < 6 ? T.COBBLE : T.PATH; m.set(cx + k, cy + w, t1); m.set(cx + w, cy + k, t1); }
+  // inner ring lane (two tiles inside the walls) for patrols and getting around
+  for (let dx = B.x0 + 2; dx <= B.x1 - 2; dx++) for (const dy of [B.y0 + 2, B.y1 - 2]) if (!inCastleRel(dx, dy)) m.set(cx + dx, cy + dy, T.PATH);
+  for (let dy = B.y0 + 2; dy <= B.y1 - 2; dy++) for (const dx of [B.x0 + 2, B.x1 - 2]) m.set(cx + dx, cy + dy, T.PATH);
+  // streets + gates (south, east, west; the north gate is the castle gatehouse)
+  for (let k = B.x0 - 2; k <= B.x1 + 2; k++) for (let w = -1; w <= 1; w++) m.set(cx + k, cy + w, Math.abs(k) < 6 ? T.COBBLE : T.PATH);
+  for (let k = B.y0 + 1; k <= B.y1 + 2; k++) for (let w = -1; w <= 1; w++) m.set(cx + w, cy + k, Math.abs(k) < 6 ? T.COBBLE : T.PATH);
+  // Mirror Lake, now inside the walls
+  const ML = LAKES.find(L => L.town); drawLake(m, cx + ML.dx, cy + ML.dy, ML.rx, ML.ry, S);
   // farm plots
   m.plots = [];
   for (let py = 0; py < 3; py++) for (let px = 0; px < 4; px++) {
@@ -1136,9 +1168,12 @@ function buildTown(m, cx, cy) {
   m.addObj({ type: 'board', x: cx + 3, y: cy - 3, name: 'Trade Board', solid: true });
   m.addObj({ type: 'well', x: cx - 3, y: cy + 3, name: 'Town Well', solid: true });
   m.spawn = { x: cx + 0.5, y: cy + 2.5 };
-  // lamps along streets
-  for (let k = -R + 3; k <= R - 3; k += 6) { if (Math.abs(k) < 3) continue;
-    for (const [x, y] of [[cx + k, cy - 2], [cx - 2, cy + k]]) if (!m.solidAt(x, y) && !m.objAt(x, y)) { m.addObj({ type: 'lamp', x, y, solid: true, name: 'Lamp Post' }); m.lights.push({ x: (x + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: 150 }); } }
+  // lamps along streets and the ring lane
+  const lamp = (x, y) => { if (!m.solidAt(x, y) && !m.objAt(x, y) && m.tile(x, y) !== T.WATER && m.tile(x, y) !== T.DEEP) { m.addObj({ type: 'lamp', x, y, solid: true, name: 'Lamp Post' }); m.lights.push({ x: (x + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: 150 }); } };
+  for (let k = B.x0 + 4; k <= B.x1 - 4; k += 7) if (Math.abs(k) >= 3) lamp(cx + k, cy - 2);
+  for (let k = B.y0 + 4; k <= B.y1 - 4; k += 7) if (Math.abs(k) >= 3) lamp(cx - 2, cy + k);
+  for (let k = B.x0 + 5; k <= B.x1 - 5; k += 9) lamp(cx + k, cy + B.y1 - 3);
+  for (let k = B.y0 + 5; k <= B.y1 - 5; k += 9) { lamp(cx + B.x0 + 3, cy + k); lamp(cx + B.x1 - 3, cy + k); }
   for (const [x, y] of [[cx - 4, cy - 4], [cx + 4, cy + 4], [cx - 4, cy + 4], [cx + 4, cy - 4]]) { m.addObj({ type: 'lamp', x, y, solid: true, name: 'Lamp Post' }); m.lights.push({ x: (x + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: 170 }); }
 }
 
@@ -1183,7 +1218,7 @@ T.LAVA = 18; T.MFLOOR = 19; T.MWALL = 20;
 TILE_DEF[T.LAVA] = { solid: 1, color: '#c0401a', see: true }; TILE_DEF[T.MFLOOR] = { solid: 0, color: '#5a4636' }; TILE_DEF[T.MWALL] = { solid: 1, color: '#2a2018' };
 // new world places (offsets from town centre, in tiles)
 Object.assign(POI_DEFS, {
-  tusk_lair:     { name: 'Tusker Hollow', dx: -28, dy: 30, lair: 'oldtusk', sign: 'A hunter\'s carved post: "OLD TUSK. Blades bounce off his hide. Don\'t trade blows. Stand before a standing stone and let him charge - he\'ll crack his skull on it, and THEN he bleeds. Torches help too."' },
+  tusk_lair:     { name: 'Tusker Hollow', dx: -24, dy: 54, lair: 'oldtusk', sign: 'A hunter\'s carved post: "OLD TUSK. Blades bounce off his hide. Don\'t trade blows. Stand before a standing stone and let him charge - he\'ll crack his skull on it, and THEN he bleeds. Torches help too."' },
   gnarl_lair:    { name: 'Gnarlroot Grove', dx: -62, dy: -22, lair: 'gnarlroot', sign: 'Hewer Bram\'s warning, nailed to a stump: "GNARLROOT heals as fast as you cut. Fire stops it knitting. Keep it burning - fire oil or flame - or don\'t bother. Mind the roots under your feet."' },
   sentinel_lair: { name: 'Sentinel Ruins', dx: -16, dy: 95, lair: 'sentinel', sign: 'A prospector\'s last notes: "The Sentinel is living granite - steel, fire and prayer all slide off. But I saw frost crack it like a winter boulder, and for a moment my pick bit deep. Frost first, then strike. Run from the trembling ground."' },
   emberdeep:     { name: 'Emberdeep Mine', dx: -96, dy: 12, dungeon: 'emberdeep', desc: 'Recommended level 21+. Heat and frost pour from the shaft.', sign: 'Chalked on the mine door: "SEALED. The imps laugh at fire, the wisps at frost. Kollgar wears both. Hit each with what it is NOT wearing. Bring fire oil AND frost oil."' },
@@ -1285,7 +1320,10 @@ function inCastleRel(dx, dy, pad = 0) { return dx >= CASTLE.x0 - pad && dx <= CA
 function inCastle(m, px, py, pad = 0) { return m.id === 'world' && !!m.castle && inCastleRel(Math.floor(px / CFG.TILE) - m.cx, Math.floor(py / CFG.TILE) - m.cy, pad); }
 // distance used for zones and monster levels. North of town the castle pushes the wilds
 // back, so the meadow (and the Old Quarry) start just beyond its walls.
-function zoneDist(dx, dy) { const d0 = Math.hypot(dx, dy); if (dy >= -CFG.TOWN_RADIUS) return d0; const w = clamp(1 - (Math.abs(dx) - 26) / 8, 0, 1); if (!w) return d0; return Math.hypot(dx, dy + Math.min(22, -CFG.TOWN_RADIUS - dy) * w); }
+function zoneDistRadial(dx, dy) { const d0 = Math.hypot(dx, dy); if (dy >= -CFG.TOWN_RADIUS) return d0; const w = clamp(1 - (Math.abs(dx) - 26) / 8, 0, 1); if (!w) return d0; return Math.hypot(dx, dy + Math.min(22, -CFG.TOWN_RADIUS - dy) * w); }
+// v1.8: the walls are now a wide box. Near town, distance is measured from the walls (so the gentle meadow still
+// rings the town); far out it blends back to the old radial distance so distant zones and lairs stay where they were.
+function zoneDist(dx, dy) { const d0 = zoneDistRadial(dx, dy); if (!CFG.TOWN_BOX) return d0; const b = townBoxDist(dx, dy) + CFG.TOWN_RADIUS, t = clamp((Math.hypot(dx, dy) - 40) / 60, 0, 1); return Math.min(d0, lerp(b, d0, t)); }
 const CASTLE_BUILDINGS = [
   // outer bailey (open to everyone)
   { id: 'c_barracks', name: 'Royal Barracks & Armory', x: -24, y: -41, w: 8, h: 4, door: 's', roof: '#4a5a7a', services: ['shop:armory', 'royal:barracks'], interior: 'barracks', walkIn: true },
@@ -1333,7 +1371,7 @@ function buildCastle(m, cx, cy) {
   for (const b0 of CASTLE_BUILDINGS) { const b = placeBuilding(m, Object.assign({ stone: true }, b0), cx, cy); m.set(b.outX, b.outY, T.COBBLE); }
   // royal crafting stations, kitchen stove, desks
   for (const [st, x] of [['royal_anvil', 3], ['royal_bench', 6], ['royal_loom', 9]]) { S(x, -35, T.COBBLE); O({ type: 'station', station: st, job: STATIONS[st], x, y: -35, name: STATION_NAMES[st], solid: true }); }
-  S(12, -36, T.COBBLE); O({ type: 'station', station: 'stove', job: 'cook', x: 12, y: -36, name: 'Royal Kitchen Stove', solid: true });
+  // v1.8: the outdoor kitchen stove is gone (cooks use the Harvest Hall, or the stoves inside the Kitchens)
   O({ type: 'desk', x: -3, y: -40, name: 'Steward\'s Desk', solid: true, who: 'steward' });
   O({ type: 'desk', x: 2, y: -40, name: 'Tax Table', solid: true, who: 'treasurer' });
   // towers, portcullises, torches
@@ -1857,7 +1895,7 @@ function monsterEvade(m, mo) {
   mo.state = 'return'; mo.target = null; mo.path = null; mo.noProg = 0; mo.evadeT = CFG.EVADE_MAX_SEC; mo.hp = Math.min(mo.maxHp, mo.hp + mo.maxHp * CFG.EVADE_HEAL); mo.poison = null; mo.slowT = 0;
   addText(mo.x, mo.y - mo.size - 12, 'Evade!', '#c8c8ff', 13); if (G.player.attackTarget === mo) G.player.attackTarget = null;
 }
-function inTown(m, x, y, pad = 0) { return m.id === 'world' && !!m.town && (dist(x / CFG.TILE, y / CFG.TILE, m.town.x, m.town.y) < CFG.TOWN_RADIUS + pad || inCastle(m, x, y, Math.min(pad, 4))); }
+function inTown(m, x, y, pad = 0) { return m.id === 'world' && !!m.town && (inTownRel(x / CFG.TILE - m.town.x, y / CFG.TILE - m.town.y, pad) || inCastle(m, x, y, Math.min(pad, 4))); }
 function targetPos(mo) { if (mo.target === 'player') return G.player; return mo.target; }
 function updateMonster(m, mo, dt) {
   const P = G.player;
@@ -1927,7 +1965,7 @@ function killMonster(mo) {
   gainXp(P, xp); addText(mo.x, mo.y - mo.size - 20, '+' + xp + ' XP', '#c8a0ff', 11); chat('combat', `Killed ${esc(mo.rare || mo.def.boss ? mo.name : (mo.elite ? 'Elite ' : '') + mo.def.name)} (+${xp} XP)`, mo.rare || mo.def.boss ? 'gold' : 'dim');
   P.kills[mo.key] = (P.kills[mo.key] || 0) + 1; P.totalKills++;
   if (mo.def.type === 'beast' && P.jobs.hunter) gainJobXp(P, 'hunter', 4 + mo.level * 1.5);
-  if (m.id === 'world' && P.jobs.guard && dist(mo.x / CFG.TILE, mo.y / CFG.TILE, m.town.x, m.town.y) < CFG.TOWN_RADIUS + 14) gainJobXp(P, 'guard', (5 + mo.level * 2) * (mo.raid ? 2 : 1));
+  if (m.id === 'world' && P.jobs.guard && townBoxDist(mo.x / CFG.TILE - m.town.x, mo.y / CFG.TILE - m.town.y) < 14) gainJobXp(P, 'guard', (5 + mo.level * 2) * (mo.raid ? 2 : 1));
   onKillForTasks(mo); onKillForQuests(mo);
   // loot
   const drop = (o) => m.drops.push(Object.assign({ x: mo.x + randf(-18, 18), y: mo.y + randf(-14, 14), t: 0, uid: uid() }, o));
@@ -1962,7 +2000,7 @@ function spawnTick(m) {
     const a = rand() * Math.PI * 2, r = randf(CFG.SPAWN_RADIUS_MIN, CFG.SPAWN_RADIUS_MAX);
     const tx = Math.floor(ptx + Math.cos(a) * r), ty = Math.floor(pty + Math.sin(a) * r);
     if (m.solidAt(tx, ty)) continue; const z = m.zoneAt(tx, ty); if (!z.monsters.length) continue;
-    if (dist(tx, ty, m.town.x, m.town.y) < CFG.TOWN_RADIUS + 12 || inCastleRel(tx - m.town.x, ty - m.town.y, 6)) continue;
+    if (townBoxDist(tx - m.town.x, ty - m.town.y) < 12 || inCastleRel(tx - m.town.x, ty - m.town.y, 6)) continue;
     let poiNear = false; for (const p of Object.values(m.pois)) if (dist(p.x, p.y, tx, ty) < (p.lair ? 14 : 7)) poiNear = true; if (poiNear) continue;
     const table = night ? z.monsters.concat(z.night, z.night) : z.monsters;
     const key = pick(table); const lvl = zoneLevelAt(m, tx, ty) + randi(-1, 1);
@@ -1979,8 +2017,8 @@ function spawnTick(m) {
   if (night && P.map === 'world' && P.level >= 4) { G.raidT = (G.raidT || 60) - 1; if (G.raidT <= 0) { G.raidT = randf(90, 160); if (chance(0.45)) startRaid(m); } }
 }
 function startRaid(m) {
-  const g = pick([[0, -1], [0, 1], [1, 0], [-1, 0]]); if (g[1] === -1 && m.castle) return startCastleRaid(m); const R = CFG.TOWN_RADIUS + 16;
-  const gx = m.town.x + g[0] * R, gy = m.town.y + g[1] * R; const tbl = ['goblin', 'shade', 'wolf', 'skeleton', 'bandit'];
+  const g = pick([[0, -1], [0, 1], [1, 0], [-1, 0]]); if (g[1] === -1 && m.castle) return startCastleRaid(m); const B = CFG.TOWN_BOX;
+  const gx = m.town.x + (g[0] > 0 ? B.x1 + 16 : g[0] < 0 ? B.x0 - 16 : 0), gy = m.town.y + (g[1] > 0 ? B.y1 + 16 : 0); const tbl = ['goblin', 'shade', 'wolf', 'skeleton', 'bandit'];
   const n = randi(2, 4); const key = pick(tbl);
   for (let k = 0; k < n; k++) { const mo = makeMonster(key, 2 + G.player.level * 0.5, (gx + 0.5) * CFG.TILE + randf(-40, 40), (gy + 0.5) * CFG.TILE + randf(-40, 40), { raid: true }); mo.state = 'raid'; if (!m.solidPx(mo.x, mo.y)) m.monsters.push(mo); }
   log(`Raiders approach Hearthvale from the ${['north', 'south', 'east', 'west'][[[0, -1], [0, 1], [1, 0], [-1, 0]].findIndex(v => v[0] === g[0] && v[1] === g[1])]}! The guards sound the bell.`, 'warn'); sfx('bell');
@@ -2284,8 +2322,8 @@ function genTownsfolk(m) {
   }
   return npcs;
 }
-const TOWN_TRAINERS = { inn: 'Innkeeper Marta', market: 'Factor Penhall', smithy: 'Smith Gorrun', apothecary: 'Apothecary Ylse', chapel: 'Sister Amaris', barracks: 'Captain Hale', workshop: 'Joiner Tamsin', tailor_shop: 'Seamstress Odile', farmhouse: 'Farmer Wendel' };
-// static trainers at outdoor guild halls (and in-town guilds)
+const TOWN_TRAINERS = { chapel: 'Sister Amaris', barracks: 'Captain Hale' };
+// static class trainers (barracks, chapel and the class huts). v1.8: trade teachers live inside the guild halls (09e HALL_TRAINERS)
 function genTrainers(m) {
   const out = [];
   for (const b of m.buildings) {
@@ -2314,12 +2352,14 @@ function npcDesired(n) {
   return 'leisure';
 }
 function tileCenter(tx, ty) { return [(tx + 0.5) * CFG.TILE, (ty + 0.5) * CFG.TILE]; }
+// v1.8: the old trade shops are gone; townsfolk of those trades work at their guild hall instead
+const BLDG_ALIAS = { smithy: 'guild_delvers', workshop: 'guild_woodwrights', tailor_shop: 'guild_weavers', apothecary: 'guild_weavers', market: 'guild_merchants', farmhouse: 'guild_harvest' };
 function pickWorkSpot(n, m) {
-  const b = id => m.buildings.find(x => x.id === id);
+  const b = id => m.buildings.find(x => x.id === id) || m.buildings.find(x => x.id === BLDG_ALIAS[id]) || m.buildings.find(x => x.id === 'inn');
   const ring = (kind) => { const c = m.objects.filter(o => o.type === 'node' && o.kind === kind && o.tier === 0 && dist(o.x, o.y, m.town.x, m.town.y) < 40 && !inCastleRel(o.x - m.town.x, o.y - m.town.y, 3)); return c.length ? pick(c) : null; };
   const stand = (bb) => bb.stationX !== undefined ? [bb.stationX + (bb.door === 'e' || bb.door === 'w' ? 0 : -1), bb.stationY + (bb.door === 'e' || bb.door === 'w' ? -1 : 0)] : [bb.outX, bb.outY + (bb.door === 's' ? 1 : -1)];
   switch (n.job) {
-    case 'guard': { const R = CFG.TOWN_RADIUS - 2; const pts = [[0, -R], [0, R], [R, 0], [-R, 0], [0, 0], [-6, -6], [6, 6]]; const p = pick(pts); return { tx: m.town.x + p[0] + randi(-1, 1), ty: m.town.y + p[1] + randi(-1, 1), work: 'patrol', dur: randf(10, 25) }; }
+    case 'guard': { const B = CFG.TOWN_BOX; const pts = [[0, B.y0 + 2], [0, B.y1 - 3], [B.x1 - 3, 0], [B.x0 + 3, 0], [0, 0], [-6, -6], [6, 6], [B.x0 + 3, B.y0 + 3], [B.x1 - 3, B.y0 + 3], [B.x0 + 3, B.y1 - 3], [-14, -14], [15, -19], [B.x1 - 3, 12]]; const p = pick(pts); return { tx: m.town.x + p[0] + randi(-1, 1), ty: m.town.y + p[1] + randi(-1, 1), work: 'patrol', dur: randf(10, 25) }; }
     case 'miner': case 'woodcutter': case 'herbalist': { const node = ring({ miner: 'ore', woodcutter: 'tree', herbalist: 'herb' }[n.job]); if (node && n.workCycles % 4 !== 3) return { tx: node.x, ty: node.y + 1, work: 'gather', dur: randf(18, 35), node }; const mk = b('market'); return { tx: mk.outX, ty: mk.outY + 1, work: 'sell', dur: 8 }; }
     case 'fisher': { const d = m.pois.dock; return { tx: d.x + randi(3, 6), ty: d.y + randi(0, 1), work: 'fish', dur: randf(25, 50) }; }
     case 'hunter': { const a = rand() * 6.28; let hx = Math.round(Math.cos(a) * 30), hy = Math.round(Math.sin(a) * 30); if (inCastleRel(hx, hy, 3)) hy = -hy; return { tx: m.town.x + hx, ty: m.town.y + hy, work: 'hunt', dur: randf(10, 20) }; }
@@ -2359,7 +2399,7 @@ function updateNpc(n, m, dt) {
   // guards defend the town
   if (n.job === 'guard' && !n.hidden) {
     let foe = null, fd = 9 * CFG.TILE;
-    for (const mo of m.monsters) { if (mo.dead) continue; const d = dist(mo.x, mo.y, n.x, n.y); if (d < fd && (mo.raid || dist(mo.x / CFG.TILE, mo.y / CFG.TILE, m.town.x, m.town.y) < CFG.TOWN_RADIUS + 3)) { fd = d; foe = mo; } }
+    for (const mo of m.monsters) { if (mo.dead) continue; const d = dist(mo.x, mo.y, n.x, n.y); if (d < fd && (mo.raid || inTownRel(mo.x / CFG.TILE - m.town.x, mo.y / CFG.TILE - m.town.y, 3))) { fd = d; foe = mo; } }
     if (foe) {
       if (n.state !== 'fight') { n.state = 'fight'; npcSay(n, pick(NPC_LINES.fight)); }
       if (fd > foe.size + 22) { steer(m, n, foe.x, foe.y, n.speed * 1.5, dt, 8); }
@@ -2899,7 +2939,7 @@ function startCraft(r, count) {
   const P = G.player; if (!hasJob(r.job)) return needJobMsg(r.job);
   if (jobRank(P, r.job) < r.rank) return log(`Requires ${JOBS[r.job].name} rank ${r.rank}.`, 'warn');
   const so = nearStation(r.station); if (!so) return log(`You need to be at a ${STATION_NAMES[r.station] || 'crafting station'} to craft this.`, 'warn');
-  if (so.home && r.rank > CFG.HOME_STATION_MAX_RANK) return log(`Home stations handle recipes up to rank ${CFG.HOME_STATION_MAX_RANK}. Use a town or Royal station for this one.`, 'warn');
+  if (so.home && r.rank > CFG.HOME_STATION_MAX_RANK) return log(`Home stations handle recipes up to rank ${CFG.HOME_STATION_MAX_RANK}. Use your guild hall's station (or a Royal one) for this one.`, 'warn');
   if (!canCraft(r)) return log('Missing materials.', 'warn');
   P.channel = { kind: 'craft', recipe: r, t: 0, dur: Math.max(0.6, r.time - jobRank(P, r.job) * 0.01), left: count, label: 'Crafting ' + recipeOutName(r) };
 }
@@ -3041,7 +3081,7 @@ const UI = {
     const grid = P.inv.map((it, i) => this.slotHtml(it, i, 'inv')).join('');
     this.show('inv', 'Inventory', `<div class="invwrap"><div class="eqgrid">${eq}</div><div><div class="grid">${grid}</div>
       <div class="dim small">Left/right-click: equip or use · Shift+click: drop · Gold: <b class="gold">${fmt(P.gold)}</b> · Free slots: ${invFree(P.inv)}</div>
-      <div class="small">Quick slots (1-4): ${P.quick.map((q, i) => `<span class="qs" data-q="${i}">${i + 1}: ${q ? esc(ITEMS[q].name) : '-'}</span>`).join(' ')} <span class="dim">(click a consumable to choose)</span></div>
+      <div class="small">Quick slots (1-4): ${P.quick.map((q, i) => `<span class="qs" data-q="${i}">${i + 1}: ${q ? esc(ITEMS[q].name) : '-'}</span>`).join(' ')} <span class="dim">(drag a consumable onto a slot, here or on the hotbar · drag slots to swap · right-click a slot to clear · or click a consumable to choose)</span></div>
       <button onclick="UI.sortInv()">Sort</button></div></div>`, true);
     const root = $('#panel');
     this.bindGrid(root, 'inv', P.inv, (i, it, e) => {
@@ -3134,7 +3174,7 @@ const UI = {
       if (k === 'bank') btns.push({ label: '🏦 Open bank', fn: () => UI.bank() });
       if (k === 'board') btns.push({ label: '📜 Trade Board', fn: () => UI.board() });
       if (k === 'rest') btns.push({ label: `🛏 Rest until morning (10g)`, fn: () => restAtInn() });
-      if (k === 'job') { if (P.jobs[v]) body += `<div>You are a <b>${JOBS[v].name}</b> (rank ${P.jobs[v].rank}). ${JOBS[v].station ? 'Use the ' + STATION_NAMES[JOBS[v].station] + ' outside to craft.' : ''}</div>`;
+      if (k === 'job') { if (P.jobs[v]) body += `<div>You are a <b>${JOBS[v].name}</b> (rank ${P.jobs[v].rank}). ${JOBS[v].station ? 'Use the ' + STATION_NAMES[JOBS[v].station] + (b.hallTrainer ? ' here in the hall' : ' in your guild hall') + ' to craft.' : ''}</div>`;
         else { body += `<div>"Interested in the <b>${JOBS[v].name}</b> trade? ${JOBS[v].perk} I'll teach you for free."</div>`; btns.push({ label: `Learn ${JOBS[v].name}`, fn: () => { learnJob(v); UI.building(b); } }); } }
       if (k === 'class') { if (P.cls === v) body += `<div>You walk the path of the <b>${CLASSES[v].name}</b>.</div>`;
         else { body += `<div>"${CLASSES[v].desc}${P.classes[v] ? ' Welcome back.' : ' Shall I train you?'}"</div>${P.cls !== 'adventurer' && !P.classes[v] ? '<div class="small dim">Your current class rank is kept. You can switch back any time in town.</div>' : ''}`; btns.push({ label: P.classes[v] ? `Switch to ${CLASSES[v].name}` : `Become a ${CLASSES[v].name}`, fn: () => { learnClass(v); UI.building(b); } }); } }
@@ -3221,7 +3261,7 @@ const UI = {
     const P = G.player; this._station = st; const job = STATIONS[st]; const rk = jobRank(P, job);
     const list = RECIPES.filter(r => r.station === st).sort((a, b) => a.rank - b.rank);
     const cap = this._homeCap || 0; const rows = list.map((r, i) => { const capL = cap && r.rank > cap; const can = canCraft(r) && rk >= r.rank && !capL; const lock = rk < r.rank || capL;
-      return `<div class="rec ${lock ? 'dim' : ''}" data-tt="1" data-ri="${RECIPES.indexOf(r)}"><b>${esc(recipeOutName(r))}</b> <span class="small dim">rank ${r.rank}${r.out.equip ? ' · iLvl ' + r.out.ilvl : ''}${capL ? ' · needs a town/Royal station' : ''}</span><br><span class="small">${r.inputs.map(([id, q]) => `<span class="${invCount(P.inv, id) >= q ? '' : 'bad'}">${q}× ${esc(ITEMS[id].name)} (${invCount(P.inv, id)})</span>`).join(', ')}</span>
+      return `<div class="rec ${lock ? 'dim' : ''}" data-tt="1" data-ri="${RECIPES.indexOf(r)}"><b>${esc(recipeOutName(r))}</b> <span class="small dim">rank ${r.rank}${r.out.equip ? ' · iLvl ' + r.out.ilvl : ''}${capL ? ' · needs a guild hall/Royal station' : ''}</span><br><span class="small">${r.inputs.map(([id, q]) => `<span class="${invCount(P.inv, id) >= q ? '' : 'bad'}">${q}× ${esc(ITEMS[id].name)} (${invCount(P.inv, id)})</span>`).join(', ')}</span>
       ${lock ? '' : `<br><button data-c1="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>Craft</button><button data-c5="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>x5</button><button data-ca="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>All</button>`}</div>`; }).join('');
     const filt = this._craftFilter || 'all';
     this.show('craft', `${STATION_NAMES[st]} — ${JOBS[job].name} rank ${rk}`, `<div class="dim small">Higher rank than the recipe = better odds of Fine / Superior / Masterwork quality (Masterwork beats most Epic drops). Gear needs gathered materials plus monster parts.</div><div class="recs">${rows}</div>`, true);
@@ -3252,7 +3292,7 @@ const UI = {
   },
   pickChoice(i) { const o = this._choices && this._choices[i]; if (!o || o.disabled) return; this._choices = null; if (!o.keep) UI.close(); o.fn && o.fn(); },
   cancelChoice() { const c = this._chCancel; this._choices = null; UI.close(); c && c(); },
-  showDeath() { const d = G.deathInfo; $('#death').style.display = 'flex'; $('#death').innerHTML = `<div><h1>You have fallen</h1><p>Slain by ${esc(d.by)}.</p><p>You dropped <b class="gold">${d.lost} gold</b> and your gear lost 10% durability.<br><span class="dim">Bank gold at the Vault to keep it safe. Repair gear at the Smithy.</span></p><button class="big" onclick="respawn()">Return to Hearthvale</button></div>`; },
+  showDeath() { const d = G.deathInfo; $('#death').style.display = 'flex'; $('#death').innerHTML = `<div><h1>You have fallen</h1><p>Slain by ${esc(d.by)}.</p><p>You dropped <b class="gold">${d.lost} gold</b> and your gear lost 10% durability.<br><span class="dim">Bank gold at the Vault to keep it safe. Repair gear with Smith Gorrun in the Delvers' &amp; Smiths' Hall.</span></p><button class="big" onclick="respawn()">Return to Hearthvale</button></div>`; },
   hideDeath() { $('#death').style.display = 'none'; },
   // ----- HUD -----
   hud(dt) {
@@ -3281,7 +3321,7 @@ const UI = {
     for (let i = 0; i < 4; i++) { const el = $('#sk' + i); const s = skillInSlot(P, i); const S = s ? SKILLS[s.id] : null;
       el.querySelector('.sn').textContent = S ? S.name : ''; el.classList.toggle('locked', !S || s.locked); el.classList.toggle('ult', i === 3);
       el.querySelector('.si').textContent = S ? SKILL_ICONS[s.id] || '✦' : ''; el._tt = () => S ? `<div class="tt-name">${'QWER'[i]}: ${S.name}${S.ult ? ' <span class="gold">(Ultimate)</span>' : ''}</div><div class="tt-sub">${S.mana} mana · ${S.cd}s cooldown</div><div class="tt-desc">${S.desc}</div>${s.locked ? `<div class="tt-bad">Unlocks at ${CLASSES[P.cls].name} rank ${s.need}</div>` : ''}` : `<div class="tt-name">${'QWER'[i]}: empty</div><div class="tt-desc">Learn a class from a trainer to fill this slot.</div>`; }
-    for (let i = 0; i < 4; i++) { const q = P.quick[i]; const el = $('#qk' + i); el.querySelector('.qi').textContent = q ? itemIcon(q) : ''; el.querySelector('.qi').style.color = q ? ITEMS[q].color : ''; el._tt = () => q ? itemTooltip({ id: q, qty: invCount(P.inv, q) }) + '<div class="tt-dim">Press ' + (i + 1) + ' to use. Change in Inventory (I).</div>' : 'Empty quick slot'; }
+    for (let i = 0; i < 4; i++) { const q = P.quick[i]; const el = $('#qk' + i); el.querySelector('.qi').textContent = q ? itemIcon(q) : ''; el.querySelector('.qi').style.color = q ? ITEMS[q].color : ''; el._tt = () => q ? itemTooltip({ id: q, qty: invCount(P.inv, q) }) + '<div class="tt-dim">Press ' + (i + 1) + ' (or click) to use. Drag a potion or food from your bag (I) onto a slot to change it, drag between slots to swap, right-click to clear.</div>' : '<div class="tt-name">Empty quick slot ' + (i + 1) + '</div><div class="tt-dim">Drag a potion, food or other consumable from your bag (I) here.</div>'; }
     $('#buffs').innerHTML = P.buffs.map(b => `<span class="buff" title="${b.id}">${BUFF_NAMES[b.id] || b.id} ${Math.ceil(b.t)}s</span>`).join('') + (P.poison ? '<span class="buff bad">Poisoned</span>' : '') + (P.stealth ? '<span class="buff">Hidden</span>' : '') + (G.amArmed ? '<span class="buff">⚔ Attack-move: click a spot</span>' : P.attackMove ? '<span class="buff">⚔ Attack-moving</span>' : '') + (P.mounted ? '<span class="buff">🐎 Mounted</span>' : '') + (G.comp ? `<span class="buff">🤝 ${esc(G.comp.name.split(' ').pop())} ${Math.round(G.comp.hp / G.comp.maxHp * 100)}%</span>` : '') + (G.pet && G.pet.ko ? `<span class="buff bad">${esc(G.pet.name)} resting</span>` : '');
   },
 };
@@ -3300,7 +3340,7 @@ function equipItem(i) { const P = G.player, it = P.inv[i]; if (!it || it.kind !=
 function fixTwoHand(P, quiet) { if (!isTwoHand(P.equip.weapon) || !P.equip.offhand) return false; const off = P.equip.offhand; delete P.equip.offhand; const where = stashItem(P, off); if (!where) { P.equip.offhand = off; return false; } if (!quiet) log(`Two-handed weapons now need both hands: your ${off.name} was moved to your ${where}.`, 'gold'); recalc(P); return true; }
 function unequip(s) { const P = G.player; const it = P.equip[s]; if (!it) return; if (!invAddEquip(P.inv, it)) return log('Inventory full.', 'warn'); delete P.equip[s]; recalc(P); UI.dirty = true; }
 function spendStat(k) { const P = G.player; if (P.statPts <= 0) return; P.statPts--; P.alloc[k]++; recalc(P); UI.char(); }
-function switchClass(k) { const P = G.player; const m = curMap(); if (m.id !== 'world' || dist(P.x / CFG.TILE, P.y / CFG.TILE, m.town.x, m.town.y) > CFG.TOWN_RADIUS + 2) return log('You can only switch class while in Hearthvale (or at that class\'s trainer).', 'warn'); learnClass(k); UI.char(); }
+function switchClass(k) { const P = G.player; const m = curMap(); if (m.id !== 'world' || !inTownRel(P.x / CFG.TILE - m.town.x, P.y / CFG.TILE - m.town.y, 2)) return log('You can only switch class while in Hearthvale (or at that class\'s trainer).', 'warn'); learnClass(k); UI.char(); }
 function bankGold(f) { const P = G.player; if (f > 0) { const a = Math.floor(P.gold * f); P.gold -= a; P.bank.gold += a; } else if (f === -1) { P.gold += P.bank.gold; P.bank.gold = 0; } else { const a = Math.min(100, P.bank.gold); P.bank.gold -= a; P.gold += a; } sfx('coin'); UI.bank(); }
 function restAtInn() { const P = G.player; if (P.gold < 10) return log('A room costs 10g.', 'warn'); P.gold -= 10; const day = Math.floor(G.time / CFG.DAY_LENGTH_SEC); const h = hour(); G.time = (h >= 7 ? day + 1 : day) * CFG.DAY_LENGTH_SEC + 7 / 24 * CFG.DAY_LENGTH_SEC; P.hp = P.maxHp; P.mana = P.maxMana; for (const m of G.maps.world.monsters) if (m.raid) m.dead = true; addBuff(P, { id: 'fed', dur: 300, regen: 2 }); log('You sleep soundly and wake at 7:00, fully rested. (Game saved)', 'gold'); saveGame(G.slot); UI.close(); }
 function log(text, cls = '', cat) {
@@ -3332,7 +3372,7 @@ const HELP_HTML = `<table class="help">
 <tr><td>A, then left-click</td><td>Attack-move: walk to that spot and fight anything hostile on the way (any normal click cancels)</td></tr>
 <tr><td>Left-click person / object</td><td>Talk, gather, craft, open, use. Walk-in buildings (castle rooms, guild halls, your home) open when you click the door.</td></tr>
 <tr><td>Q W E R</td><td>Class skills, aimed at the cursor (R = ultimate, unlocks at class rank 8)</td></tr>
-<tr><td>1 2 3 4</td><td>Quick slots: potions, food, oils (set them in your bag)</td></tr>
+<tr><td>1 2 3 4</td><td>Quick slots: potions, food, oils. Drag any consumable from your bag (I) onto a slot to change it, drag one slot onto another to swap, right-click a slot to clear it</td></tr>
 <tr><td>I · C · J · K · M</td><td>Bag · Character · Trades &amp; Journal · Party · Map</td></tr>
 <tr><td>Hover an item · hold Shift</td><td>See the item. Hold Shift to compare it side by side with what you (and your companion) wear: green is better, red is worse.</td></tr>
 <tr><td>Right-click gear in the bag</td><td>Equip it. Two-handed weapons (greataxes, greatswords, halberds, bows, crossbows) take both hands, so no shield or off-hand.</td></tr>
@@ -3343,7 +3383,7 @@ const HELP_HTML = `<table class="help">
 <tr><td>L or Enter</td><td>Open/close the chat log (filters: loot, XP, combat, chatter)</td></tr>
 <tr><td>Esc</td><td>Menu: save, load, export/import save files, backups, guided tour, controls</td></tr>
 <tr><td>1-9 in a pop-up</td><td>Pick that button</td></tr></table>
-<p class="small"><b>Trades &amp; guilds:</b> learn trades from teachers (yellow !), then join the matching guild hall for free. Guild boards have paid contracts (deadlines in game days), you earn reputation per trade (Apprentice, Journeyman, Master, Guildmaster), and higher ranks unlock trade secrets. <b>World events</b> (fish schools, meteor strikes, caravans, festivals and more) are announced by the town crier and shown with a ! on your maps for a limited time.</p>
+<p class="small"><b>Trades &amp; guilds:</b> every trade has one teacher, inside one of the six guild halls within the town walls (yellow !). The crafting stations are in the halls too. Join the matching hall for free. Guild boards have paid contracts (deadlines in game days), you earn reputation per trade (Apprentice, Journeyman, Master, Guildmaster), and higher ranks unlock trade secrets. <b>World events</b> (fish schools, meteor strikes, caravans, festivals and more) are announced by the town crier and shown with a ! on your maps for a limited time.</p>
 <p class="small"><b>Home:</b> buy a cottage on one of three lots (For Sale signs, or the Steward). Bed, storage, furniture, home stations and a garden; a small weekly property tax (turn on Auto-Pay at the bank). Your House Key takes you home once a day.</p>
 <p class="small"><b>Hearthvale Keep</b> (north of town): the outer bailey is open to all. Do favors for courtiers (look for ! marks) and see the Steward at her desk to earn an Inner Bailey Pass, then an audience with the King, then Freedom of the Keep. Your progress is under <b>Royal Standing</b> in the Journal (J). Tournament every Thornsday, feast every Sunday.</p><p class="small">Start: talk to the <b>Elder</b> in the town square for rumors, then explore. Class trainers and trade teachers are spread around the world. Death costs 20% of your carried gold and 10% gear durability — bank your gold and repair at the Smithy.</p><p class="small"><b>Bosses</b> (☠ on the map) each have a trick. Read signs, notes and townsfolk gossip, and hover a monster you have beaten to see what it resists. A beaten boss stays down for 3 in-game days, then returns stronger. Its trophy lets crafters make relic gear, the best gear for that level. <b>Favors:</b> townsfolk with a <b>!</b> over their head want help. Favors, gifts and daily chats raise friendship.</p>`;
 
@@ -3914,7 +3954,7 @@ Object.assign(UI, {
     this.choose('House Ledger', body, btns); },
   buyHomeThing(st) { const P = G.player, h = P.home; if (st === 'yard') return buyHomeUpgrade('yard'); const S = HOME_STATIONS[st];
     if (S.townhouse && h.size !== 'townhouse') return log('A Home Forge needs the Townhouse extension.', 'warn');
-    this.choose(`Buy: ${S.name}`, `${esc(S.desc)} ${st !== 'garden' ? `<div class="small dim">Home stations handle recipes up to rank ${CFG.HOME_STATION_MAX_RANK}; master work needs the town or Royal stations.</div>` : ''}`, [{ label: `Buy for ${fmt(S.price)}g`, disabled: P.gold + P.bank.gold < S.price, fn: () => { if (!payFrom(S.price)) return; if (st === 'garden') h.garden = true; else h.stations[st] = true; h.spent += S.price; log(`${S.name} added to your home.`, 'gold'); sfx('craft'); UI.close(); refreshHomeObjs(); } }]); },
+    this.choose(`Buy: ${S.name}`, `${esc(S.desc)} ${st !== 'garden' ? `<div class="small dim">Home stations handle recipes up to rank ${CFG.HOME_STATION_MAX_RANK}; master work needs the guild hall or Royal stations.</div>` : ''}`, [{ label: `Buy for ${fmt(S.price)}g`, disabled: P.gold + P.bank.gold < S.price, fn: () => { if (!payFrom(S.price)) return; if (st === 'garden') h.garden = true; else h.stations[st] = true; h.spent += S.price; log(`${S.name} added to your home.`, 'gold'); sfx('craft'); UI.close(); refreshHomeObjs(); } }]); },
   homeChest() { const P = G.player, h = P.home; fitChest(h); const inv = P.inv.map((it, i) => this.slotHtml(it, i, 'binv')).join(''), bk = h.chest.map((it, i) => this.slotHtml(it, i, 'hchest')).join('');
     this.show('bank', 'Storage Chest', `<div class="small dim">Your home storage (separate from the bank). ${h.cellar ? 'Includes the cellar.' : 'Buy a Cellar for 30 more slots.'}</div><div class="cols"><div><h3>Bag — click to store</h3><div class="grid">${inv}</div></div><div><h3>Chest — click to take</h3><div class="grid">${bk}</div></div></div>`, true);
     const root = $('#panel');
@@ -3988,22 +4028,22 @@ function drawHomeWorld(now) { const h = G.player.home; if (!h || !h.damage || G.
 const GRANK = ['Apprentice', 'Journeyman', 'Master', 'Guildmaster'];
 const GREP_AT = [0, 100, 300];
 const GUILDS = {
-  delvers: { name: "Delvers' & Smiths' Hall", short: 'Delvers', trades: ['miner', 'blacksmith'], dx: 10, dy: -66, roof: '#5a5a66', icon: '⚒', stations: ['forge'],
+  delvers: { name: "Delvers' & Smiths' Hall", short: 'Delvers', trades: ['miner', 'blacksmith'], dx: 27, dy: -19, exact: [[27, -19], [27, -15], [22, -15]], roof: '#5a5a66', icon: '⚒', stations: ['forge'],
     master: { name: 'Brannoc Deepdelve', race: 'dwarf', color: '#5a4a3a', hair: '#8a3a1a', line: 'Mind the soot. Good ore, honest bars, that\'s the Hall.' },
-    big: [['bar_iron', 25], ['ore_silver', 15]], where: 'on the quarry road, north of the castle' },
-  harvest: { name: 'Harvest Hall', short: 'Harvest', trades: ['farmer', 'cook', 'herbalist'], dx: 22, dy: 0, roof: '#a8803a', icon: '🌾', stations: ['stove'],
+    big: [['bar_iron', 25], ['ore_silver', 15]], where: 'in the north-east corner of town' },
+  harvest: { name: 'Harvest Hall', short: 'Harvest', trades: ['farmer', 'cook', 'herbalist'], dx: 17, dy: 4, exact: [[17, 4], [18, 9], [17, 10]], roof: '#a8803a', icon: '🌾', stations: ['stove'],
     master: { name: 'Marigold Thatch', race: 'halfling', color: '#6a8a3a', hair: '#c08040', line: 'Welcome, welcome! Wipe your boots, the floor\'s just been swept.' },
     big: [['crop_pumpkin', 30], ['pumpkin_pie', 10], ['herb_frostcap', 10]], where: 'by the farms, east of the square' },
-  woodwrights: { name: "Woodwrights' Lodge", short: 'Woodwrights', trades: ['woodcutter', 'carpenter'], dx: -36, dy: -32, roof: '#6a4a2a', icon: '🪓', stations: ['workbench'],
+  woodwrights: { name: "Woodwrights' Lodge", short: 'Woodwrights', trades: ['woodcutter', 'carpenter'], dx: -32, dy: -19, exact: [[-32, -19], [-32, -15], [-27, -15]], roof: '#6a4a2a', icon: '🪓', stations: ['workbench'],
     master: { name: 'Osric Fellwood', race: 'human', color: '#4a6a3a', hair: '#5a3a1a', line: 'Smell that? Fresh-cut oak. Best smell there is.' },
-    big: [['plank_ash', 25], ['log_oak', 30]], where: 'by the lumber camp' },
-  anglers: { name: "Anglers' & Hunters' Lodge", short: 'Anglers', trades: ['fisher', 'hunter'], dx: 34, dy: 0, roof: '#3a5a6a', icon: '🎣', stations: [], water: true,
+    big: [['plank_ash', 25], ['log_oak', 30]], where: 'in the north-west corner of town' },
+  anglers: { name: "Anglers' & Hunters' Lodge", short: 'Anglers', trades: ['fisher', 'hunter'], dx: 24, dy: 13, exact: [[24, 13], [28, 13], [20, 14]], roof: '#3a5a6a', icon: '🎣', stations: [], water: true,
     master: { name: 'Nell Reedwater', race: 'elf', color: '#3a6a6a', hair: '#d8c070', line: 'Shh. You\'ll scare the trout. Come in, come in.' },
-    big: [['fish_pike', 25], ['pelt_wolf', 15]], where: 'on the shore of Mirror Lake' },
-  weavers: { name: "Weavers' & Alchemists' House", short: 'Weavers', trades: ['tailor', 'alchemist'], dx: 8, dy: 17, roof: '#7a3a6a', icon: '🧵', stations: ['loom', 'alembic'],
+    big: [['fish_pike', 25], ['pelt_wolf', 15]], where: 'on the shore of Mirror Lake, inside the walls' },
+  weavers: { name: "Weavers' & Alchemists' House", short: 'Weavers', trades: ['tailor', 'alchemist'], dx: 7, dy: 13, exact: [[7, 13], [6, 19], [8, 20]], roof: '#7a3a6a', icon: '🧵', stations: ['loom', 'alembic'],
     master: { name: 'Isolde Vane', race: 'elf', color: '#6a3a7a', hair: '#e8e8f0', line: 'Careful near the alembics, darling. The purple one bites.' },
     big: [['silk', 20], ['potion_hp2', 20]], where: 'in town, south of the square' },
-  merchants: { name: "Merchants' Exchange", short: 'Merchants', trades: ['merchant'], dx: -5, dy: 1, roof: '#8a6a2a', icon: '⚖', stations: [], exact: [[-12, -4], [-12, 2], [-13, 8]],
+  merchants: { name: "Merchants' Exchange", short: 'Merchants', trades: ['merchant'], dx: -5, dy: 1, roof: '#8a6a2a', icon: '⚖', stations: [], exact: [[-11, 9], [-12, -4], [-12, 2]],
     master: { name: 'Corvin Ledger', race: 'human', color: '#2a3a5a', hair: '#2a2a2a', line: 'Buy low, sell high, and always count the change twice.' },
     big: [['bread', 40], ['potion_hp2', 20], ['potion_mp1', 30]], where: 'beside the bank' },
 };
@@ -4075,10 +4115,27 @@ const GUILD_LAYOUT = [
   '#.1.....====....G..#',
   '#.......====.......#',
   '#.2.....====....Y..#',
-  '#..................#',
+  '#...3......4....5..#',
   '#T.....N...........#',
   '#x.r.....S.......xx#',
   '#########E##########'];
+// v1.8: every trade's one and only teacher works inside its guild hall (slots 3, 4, 5 in the layout).
+// Some also run the counter that used to be a separate shop in town.
+const HALL_TRAINERS = {
+  miner:      { name: 'Foreman Dalgrim', race: 'dwarf', hair: '#8a3a1a', line: 'Ore\'s in the rock, rock\'s at the Old Quarry north of the castle. I\'ll teach you to tell the two apart.' },
+  blacksmith: { name: 'Smith Gorrun', race: 'human', hair: '#3a2a1a', line: 'Forge is right here. Steel for sale, repairs while you wait.', services: ['shop:smith', 'repair'] },
+  farmer:     { name: 'Farmer Wendel', race: 'human', hair: '#c8a060', line: 'The plots are just outside. Seeds in, water, wait. Simple as that.' },
+  cook:       { name: 'Cook Bessamy', race: 'halfling', hair: '#8a5a2a', line: 'A full belly wins more fights than a sharp sword. Grab a pan.' },
+  herbalist:  { name: 'Old Mother Sedge', race: 'halfling', hair: '#ccc', line: 'Herbs grow all over the meadow, dearie. My old garden is south of the walls.' },
+  woodcutter: { name: 'Hewer Bram', race: 'human', hair: '#5a3a1a', line: 'Trees everywhere outside the walls. The Lumber Camp is north-west, past the castle.' },
+  carpenter:  { name: 'Joiner Tamsin', race: 'human', hair: '#a04a20', line: 'Planks, bows, staves. The workbench is yours.', services: ['shop:workshop'] },
+  fisher:     { name: 'Netter Lyle', race: 'human', hair: '#888', line: 'Mirror Lake\'s right outside the door now. Wall went round it last spring.' },
+  hunter:     { name: 'Huntress Kaya', race: 'elf', hair: '#e8d090', line: 'The beasts are out past the walls. Aim true, waste nothing.' },
+  tailor:     { name: 'Seamstress Odile', race: 'human', hair: '#5a2a10', line: 'Cloth and leather, cut to fit. Shop\'s open.', services: ['shop:tailor'] },
+  alchemist:  { name: 'Apothecary Ylse', race: 'elf', hair: '#e8e8f0', line: 'Potions, oils, holy water. Mind the fumes.', services: ['shop:apothecary'] },
+  merchant:   { name: 'Factor Penhall', race: 'human', hair: '#2a2a2a', line: 'General goods and seeds. And if you want to learn to haggle, I teach that too.', services: ['shop:general'] },
+};
+function hallTrainerBuilding(t) { const T0 = HALL_TRAINERS[t], H = GUILDS[TRADE_HALL[t]]; return { id: 'gtr_' + t, name: `${H.name}: ${T0.name}`, services: ['job:' + t].concat(T0.services || []), hallTrainer: t }; }
 for (const [g, H] of Object.entries(GUILDS)) { INTERIOR_LAYOUTS['guild_' + g] = GUILD_LAYOUT; INTERIORS['guild_' + g] = { name: H.name, building: 'guild_' + g, need: 0, enter: `You step into the ${H.name}. ${H.master.name} looks up from a ledger.` }; }
 const _genInteriorGuild = genInterior; genInterior = function (id) { const m = _genInteriorGuild(id); if (id.startsWith('guild_')) populateGuild(m, id.slice(6)); return m; };
 function populateGuild(m, g) { const H = GUILDS[g], rows = GUILD_LAYOUT;
@@ -4087,6 +4144,7 @@ function populateGuild(m, g) { const H = GUILDS[g], rows = GUILD_LAYOUT;
     else if (ch === 'G') m.addObj({ type: 'decor', kind: 'gboard', hall: g, x, y, name: 'Guild Contract Board', solid: true });
     else if (ch === 'Y' && g !== 'merchants') m.addObj({ type: 'decor', kind: 'gbench', hall: g, x, y, name: 'Guild Secret Bench', solid: true });
     else if (ch === 'V' && gstate().gm === g) m.addObj({ type: 'decor', kind: 'goffice', hall: g, x, y, name: 'Guildmaster\'s Office', solid: true });
+    else if ('345'.includes(ch) && H.trades[+ch - 3]) { const t = H.trades[+ch - 3], T0 = HALL_TRAINERS[t]; m.addObj({ type: 'decor', kind: 'gtrainer', hall: g, trade: t, x, y, name: `${T0.name} (${JOBS[t].name} teacher)`, solid: true, staff: Object.assign({ color: JOBS[t].color }, T0) }); }
     else if (ch === '1' || ch === '2') { const st = H.stations[+ch - 1]; if (st) m.addObj({ type: 'station', station: st, job: STATIONS[st], x, y, name: 'Guild ' + (STATION_NAMES[st] || 'Station'), solid: true }); }
   }
 }
@@ -4198,7 +4256,7 @@ function guildTips(g) { const P = G.player, w = G.maps.world, tips = [], trades 
     if (trades.includes('hunter')) tips.push('Boars and wolves roam the meadows west of town. Beasts give the best hides at dusk.'); }
   if (!tips.length) tips.push('Quiet week. Keep an ear out for the town crier.');
   return tips; }
-function dirFromTown(x, y) { const w = G.maps.world, dx = x - w.town.x, dy = y - w.town.y, d = Math.round(Math.hypot(dx, dy)); if (d < CFG.TOWN_RADIUS) return 'right here in town';
+function dirFromTown(x, y) { const w = G.maps.world, dx = x - w.town.x, dy = y - w.town.y, d = Math.round(Math.hypot(dx, dy)); if (inTownRel(dx, dy)) return 'right here in town';
   const a = Math.atan2(dy, dx), dirs = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east']; return `about ${d} paces ${dirs[(Math.round(a / (Math.PI / 4)) + 8) % 8]} of town`; }
 const _npcGuild = UI.npc; UI.npc = function (n) { const r = _npcGuild.apply(this, arguments); try { const g = n && TRADE_HALL[n.job]; if (g && G.player.guild && isMember(g) && UI.open) { const d = $('#panel .dlg'); if (d) { const el = document.createElement('div'); el.className = 'dlg-line small'; el.id = 'gtip'; el.innerHTML = `<b>${GUILDS[g].icon} Guild tip:</b> ${esc(pick(guildTips(g)))}`; d.appendChild(el); } } } catch (e) { } return r; };
 
@@ -4228,7 +4286,7 @@ function findSpots(m, cx, cy, r, n, test, gap = 2) { const out = [];
   for (let tries = 0; tries < 900 && out.length < n; tries++) { const rr = tries < 600 ? r : r * 2, x = Math.round(cx + randf(-rr, rr)), y = Math.round(cy + randf(-rr, rr));
     if (test(m, x, y) && !out.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < gap)) out.push([x, y]); }
   return out; }
-function lakeCentre(m) { const d = m.pois.dock; return [d.x + 9, d.y + 1]; }
+function lakeCentre(m) { const L = m.pois.mirror_lake; if (L) return [L.x, L.y]; const d = m.pois.dock; return [d.x + 9, d.y + 1]; }
 function evTier(t) { return hasJob(t) ? tierFor(t) : 0; }
 function evNode(kind, tier, x, y, o) { return Object.assign(makeNode(kind, tier, x, y), o); }
 // build each event's spots when it starts; objects are made from the spots (and remade after a load)
@@ -4240,7 +4298,7 @@ function planEvent(kind, m) { const t = m.town, e = { uid: uid(), kind, start: G
   else if (kind === 'meteor') { let p = null; for (let k = 0; k < 40 && !p; k++) { const a = rand() * 6.28, r = randf(30, 48), x = Math.round(t.x + Math.cos(a) * r), y = Math.round(t.y + Math.sin(a) * r); if (freeLand(m, x, y) && !inCastleRel(x - t.x, y - t.y, 6)) p = [x, y]; } p = p || [t.x + 34, t.y + 24]; at(p[0], p[1]); e.spots = findSpots(m, p[0], p[1], 3, 5, freeLand, 2); }
   else if (kind === 'storm') { const p = m.pois.lumber_camp; at(p.x + 4, p.y + 4); e.spots = findSpots(m, p.x + 4, p.y + 4, 6, 6, freeLand, 2); }
   else if (kind === 'blight') { const pl = m.plots || []; e.spots = pl.map((p, i) => [p.x, p.y, i]).filter((_, i) => i % 2 === 0).slice(0, 5); if (!e.spots.length) e.spots = pl.slice(0, 3).map((p, i) => [p.x, p.y, i]); const s0 = e.spots[0] || [t.x + 10, t.y + 6]; at(s0[0], s0[1]); }
-  else if (kind === 'caravan') { const s = findSpots(m, t.x + 3, t.y + CFG.TOWN_RADIUS + 3, 3, 1, freeLand); const p = s[0] || [t.x + 3, t.y + 25]; at(p[0], p[1]); e.spots = [p]; }
+  else if (kind === 'caravan') { const s = findSpots(m, t.x + 3, t.y + CFG.TOWN_BOX.y1 + 3, 3, 1, freeLand); const p = s[0] || [t.x + 3, t.y + CFG.TOWN_BOX.y1 + 3]; at(p[0], p[1]); e.spots = [p]; }
   else if (kind === 'nightbloom') { const p = m.pois.herb_cottage; at(p.x, p.y + 3); e.spots = findSpots(m, p.x, p.y + 3, 6, 6, freeLand, 2); }
   else if (kind === 'cavein') { const p = m.pois.emberdeep; at(p.x + 3, p.y); e.spots = findSpots(m, p.x + 3, p.y, 5, 4, freeLand, 2); }
   else if (kind === 'deer') { const p = m.pois.hunter_lodge; at(p.x + 6, p.y + 6); e.spots = findSpots(m, p.x + 6, p.y + 6, 8, 5, freeLand, 3); }
@@ -4311,6 +4369,7 @@ INTERIOR_ACTIONS.caravan = o => UI.dialog('Travelling Caravan', `<div class="dlg
 INTERIOR_ACTIONS.festpole = o => log('Ribbons and music! Guild reputation counts double during the festival.', 'gold');
 INTERIOR_ACTIONS.gsign = o => { const H = GUILDS[o.hall]; log(`${H.icon} ${H.name}: ${H.trades.map(t => JOBS[t].name).join(', ')}. Walk in through the door.`, 'dim'); };
 INTERIOR_ACTIONS.gmaster = o => UI.guildHall(o.hall);
+INTERIOR_ACTIONS.gtrainer = o => UI.building(hallTrainerBuilding(o.trade), o.staff);
 INTERIOR_ACTIONS.gboard = o => UI.guildBoard(o.hall);
 INTERIOR_ACTIONS.gbench = o => UI.guildBench(o.hall);
 INTERIOR_ACTIONS.goffice = o => UI.guildOffice(o.hall);
@@ -4366,6 +4425,7 @@ const _royalJournalGuild = royalJournal; royalJournal = function () { let h = _r
 // ---------- drawing ----------
 function drawGuildDecor(o, px, py, now) { const k = o.kind;
   if (k === 'gmaster') { drawDecor({ kind: 'staff', staff: o.staff }, px, py, now); return true; }
+  if (k === 'gtrainer') { drawDecor({ kind: 'staff', staff: o.staff }, px, py, now); if (G.player && !G.player.jobs[o.trade]) { ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', px + 16, py - 30); } return true; }
   if (k === 'gboard') { ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px + 2, py + 2, 28, 24); ctx.fillStyle = '#c8a870'; ctx.fillRect(px + 4, py + 4, 24, 18); ctx.fillStyle = '#f0e6c8'; for (const [a, b] of [[6, 6], [16, 7], [8, 14], [18, 15]]) ctx.fillRect(px + a, py + b, 7, 6); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px + 6, py + 26, 3, 6); ctx.fillRect(px + 23, py + 26, 3, 6); return true; }
   if (k === 'gbench') { ctx.fillStyle = '#4a2a5a'; ctx.fillRect(px + 2, py + 10, 28, 16); ctx.fillStyle = '#7a4a8a'; ctx.fillRect(px + 2, py + 8, 28, 5); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 13, py + 3, 6, 6); return true; }
   if (k === 'goffice') { drawDecor({ kind: 'desk' }, px, py, now); ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', px + 16, py + 4); return true; }
@@ -4492,6 +4552,123 @@ function mapClick(px, py) { const cvs = $('#bigmap'); const a = mapView(cvs), tx
   if (walkToTile(tx, ty)) { UI.close(); return 'walk'; } return null; }
 document.addEventListener('keydown', e => { if (UI.open !== 'map' || !G.started) return; if (e.target && e.target.tagName === 'INPUT') return; if (e.key === '+' || e.key === '=') { mapZoom(1.5); e.preventDefault(); } else if (e.key === '-' || e.key === '_') { mapZoom(1 / 1.5); e.preventDefault(); } });
 
+// ===== 09g_town18.js =====
+// ============================================================
+// v1.8 TOWN REWORK: wide square walls (TOWN_BOX, see 04_world), all six guild halls inside
+// the walls with every trade teacher inside its hall, Mirror Lake inside town plus three new
+// lakes outside, a walk-in inn, and building names on hover in the world map and minimap.
+// ============================================================
+
+// ---------- the walk-in inn ----------
+INTERIOR_LAYOUTS.inn = [
+  '##################',
+  '#B.B.B..l..hh..xx#',
+  '#................#',
+  '#..TT....TT...x..#',
+  '#................#',
+  '#..TT....TT..K...#',
+  '#................#',
+  '#x......S.......x#',
+  '########E#########'];
+INTERIORS.inn = { name: 'The Hearth & Kettle', building: 'inn', need: 0, enter: 'Warmth, pipe smoke and the clatter of mugs. Innkeeper Marta waves you over.',
+  staff: { name: 'Innkeeper Marta', race: 'human', color: '#a04a3a', hair: '#8a3a1a', line: 'A room for the night is 10g, hot meal on the house come morning. Hungry now? I sell food too.' } };
+const _genInteriorInn = genInterior; genInterior = function (id) { const m = _genInteriorInn(id);
+  if (id === 'inn') for (const o of m.objects) { if (o.type === 'station' && o.station === 'stove') o.name = 'Inn Stove'; if (o.kind === 'bed') o.name = 'Guest Bed (rest, 10g)'; }
+  return m; };
+const _bedAct = INTERIOR_ACTIONS.bed; INTERIOR_ACTIONS.bed = o => curMap().id === 'inn' ? UI.building(buildingById('inn'), INTERIORS.inn.staff) : _bedAct(o);
+const _tableAct = INTERIOR_ACTIONS.table; INTERIOR_ACTIONS.table = o => curMap().id === 'inn' ? log('A scrubbed oak table, sticky with ale. Marta keeps the stew coming.', 'dim') : _tableAct(o);
+
+// ---------- trades now point at the guild halls ----------
+for (const [t, J] of Object.entries(JOBS)) { const g = TRADE_HALL[t]; if (!g) continue; const H = GUILDS[g], T0 = HALL_TRAINERS[t];
+  J.poi = 'guild_' + g; J.hint = `${T0.name} teaches it inside the ${H.name}, ${H.where}.`; }
+SHOPS.general.name = "Factor Penhall's Counter"; SHOPS.smith.name = "Smith Gorrun's Counter"; SHOPS.apothecary.name = "Apothecary Ylse's Counter";
+SHOPS.workshop.name = "Joiner Tamsin's Counter"; SHOPS.tailor.name = "Seamstress Odile's Counter";
+NPC_LINES.blacksmith[0] = 'Bring me ore and I\'ll... well, YOU forge it. The Delvers\' Hall forge is open to every smith.';
+{ const i = RUMORS.findIndex(r => r.includes('Mage spire')); if (i >= 0) RUMORS[i] = 'An old Mage spire stands alone on a hill to the east, past Willow Mere.'; }
+RUMORS.unshift('Every trade has one teacher, and they all work inside the six guild halls within the town walls. Walk in and ask.');
+if (typeof HOME_LOTS !== 'undefined' && HOME_LOTS.river) Object.assign(HOME_LOTS.river, { where: 'by Willow Mere, outside the east wall', dx: 43, dy: 15 });
+
+// tutorial: the gather step points at the nearest hall with a gathering teacher
+TUT_STEPS.find(s => s.id === 'gather').text = 'Trades let you gather and craft. Every trade teacher works inside a guild hall in town (walk in through the door; a yellow ! marks a trade you have not learned). Learn one, then click a matching herb, tree, rock or fishing spot.';
+TUT_STEPS.find(s => s.id === 'talk').text = 'Click a person to talk. Talking each day builds friendship. A yellow ! means they have a favor for you (gold, XP and friendship). The Elder in the square knows where the class trainers are.';
+const _tutGather = tutGatherTarget; tutGatherTarget = function () { const P = G.player;
+  if (!Object.keys(P.jobs).some(j => ['miner', 'woodcutter', 'herbalist', 'fisher'].includes(j))) { let best = null, bd = 1e9; for (const g of ['harvest', 'woodwrights', 'delvers', 'anglers']) { const b = hallB(g); if (!b) continue; const x = (b.outX + 0.5) * CFG.TILE, y = (b.outY + 0.5) * CFG.TILE, d = dist(x, y, P.x, P.y); if (d < bd) { bd = d; best = { x, y }; } } return best; }
+  return _tutGather(); };
+TUT_STEPS.find(s => s.id === 'gather').target = () => tutGatherTarget();
+
+// ---------- building names on hover (world map + minimap) ----------
+function buildingAt(m, tx, ty, pad = 0) { if (!m || !m.buildings) return null; tx = Math.floor(tx); ty = Math.floor(ty);
+  let best = null; for (const b of m.buildings) { if (tx >= b.x - pad && tx < b.x + b.w + pad && ty >= b.y - pad && ty < b.y + b.h + pad + (b.door === 's' ? 1 : 0)) { if (!best || b.w * b.h < best.w * best.h) best = b; } }
+  if (!best) return null; if (m.fog && !m.fog[m.idx(clamp(tx, 0, m.w - 1), clamp(ty, 0, m.h - 1))]) return null; return best; }
+function buildingTitle(b) { if (!b) return ''; if (b.homeLot) { const h = G.player && G.player.home; return h && h.lot === b.homeLot ? `Your home (${b.name})` : `${b.name} (lot for sale)`; } if (b.house) return 'House'; return b.name; }
+function mapTipEl() { let el = document.getElementById('maptip'); if (!el) { el = document.createElement('div'); el.id = 'maptip'; el.className = 'maptip'; document.body.appendChild(el); } return el; }
+function showMapTip(text, e) { const el = mapTipEl(); if (!text) { el.style.display = 'none'; return; } el.textContent = text; el.style.display = 'block'; el.style.left = (e.clientX + 14) + 'px'; el.style.top = (e.clientY + 12) + 'px'; }
+function hideMapTip() { const el = document.getElementById('maptip'); if (el) el.style.display = 'none'; }
+// tile under a point on the big map canvas / minimap canvas
+function bigMapTile(cvs, px, py) { const a = mapView(cvs); return [(px + a.ox) / a.sc, (py + a.oy) / a.sc]; }
+function miniMapTile(mm, px, py) { const P = G.player, S = mm.width, scale = 2; return [P.x / CFG.TILE + (px - S / 2) / scale, P.y / CFG.TILE + (py - S / 2) / scale]; }
+function mapHoverText(m, tx, ty, pad) { const b = buildingAt(m, tx, ty, pad); return b ? buildingTitle(b) : ''; }
+const _uiMap18 = UI.map; UI.map = function () { const r = _uiMap18.apply(this, arguments); const cvs = $('#bigmap'); if (!cvs) return r;
+  cvs.addEventListener('mousemove', e => { if (e.buttons) return hideMapTip(); const [px, py] = mapEventPos(cvs, e); if (markAt(cvs, px, py)) return hideMapTip(); const m = curMap(); if (m.id !== 'world') return hideMapTip();
+    const [tx, ty] = bigMapTile(cvs, px, py), t = mapHoverText(m, tx, ty, mapView(cvs).sc < 4 ? 1 : 0); if (t) cvs.title = t; showMapTip(t, e); });
+  cvs.addEventListener('mouseleave', hideMapTip); return r; };
+const _uiClose18 = UI.close; UI.close = function () { hideMapTip(); return _uiClose18.apply(this, arguments); };
+function bindMinimapHover() { const mm = document.getElementById('mini'); if (!mm || mm._hoverBound) return; mm._hoverBound = true;
+  mm.addEventListener('mousemove', e => { if (!G.started || !G.player || G.player.map !== 'world') { mm.title = 'Click to walk there'; return hideMapTip(); } const r = mm.getBoundingClientRect(), px = (e.clientX - r.left) * mm.width / r.width, py = (e.clientY - r.top) * mm.height / r.height;
+    const [tx, ty] = miniMapTile(mm, px, py), t = mapHoverText(G.maps.world, tx, ty, 1); mm.title = t ? t + ' (click to walk there)' : 'Click to walk there'; showMapTip(t, e); });
+  mm.addEventListener('mouseleave', hideMapTip); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindMinimapHover); else bindMinimapHover();
+
+// lakes get their own map icon
+const _poiIcon18 = poiIcon; poiIcon = function (p) { return p && p.lake ? '≈' : _poiIcon18(p); };
+const _poiColor18 = poiColor; poiColor = function (p) { return p && p.lake ? '#8fd0ff' : _poiColor18(p); };
+
+// ---------- save: nobody stays stuck inside a wall, building or lake ----------
+function nearestOpenTile(w, px, py) { const tx = Math.floor(px / CFG.TILE), ty = Math.floor(py / CFG.TILE);
+  for (let r = 0; r <= 14; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) { if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue; const x = tx + ox, y = ty + oy;
+    if (w.in(x, y) && !w.solidAt(x, y) && !w.objAt(x, y) && !inCastleRel(x - w.cx, y - w.cy, 1)) return [(x + 0.5) * CFG.TILE, (y + 0.5) * CFG.TILE]; }
+  return [w.spawn.x * CFG.TILE, w.spawn.y * CFG.TILE]; }
+const _applySave18 = applySave; applySave = function (d, slot) { const r = _applySave18.apply(this, arguments); const P = G.player, w = G.maps.world;
+  if (P && w && P.map === 'world' && (w.solidPx(P.x, P.y) || w.objects.some(o => o.solid && o.x === Math.floor(P.x / CFG.TILE) && o.y === Math.floor(P.y / CFG.TILE)))) { const [x, y] = nearestOpenTile(w, P.x, P.y); P.x = x; P.y = y; d.moved18 = true; }
+  if (d.migratedFrom18) { for (const k of ['market', 'smithy', 'apothecary', 'workshop', 'tailor_shop', 'farmhouse']) delete P.discovered[k];
+    log(`New in v1.8: Hearthvale's walls are wider and square, all six guild halls are inside them, and every trade teacher now works inside their guild hall (one per trade). Mirror Lake is inside the walls, three new lakes lie outside, the inn is a walk-in, hovering a building on the map shows its name, and you can drag any consumable from your bag onto the 1-4 quick slots.${d.moved18 || d.movedOut ? ' (You were standing where a wall, building or the lake now is, so you were moved to open ground.)' : ''}`, 'gold'); }
+  return r; };
+TUT_STEPS.find(s => s.id === 'craft').text = 'Crafting stations (forge, workbench, loom, stove, alembic) are inside the guild halls in town: the forge at the Delvers\' Hall, the workbench at the Woodwrights\' Lodge, the loom and alembic at the Weavers\' House, the stove at the Harvest Hall. You need the matching trade. Click one to see its recipes.';
+// the craft step points at the nearest hall that has a station
+TUT_STEPS.find(s => s.id === 'craft').target = () => { const P = G.player; if (P.map !== 'world') return tutStationTarget(); let best = null, bd = 1e9; for (const g of ['delvers', 'woodwrights', 'weavers', 'harvest']) { const b = hallB(g); if (!b) continue; const x = (b.outX + 0.5) * CFG.TILE, y = (b.outY + 0.5) * CFG.TILE, d = dist(x, y, P.x, P.y); if (d < bd) { bd = d; best = { x, y }; } } return best; };
+
+// ===== 09h_quickslots.js =====
+// ============================================================
+// v1.8 CUSTOM QUICK SLOTS (1-4): drag any consumable from the bag onto a quick slot
+// (on the hotbar or in the bag window) to assign it, drag between slots to swap,
+// right-click a slot to clear. Assignments live in P.quick (saved with the player).
+// ============================================================
+function isConsumableId(id) { return !!(id && ITEMS[id] && ITEMS[id].type === 'consumable'); }
+function sanitizeQuick(q) { const a = Array.isArray(q) ? q.slice(0, 4) : ['potion_hp1', 'potion_mp1', 'bread', 'oil_fire']; while (a.length < 4) a.push(null); return a.map(id => isConsumableId(id) ? id : null); }
+function quickRefresh() { UI.dirty = true; try { UI.hud(0); } catch (e) {} if (UI.open === 'inv') UI.inv(); }
+function quickAssign(k, id) { const P = G.player; if (!P || k < 0 || k > 3) return false; if (!isConsumableId(id)) { log('Only potions, food and other consumables can go on a quick slot.', 'warn'); return false; }
+  const was = P.quick.indexOf(id); if (was === k) return true; if (was >= 0) P.quick[was] = P.quick[k] || null; // already on another slot: the two swap
+  P.quick[k] = id; log(`Quick slot ${k + 1}: ${ITEMS[id].name}.`, 'dim'); quickRefresh(); return true; }
+function quickSwap(a, b) { const P = G.player; if (a === b || a < 0 || b < 0 || a > 3 || b > 3) return false; [P.quick[a], P.quick[b]] = [P.quick[b], P.quick[a]]; quickRefresh(); return true; }
+function quickClear(k) { const P = G.player; if (!P.quick[k]) return false; log(`Quick slot ${k + 1} cleared.`, 'dim'); P.quick[k] = null; quickRefresh(); return true; }
+// drag data: 'hv/item' = consumable id from the bag, 'hv/quick' = slot index
+let _qDrag = null; // fallback when dataTransfer types are hidden during dragover
+function qDragStart(e, kind, val) { _qDrag = { kind, val }; try { e.dataTransfer.setData('text/plain', kind + ':' + val); e.dataTransfer.effectAllowed = 'move'; } catch (err) {} }
+function qDropOn(e, k) { e.preventDefault(); let d = _qDrag; try { const t = e.dataTransfer && e.dataTransfer.getData('text/plain'); if (t && /^(item|quick):/.test(t)) d = { kind: t.split(':')[0], val: t.slice(t.indexOf(':') + 1) }; } catch (err) {} _qDrag = null;
+  document.querySelectorAll('.qdrop').forEach(x => x.classList.remove('qdrop')); if (!d) return; if (d.kind === 'item') quickAssign(k, d.val); else quickSwap(+d.val, k); }
+function bindQuickTarget(el, k) { if (!el || el._qBound) return; el._qBound = true;
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('qdrop'); }); el.addEventListener('dragleave', () => el.classList.remove('qdrop'));
+  el.addEventListener('drop', e => qDropOn(e, k)); el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); quickClear(k); });
+  el.addEventListener('dragstart', e => { if (!G.player || !G.player.quick[k]) { e.preventDefault(); return; } qDragStart(e, 'quick', k); }); el.addEventListener('dragend', () => { _qDrag = null; }); el.draggable = true; }
+function bindHotbarQuick() { for (let k = 0; k < 4; k++) bindQuickTarget(document.getElementById('qk' + k), k); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindHotbarQuick); else bindHotbarQuick();
+const _uiInvQ = UI.inv; UI.inv = function () { const r = _uiInvQ.apply(this, arguments); const P = G.player, root = $('#panel'); if (!root) return r;
+  root.querySelectorAll('.slot[data-k="inv"]').forEach(el => { const it = P.inv[+el.dataset.i]; if (!it || it.kind === 'equip' || !isConsumableId(it.id)) return; el.draggable = true;
+    el.addEventListener('dragstart', e => qDragStart(e, 'item', it.id)); el.addEventListener('dragend', () => { _qDrag = null; }); });
+  root.querySelectorAll('.qs[data-q]').forEach(el => bindQuickTarget(el, +el.dataset.q)); bindHotbarQuick(); return r; };
+// old or edited saves: keep the four slots tidy
+const _applySaveQ = applySave; applySave = function () { const r = _applySaveQ.apply(this, arguments); if (G.player) { G.player.quick = sanitizeQuick(G.player.quick); UI.dirty = true; } return r; };
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
@@ -4525,6 +4702,7 @@ function migrateSave(d) {
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
+  if (older(v, '1.8.0')) { d.migratedFrom18 = v; p.quick = sanitizeQuick(p.quick); }
   if (older(v, '1.7.1')) { d.migratedFrom171 = v; p.marks = p.marks || []; }
   if (older(v, '1.7.0')) { d.migratedFrom17 = v; p.guild = p.guild || null; p.gev = p.gev || []; }
   if (older(v, '1.5.0')) { d.migratedFrom15 = v; delete p.attackMove; }
