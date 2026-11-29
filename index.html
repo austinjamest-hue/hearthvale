@@ -99,12 +99,14 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.6.0',
+  VERSION: '1.7.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.02, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
   BANK_INTEREST: 0.005, BANK_INTEREST_CAP: 25, MAIL_CHANCE: 0.5, VISIT_CHANCE: 0.4,
-  HOME_RAID_CHANCE: 0.4, HOME_DAMAGE_PER_SEC: 1.0, HOME_DAMAGE_NIGHT_CAP: 30, HOME_REPAIR_PER_PCT: 3, HOME_PATROL_CHANCE: 0.25, // v1.6 rolling save backups (per slot)
+  HOME_RAID_CHANCE: 0.4, HOME_DAMAGE_PER_SEC: 1.0, HOME_DAMAGE_NIGHT_CAP: 30, HOME_REPAIR_PER_PCT: 3, HOME_PATROL_CHANCE: 0.25,
+  GUILD_STIPEND: 150, GUILD_GM_STANDING: 3, GEV_FIRST_DAYS: 0.75, GEV_GAP_MIN: 1.2, GEV_GAP_MAX: 2.2, GEV_MAX: 2, // v1.7 guilds & world events
+  // v1.6 rolling save backups (per slot)
   EVADE_STUCK_SEC: 5.5, BOSS_EVADE_STUCK_SEC: 3, EVADE_HEAL: 0.5, EVADE_MAX_SEC: 6, TOSS_STUCK_SEC: 2, // v1.5 anti-safe-spot
   ATTACK_MOVE_RADIUS: 170, // v1.5 attack-move: engage hostiles this close (px)
   PET_REST_SEC: 60, FALCON_RANGE: 16, COMP_WORK_MAX_HOURS: 48, // v1.4 companions
@@ -2969,7 +2971,7 @@ function genTasks() {
         const t = TIERS[tier]; const item = { miner: 'ore_' + t.ore, woodcutter: 'log_' + t.wood, herbalist: 'herb_' + t.herb, fisher: 'fish_' + t.fish, farmer: 'crop_' + pick(Object.keys(CROPS).filter(c => CROPS[c].rank <= rk)) }[j];
         const n = randi(6, 14); out.push({ id: uid(), kind: 'deliver', job: j, item, need: n, gold: Math.round(ITEMS[item].value * n * 1.6 + 10), xp: 12 + n * (4 + tier * 5), title: `${J.name} order: ${n} ${ITEMS[item].name}` });
       } else if (J.kind === 'craft') {
-        const rs = RECIPES.filter(x => x.job === j && x.rank <= rk && x.out.item); const rc = pick(rs.slice(-6)); const n = randi(2, 5) * rc.out.qty;
+        const rs = RECIPES.filter(x => x.job === j && x.rank <= rk && x.out.item && !x.secret); const rc = pick(rs.slice(-6)); const n = randi(2, 5) * rc.out.qty;
         out.push({ id: uid(), kind: 'deliver', job: j, item: rc.out.item, need: n, gold: Math.round(ITEMS[rc.out.item].value * n * 1.4 + 15), xp: rc.xp * n * 0.8, title: `${J.name} order: ${n} ${ITEMS[rc.out.item].name}` });
       } else if (j === 'hunter') {
         const mats = ['hide_boar', 'pelt_wolf', 'hide_troll', 'scale_lurker'][tier]; const n = randi(4, 8);
@@ -3968,6 +3970,421 @@ function drawHomeWorld(now) { const h = G.player.home; if (!h || !h.damage || G.
   ctx.fillStyle = `rgba(30,20,10,${0.15 + h.damage / 200})`; ctx.fillRect(x + 6, y + 10, b.w * CFG.TILE * 0.5, b.h * CFG.TILE * 0.5);
   for (let i = 0; i < 3; i++) { const t = (now * 0.4 + i / 3) % 1; ctx.fillStyle = `rgba(90,90,90,${0.35 * (1 - t)})`; ctx.beginPath(); ctx.arc(x + b.w * CFG.TILE * 0.6 + Math.sin(now + i) * 6, y - t * 40, 6 + t * 10, 0, 7); ctx.fill(); } }
 
+// ===== 09e_guilds.js =====
+// ============================================================
+// v1.7 GUILDS: six walk-in guild halls, free membership once you know a trade there,
+// a contract board (deadlines in in-game days, gentle failure), per-trade reputation ranks
+// (Apprentice > Journeyman > Master > Guildmaster), one Guildmaster seat at a time (trial,
+// weekly stipend, office, premium contracts, Royal Standing, step down), trade secrets,
+// hints from guild members, and 12 random world events with map markers.
+// State lives on the player: P.guild and P.gev (both saved with the player).
+// ============================================================
+const GRANK = ['Apprentice', 'Journeyman', 'Master', 'Guildmaster'];
+const GREP_AT = [0, 100, 300];
+const GUILDS = {
+  delvers: { name: "Delvers' & Smiths' Hall", short: 'Delvers', trades: ['miner', 'blacksmith'], dx: 10, dy: -66, roof: '#5a5a66', icon: '⚒', stations: ['forge'],
+    master: { name: 'Brannoc Deepdelve', race: 'dwarf', color: '#5a4a3a', hair: '#8a3a1a', line: 'Mind the soot. Good ore, honest bars, that\'s the Hall.' },
+    big: [['bar_iron', 25], ['ore_silver', 15]], where: 'on the quarry road, north of the castle' },
+  harvest: { name: 'Harvest Hall', short: 'Harvest', trades: ['farmer', 'cook', 'herbalist'], dx: 22, dy: 0, roof: '#a8803a', icon: '🌾', stations: ['stove'],
+    master: { name: 'Marigold Thatch', race: 'halfling', color: '#6a8a3a', hair: '#c08040', line: 'Welcome, welcome! Wipe your boots, the floor\'s just been swept.' },
+    big: [['crop_pumpkin', 30], ['pumpkin_pie', 10], ['herb_frostcap', 10]], where: 'by the farms, east of the square' },
+  woodwrights: { name: "Woodwrights' Lodge", short: 'Woodwrights', trades: ['woodcutter', 'carpenter'], dx: -36, dy: -32, roof: '#6a4a2a', icon: '🪓', stations: ['workbench'],
+    master: { name: 'Osric Fellwood', race: 'human', color: '#4a6a3a', hair: '#5a3a1a', line: 'Smell that? Fresh-cut oak. Best smell there is.' },
+    big: [['plank_ash', 25], ['log_oak', 30]], where: 'by the lumber camp' },
+  anglers: { name: "Anglers' & Hunters' Lodge", short: 'Anglers', trades: ['fisher', 'hunter'], dx: 34, dy: 0, roof: '#3a5a6a', icon: '🎣', stations: [], water: true,
+    master: { name: 'Nell Reedwater', race: 'elf', color: '#3a6a6a', hair: '#d8c070', line: 'Shh. You\'ll scare the trout. Come in, come in.' },
+    big: [['fish_pike', 25], ['pelt_wolf', 15]], where: 'on the shore of Mirror Lake' },
+  weavers: { name: "Weavers' & Alchemists' House", short: 'Weavers', trades: ['tailor', 'alchemist'], dx: 8, dy: 17, roof: '#7a3a6a', icon: '🧵', stations: ['loom', 'alembic'],
+    master: { name: 'Isolde Vane', race: 'elf', color: '#6a3a7a', hair: '#e8e8f0', line: 'Careful near the alembics, darling. The purple one bites.' },
+    big: [['silk', 20], ['potion_hp2', 20]], where: 'in town, south of the square' },
+  merchants: { name: "Merchants' Exchange", short: 'Merchants', trades: ['merchant'], dx: -5, dy: 1, roof: '#8a6a2a', icon: '⚖', stations: [], exact: [[-12, -4], [-12, 2], [-13, 8]],
+    master: { name: 'Corvin Ledger', race: 'human', color: '#2a3a5a', hair: '#2a2a2a', line: 'Buy low, sell high, and always count the change twice.' },
+    big: [['bread', 40], ['potion_hp2', 20], ['potion_mp1', 30]], where: 'beside the bank' },
+};
+const TRADE_HALL = {}; for (const [g, H] of Object.entries(GUILDS)) for (const t of H.trades) TRADE_HALL[t] = g;
+// what each trade's contracts ask for, by tier (0-3)
+const CONTRACT_ITEMS = {
+  miner: ['ore_copper', 'ore_iron', 'ore_silver', 'ore_mithril'], woodcutter: ['log_pine', 'log_oak', 'log_ash', 'log_elder'],
+  herbalist: ['herb_meadowleaf', 'herb_sunpetal', 'herb_frostcap', 'herb_nightbloom'], fisher: ['fish_minnow', 'fish_trout', 'fish_pike', 'fish_glowfin'],
+  farmer: ['crop_wheat', 'crop_carrot', 'crop_pumpkin', 'crop_moonmelon'], hunter: ['meat_raw', 'pelt_wolf', 'hide_troll', 'hide_troll'],
+  blacksmith: ['bar_copper', 'bar_iron', 'bar_silver', 'bar_mithril'], carpenter: ['plank_pine', 'plank_oak', 'plank_ash', 'plank_elder'],
+  tailor: ['linen', 'silk', 'spellweave', 'shadowsilk'], cook: ['bread', 'hunters_roast', 'trout_stew', 'pumpkin_pie'],
+  alchemist: ['potion_hp1', 'oil_fire', 'potion_hp2', 'elixir_might'], merchant: ['bread', 'potion_hp1', 'potion_mp1', 'potion_hp2'],
+};
+// trade secrets (shown in the hall and the journal); effects are coded below
+const SECRETS = {
+  gather: ['Journeyman: +30% gathering yield', 'Master: +1 extra item every gather, and the hall\'s secret recipe'],
+  craft: ['Journeyman: craft 15% faster', 'Master: craft 30% faster, 10% chance of a bonus item, and the hall\'s secret recipe'],
+  farmer: ['Journeyman: crops grow 20% faster', 'Master: crops grow 35% faster, and the hall\'s secret recipe'],
+  hunter: ['Journeyman: 30% chance of an extra hide or meat from beasts', 'Master: 60% chance, and the hall\'s secret recipe'],
+  merchant: ['Journeyman: sell for 4% more', 'Master: sell for 8% more and buy for 5% less'],
+};
+function secretKind(t) { return SECRETS[t] ? t : (JOBS[t].kind === 'gather' ? 'gather' : 'craft'); }
+
+// ---------- new items, secret recipes, the prize stag ----------
+defItem('ore_star', { name: 'Star Iron', value: 60, color: '#b8c8ff', type: 'mat', stack: 50, desc: 'Metal from a fallen star. Smiths pay well for it.' });
+defItem('fish_frostfin', { name: 'Frostfin', value: 45, color: '#bfe8ff', type: 'mat', stack: 50, desc: 'A rare winter fish, caught only through the ice.' });
+defItem('guild_whetstone', { name: 'Guild Whetstone', value: 40, color: '#c8c8d8', type: 'consumable', icon: 'potion', stack: 20, desc: 'A Delvers\' secret. +10% damage for 10 minutes.', use: { buff: { id: 'whetstone', dur: 600, dmgMult: 0.1 } } });
+defItem('guild_feast', { name: 'Harvest Hall Feast', value: 60, color: '#e8a040', type: 'consumable', icon: 'potion', stack: 20, desc: 'A Harvest Hall secret. Heals 400 and +5 health regen for 10 minutes.', use: { heal: 400, buff: { id: 'hfeast', dur: 600, regen: 5 } } });
+defItem('guild_poultice', { name: 'Herbal Poultice', value: 30, color: '#8fd06a', type: 'consumable', icon: 'potion', stack: 20, desc: 'A Harvest Hall secret. Heals 220 at once.', use: { heal: 220 } });
+defItem('guild_chowder', { name: 'Angler\'s Chowder', value: 35, color: '#e8d8a0', type: 'consumable', icon: 'potion', stack: 20, desc: 'An Anglers\' secret. Heals 250 and +3 regen for 10 minutes.', use: { heal: 250, buff: { id: 'chowder', dur: 600, regen: 3 } } });
+defItem('guild_jerky', { name: 'Tracker\'s Jerky', value: 35, color: '#a0603a', type: 'consumable', icon: 'potion', stack: 20, desc: 'A Hunters\' secret. +6% damage and +2 regen for 10 minutes.', use: { buff: { id: 'jerky', dur: 600, dmgMult: 0.06, regen: 2 } } });
+defItem('guild_elixir', { name: 'Elixir of the Guild', value: 70, color: '#c070ff', type: 'consumable', icon: 'potion', stack: 20, desc: 'A Weavers\' secret. +4 to every stat for 10 minutes.', use: { buff: { id: 'gelixir', dur: 600, stats: { str: 4, dex: 4, int: 4, vit: 4 } } } });
+const SECRET_RECIPES = [
+  { hall: 'delvers', job: 'miner', name: 'Delver\'s Smelt (ore straight to bars)', inputs: [['ore_iron', 3]], out: { item: 'bar_iron', qty: 1 } },
+  { hall: 'delvers', job: 'blacksmith', inputs: [['bar_iron', 2], ['bar_silver', 1]], out: { item: 'guild_whetstone', qty: 3 } },
+  { hall: 'harvest', job: 'farmer', name: 'Golden Seeds', inputs: [['crop_pumpkin', 4]], out: { item: 'seed_moonmelon', qty: 2 } },
+  { hall: 'harvest', job: 'cook', inputs: [['pumpkin_pie', 1], ['trout_stew', 1], ['bread', 2]], out: { item: 'guild_feast', qty: 2 } },
+  { hall: 'harvest', job: 'herbalist', inputs: [['herb_sunpetal', 3], ['herb_meadowleaf', 3]], out: { item: 'guild_poultice', qty: 3 } },
+  { hall: 'woodwrights', job: 'woodcutter', name: 'Seasoned Timber (logs straight to planks)', inputs: [['log_oak', 3]], out: { item: 'plank_oak', qty: 2 } },
+  { hall: 'woodwrights', job: 'carpenter', name: 'Ironwood Planks', inputs: [['plank_oak', 3], ['sap_amber', 1]], out: { item: 'plank_ash', qty: 3 } },
+  { hall: 'anglers', job: 'fisher', inputs: [['fish_trout', 3], ['fish_minnow', 3]], out: { item: 'guild_chowder', qty: 3 } },
+  { hall: 'anglers', job: 'hunter', inputs: [['meat_raw', 4], ['herb_meadowleaf', 1]], out: { item: 'guild_jerky', qty: 3 } },
+  { hall: 'weavers', job: 'tailor', name: 'Guild Silk', inputs: [['linen', 4]], out: { item: 'silk', qty: 2 } },
+  { hall: 'weavers', job: 'alchemist', inputs: [['herb_sunpetal', 3], ['essence_rare', 1]], out: { item: 'guild_elixir', qty: 2 } },
+];
+for (const s of SECRET_RECIPES) defRecipe({ job: s.job, station: 'gbench_' + s.hall, rank: 1, inputs: s.inputs, out: s.out, xp: 30, time: 2, secret: { hall: s.hall, rank: 2 }, sname: s.name });
+for (const g of Object.keys(GUILDS)) { STATIONS['gbench_' + g] = GUILDS[g].trades[0]; STATION_NAMES['gbench_' + g] = 'Guild Secret Bench'; }
+MONSTERS.stag = Object.assign({}, MONSTERS.boar, { name: 'Prize Stag', color: '#b07a4a', hp: 1.5, dmg: 0.5, speed: 115, drops: [['meat_raw', 1, 2, 3], ['hide_boar', 0.8, 1, 2], ['pelt_wolf', 0.4, 1, 1]], xp: 1.6, passive: true });
+SHOPS.caravan = { name: 'Travelling Caravan', stock: ['essence_rare', 'sap_amber', 'silk', 'bar_silver', 'ember_shard', 'shard_witchglass', 'ore_star', 'seed_moonmelon'], gear: [] };
+
+// ---------- halls in the world ----------
+function placeGuildHalls(m) {
+  for (const [g, H] of Object.entries(GUILDS)) { const [x, y] = (H.exact && exactSpot(m, H.exact)) || findLotSpot(m, H.dx, H.dy, 5, 3, !!H.water);
+    placeBuilding(m, { id: 'guild_' + g, name: H.name, walkIn: true, interior: 'guild_' + g, x, y, w: 5, h: 3, door: 's', roof: H.roof, services: [] }, m.town.x, m.town.y);
+    const b = m.buildings[m.buildings.length - 1]; H.b = b; m.addObj({ type: 'decor', kind: 'gsign', hall: g, x: b.outX + 1, y: b.outY, name: H.name, solid: true }); }
+}
+// a fixed spot next to a landmark (footprint must be clear grass, door must open onto walkable ground)
+function exactSpot(m, list) { const cx = m.town.x, cy = m.town.y;
+  for (const [dx, dy] of list) { let ok = true; for (let y = cy + dy; y < cy + dy + 3 && ok; y++) for (let x = cx + dx; x < cx + dx + 5; x++) if (![T.GRASS, T.TREE, T.SAND].includes(m.tile(x, y)) || m.objAt(x, y)) { ok = false; break; }
+    const ox = cx + dx + 2, oy = cy + dy + 3; if (ok && (TILE_DEF[m.tile(ox, oy)].solid || m.objAt(ox, oy))) ok = false; if (ok) return [dx, dy]; }
+  return null; }
+const _genOverworldGuild = genOverworld; genOverworld = function () { const m = _genOverworldGuild.apply(this, arguments); placeGuildHalls(m); return m; };
+function hallB(g) { return G.maps.world && G.maps.world.buildings.find(b => b.id === 'guild_' + g); }
+// interiors: hall master (N), contract board (G), secret bench (Y), office (V, Guildmaster only), trade stations (1, 2)
+const GUILD_LAYOUT = [
+  '####################',
+  '#h..x.....l.....V..#',
+  '#..................#',
+  '#.1.....====....G..#',
+  '#.......====.......#',
+  '#.2.....====....Y..#',
+  '#..................#',
+  '#T.....N...........#',
+  '#x.r.....S.......xx#',
+  '#########E##########'];
+for (const [g, H] of Object.entries(GUILDS)) { INTERIOR_LAYOUTS['guild_' + g] = GUILD_LAYOUT; INTERIORS['guild_' + g] = { name: H.name, building: 'guild_' + g, need: 0, enter: `You step into the ${H.name}. ${H.master.name} looks up from a ledger.` }; }
+const _genInteriorGuild = genInterior; genInterior = function (id) { const m = _genInteriorGuild(id); if (id.startsWith('guild_')) populateGuild(m, id.slice(6)); return m; };
+function populateGuild(m, g) { const H = GUILDS[g], rows = GUILD_LAYOUT;
+  for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) { const ch = rows[y][x];
+    if (ch === 'N') m.addObj({ type: 'decor', kind: 'gmaster', hall: g, x, y, name: H.master.name + ' (Hall Master)', solid: true, staff: H.master });
+    else if (ch === 'G') m.addObj({ type: 'decor', kind: 'gboard', hall: g, x, y, name: 'Guild Contract Board', solid: true });
+    else if (ch === 'Y' && g !== 'merchants') m.addObj({ type: 'decor', kind: 'gbench', hall: g, x, y, name: 'Guild Secret Bench', solid: true });
+    else if (ch === 'V' && gstate().gm === g) m.addObj({ type: 'decor', kind: 'goffice', hall: g, x, y, name: 'Guildmaster\'s Office', solid: true });
+    else if (ch === '1' || ch === '2') { const st = H.stations[+ch - 1]; if (st) m.addObj({ type: 'station', station: st, job: STATIONS[st], x, y, name: 'Guild ' + (STATION_NAMES[st] || 'Station'), solid: true }); }
+  }
+}
+
+// ---------- state & reputation ----------
+function gstate() { const P = G.player; if (!P.guild) P.guild = { joined: {}, rep: {}, active: [], boards: {}, gm: null, trial: null, stipendWeek: 0, done: 0, failed: 0 }; return P.guild; }
+function isMember(g) { return !!gstate().joined[g]; }
+function canJoin(g) { return GUILDS[g].trades.some(t => hasJob(t)); }
+function joinGuild(g) { const S = gstate(); if (S.joined[g]) return true; if (!canJoin(g)) { log(`The ${GUILDS[g].name} is for ${GUILDS[g].trades.map(t => JOBS[t].name).join(', ')} folk. Learn one of those trades first.`, 'warn'); return false; }
+  S.joined[g] = gameDay() + 1; for (const t of GUILDS[g].trades) if (S.rep[t] === undefined) S.rep[t] = 0;
+  log(`You joined the ${GUILDS[g].name}! Membership is free. Check the contract board for paid work.`, 'gold'); sfx('quest'); return true; }
+function repOf(t) { return gstate().rep[t] || 0; }
+function guildRank(t) { const S = gstate(), g = TRADE_HALL[t]; if (!g || !S.joined[g]) return -1; const r = repOf(t); let k = 0; for (let i = 0; i < GREP_AT.length; i++) if (r >= GREP_AT[i]) k = i; if (k === 2 && S.gm === g) k = 3; return k; }
+function rankName(t) { const k = guildRank(t); return k < 0 ? 'not a member' : GRANK[k]; }
+function festivalOn() { return (G.player.gev || []).some(e => e.kind === 'festival' && G.time < e.until); }
+function addRep(t, n, why) { const S = gstate(), g = TRADE_HALL[t]; if (!g || !S.joined[g] || !n) return 0;
+  if (n > 0 && festivalOn()) n *= 2;
+  const before = guildRank(t); S.rep[t] = Math.max(0, repOf(t) + n); const after = guildRank(t);
+  if (n > 0) addText(G.player.x, G.player.y - 48, `+${n} ${JOBS[t].name} rep`, '#ffd24a', 11);
+  if (after > before && after <= 2) { log(`${GUILDS[g].icon} You are now a ${GRANK[after]} ${JOBS[t].name} of the ${GUILDS[g].name}!`, 'gold'); log(`Trade secret unlocked: ${SECRETS[secretKind(t)][after - 1]}`, 'gold'); sfx('levelup'); }
+  if (after < before) log(`Your ${JOBS[t].name} standing slipped to ${GRANK[after]}.`, 'warn');
+  UI.dirty = true; return n; }
+
+// ---------- contracts ----------
+function tierFor(t) { return clamp(Math.floor(jobRank(G.player, t) / 10), 0, 3); }
+function makeContract(g, t, premium) { const maxT = tierFor(t), tier = randi(0, maxT), id = CONTRACT_ITEMS[t][tier];
+  const qty = (t === 'merchant' ? 20 : 10) + randi(0, 3) * 5 + (premium ? 5 : 0), days = randi(2, 5);
+  const val = ITEMS[id].value, hard = tier + (qty >= 20 ? 1 : 0) + (days <= 2 ? 1 : 0);
+  let gold = Math.round(val * qty * (t === 'merchant' ? 1.15 : 1.0) + 15 + tier * 20 + hard * 8), rep = 12 + tier * 8 + Math.floor(qty / 5) * 2 + (days <= 2 ? 5 : 0);
+  if (premium) { gold = Math.round(gold * 1.4); rep = Math.round(rep * 1.5); }
+  if (gstate().gm === g) gold = Math.round(gold * 1.2);
+  return { id: uid(), hall: g, trade: t, item: id, qty, days, gold, rep, stars: Math.min(5, 1 + hard), premium: !!premium }; }
+function hallBoard(g) { const S = gstate(); let B = S.boards[g]; const d = gameDay();
+  if (!B || d >= B.day + 2) { const ts = GUILDS[g].trades; const list = [];
+    for (let i = 0; i < 3; i++) list.push(makeContract(g, ts[i % ts.length], false));
+    if (S.gm === g) list.unshift(makeContract(g, pick(ts), true));
+    B = S.boards[g] = { day: d, list: list.concat(B ? B.list.filter(c => c.ev && c.due >= d) : []) }; }
+  if (S.gm === g && !B.list.some(c => c.premium)) B.list.unshift(makeContract(g, pick(GUILDS[g].trades), true));
+  return B; }
+function maxActive() { return gstate().gm ? 4 : 3; }
+function acceptContract(g, cid) { const S = gstate(), B = hallBoard(g), c = B.list.find(x => x.id === cid); if (!c) return false;
+  if (!isMember(g)) { log('Join the hall first (free).', 'warn'); return false; }
+  if (!hasJob(c.trade)) { log(`That contract needs the ${JOBS[c.trade].name} trade.`, 'warn'); return false; }
+  if (S.active.length >= maxActive()) { log(`You can hold ${maxActive()} contracts at a time.`, 'warn'); return false; }
+  B.list.splice(B.list.indexOf(c), 1); c.due = c.due || gameDay() + c.days; S.active.push(c);
+  log(`Contract taken: ${contractText(c)}. Due by the end of ${dueText(c.due)}.`, 'gold'); return true; }
+function contractText(c) { return c.kind === 'masterwork' ? `a ${QUALITIES[c.minQ].name} or better ${EQUIP_BASES[c.base].name} you made yourself` : `${c.qty}× ${ITEMS[c.item].name}`; }
+function dueText(d) { const left = d - gameDay(); return `${WEEKDAYS[weekday(d)]}${left <= 0 ? ' (today)' : left === 1 ? ' (tomorrow)' : ` (in ${left} days)`}`; }
+function contractReady(c) { const P = G.player; return c.kind === 'masterwork' ? !!masterworkFor(c) : invCount(P.inv, c.item) >= c.qty; }
+function masterworkFor(c) { return G.player.inv.find(it => it && it.kind === 'equip' && it.base === c.base && it.quality >= c.minQ && it.craftedBy); }
+function deliverContract(cid) { const S = gstate(), P = G.player, c = S.active.find(x => x.id === cid); if (!c) return false;
+  if (!contractReady(c)) { log(`You still need ${contractText(c)}.`, 'warn'); return false; }
+  if (c.kind === 'masterwork') { const it = masterworkFor(c); P.inv[P.inv.indexOf(it)] = null; } else invRemove(P.inv, c.item, c.qty);
+  S.active.splice(S.active.indexOf(c), 1); P.gold += c.gold; S.done++;
+  const got = addRep(c.trade, c.rep); log(`Contract complete! +${c.gold}g and +${got} ${JOBS[c.trade].name} reputation.`, 'gold'); sfx('quest');
+  if (c.standing) addStanding(c.standing, 'a noble commission');
+  if (c.evUid) resolveEvent(c.evUid, true);
+  UI.dirty = true; return true; }
+function checkContracts() { const S = gstate(), d = gameDay();
+  for (const c of S.active.slice()) if (d > c.due) { S.active.splice(S.active.indexOf(c), 1); S.failed++; const loss = Math.max(3, Math.round(c.rep * 0.4));
+    addRep(c.trade, -loss); log(`Contract missed: ${contractText(c)} was due ${WEEKDAYS[weekday(c.due)]}. The hall is disappointed (-${loss} ${JOBS[c.trade].name} rep). No other penalty.`, 'warn'); } }
+
+// ---------- Guildmaster ----------
+function gmEligible(g) { return GUILDS[g].trades.every(t => repOf(t) >= GREP_AT[2] && isMember(g)); }
+function trialOptions(g) { const H = GUILDS[g], opts = [{ kind: 'contract', items: H.big }];
+  for (const t of H.trades) if (JOBS[t].kind !== 'gather' && RECIPES.some(r => r.job === t && r.out.equip)) { const r = RECIPES.filter(x => x.job === t && x.out.equip).sort((a, b) => b.rank - a.rank)[0]; opts.push({ kind: 'masterwork', trade: t, base: r.out.equip }); }
+  return opts; }
+function trialText(tr) { return tr.kind === 'masterwork' ? `craft a Masterwork ${EQUIP_BASES[tr.base].name} yourself (${JOBS[tr.trade].name})` : 'fill the big contract: ' + tr.items.map(([id, q]) => `${q}× ${ITEMS[id].name}`).join(', '); }
+function startTrial(g, i) { const S = gstate(); if (S.gm && S.gm !== g) { log(`You are already Guildmaster of the ${GUILDS[S.gm].name}. Step down there first (one hall at a time).`, 'warn'); return false; }
+  if (S.gm === g) return false; if (!gmEligible(g)) { log('You must be a Master in every trade of this hall first.', 'warn'); return false; }
+  S.trial = Object.assign({ hall: g }, trialOptions(g)[i]); log(`Guildmaster trial begun: ${trialText(S.trial)}. Bring it to ${GUILDS[g].master.name}.`, 'gold'); return true; }
+function trialReady(tr) { const P = G.player; if (!tr) return false; return tr.kind === 'masterwork' ? !!P.inv.find(it => it && it.kind === 'equip' && it.base === tr.base && it.quality >= 3 && it.craftedBy === tr.trade) : tr.items.every(([id, q]) => invCount(P.inv, id) >= q); }
+function finishTrial() { const S = gstate(), P = G.player, tr = S.trial; if (!tr || !trialReady(tr)) { log('The trial is not finished yet.', 'warn'); return false; }
+  if (S.gm && S.gm !== tr.hall) { log('Step down from your other hall first.', 'warn'); return false; }
+  if (tr.kind === 'masterwork') { const it = P.inv.find(x => x && x.kind === 'equip' && x.base === tr.base && x.quality >= 3 && x.craftedBy === tr.trade); P.inv[P.inv.indexOf(it)] = null; } else for (const [id, q] of tr.items) invRemove(P.inv, id, q);
+  S.gm = tr.hall; S.trial = null; S.stipendWeek = gameWeek(); S.gmSince = gameDay();
+  log(`${GUILDS[S.gm].icon} You are now Guildmaster of the ${GUILDS[S.gm].name}! Weekly stipend: ${CFG.GUILD_STIPEND}g to your bank. You have an office in the hall and first pick of contracts.`, 'gold');
+  addStanding(CFG.GUILD_GM_STANDING, 'becoming a Guildmaster'); sfx('levelup'); if (P.map === 'guild_' + S.gm) refreshGuildRoom(); return true; }
+function stepDown() { const S = gstate(); if (!S.gm) return false; const g = S.gm; S.gm = null; log(`You stepped down as Guildmaster of the ${GUILDS[g].name}. You keep your Master ranks and can lead another hall later.`, 'gold'); if (G.player.map === 'guild_' + g) refreshGuildRoom(); return true; }
+function refreshGuildRoom() { const P = G.player, id = P.map, x = P.x, y = P.y; const im = genInterior(id); G.maps[id] = im; rebuildMapImage(im); P.x = x; P.y = y; }
+function payStipend() { const S = gstate(), P = G.player; if (!S.gm) return; const w = gameWeek(); if (w <= S.stipendWeek) return; S.stipendWeek = w;
+  P.bank.gold += CFG.GUILD_STIPEND; log(`${GUILDS[S.gm].icon} Guildmaster stipend: ${CFG.GUILD_STIPEND}g deposited to your bank.`, 'gold'); addStanding(1, 'leading a guild hall'); }
+
+// ---------- trade secrets: effects ----------
+const _racePerkGuild = racePerk; racePerk = function (P, k) { let v = _racePerkGuild(P, k);
+  if (k.startsWith('yield_') && P === G.player && P.guild) { const r = guildRank(k.slice(6)); if (r >= 2) v += 1; else if (r === 1) v += 0.3; } return v; };
+const _startCraftGuild = startCraft; startCraft = function (r, count) { const P = G.player;
+  if (r.secret && guildRank(r.job) < r.secret.rank) return log(`A guild secret: needs ${GRANK[r.secret.rank]} ${JOBS[r.job].name} in the ${GUILDS[r.secret.hall].name}.`, 'warn');
+  const res = _startCraftGuild(r, count); if (P.channel && P.channel.kind === 'craft') { const k = guildRank(r.job); if (k >= 1) P.channel.dur *= k >= 2 ? 0.7 : 0.85; } return res; };
+const _finishCraftGuild = finishCraft; finishCraft = function (c) { const r = c.recipe, P = G.player; const had = r.out.item ? invCount(P.inv, r.out.item) : 0; const res = _finishCraftGuild(c);
+  if (r.out.item && invCount(P.inv, r.out.item) > had && guildRank(r.job) >= 2 && chance(0.1)) { invAdd(P.inv, r.out.item, 1); log(`Guild know-how: a bonus ${ITEMS[r.out.item].name}!`, 'gold'); } return res; };
+const _craftEquipOutGuild = craftEquipOut; craftEquipOut = function (r, q) { const it = _craftEquipOutGuild(r, q); it.craftedBy = r.job; return it; };
+const _plantSeedGuild = plantSeed; plantSeed = function (p, seedId) { const res = _plantSeedGuild(p, seedId); const k = guildRank('farmer'); if (p.crop && p.plantedAt === G.time && k >= 1) p.growDur *= k >= 2 ? 0.65 : 0.8; return res; };
+const _sellPriceGuild = sellPrice; sellPrice = function (it) { const v = _sellPriceGuild(it), k = G.player && G.player.guild ? guildRank('merchant') : -1; return k >= 1 ? Math.round(v * (k >= 2 ? 1.08 : 1.04)) : v; };
+const _buyPriceGuild = buyPrice; buyPrice = function (v) { const p = _buyPriceGuild(v), k = G.player && G.player.guild ? guildRank('merchant') : -1; return k >= 2 ? Math.max(1, Math.round(p * 0.95)) : p; };
+const _killMonsterGuild = killMonster; killMonster = function (mo) { const was = mo.dead; const res = _killMonsterGuild(mo); if (was || mo.lastHitBy !== 'player') return res;
+  const m = curMap(); if (mo.def.type === 'beast' && G.player.guild) { const k = guildRank('hunter'); if (k >= 1 && chance(k >= 2 ? 0.6 : 0.3)) m.drops.push({ x: mo.x, y: mo.y, t: 0, uid: uid(), item: { id: pick(['meat_raw', 'hide_boar']), qty: 1 } }); }
+  if (mo.evUid) { const ev = findEv(mo.evUid); if (ev) { ev.done.push(mo.evi); addRep('hunter', 6); if (ev.done.length >= ev.spots.length) resolveEvent(ev.uid, true); } }
+  return res; };
+const _finishGatherGuild = finishGather; finishGather = function (c) { const o = c.obj; const res = _finishGatherGuild(c);
+  if (o && o.evUid) { addRep(o.job, 2); if (o.bonus && chance(o.bonusCh || 0.3)) { if (!invAdd(G.player.inv, o.bonus, 1)) log(`A bonus find: ${ITEMS[o.bonus].name}!`, 'gold'); } } return res; };
+
+// ---------- hints ----------
+function guildTips(g) { const P = G.player, w = G.maps.world, tips = [], trades = g ? GUILDS[g].trades : Object.keys(TRADE_HALL);
+  for (const e of (P.gev || []).filter(e => G.time < e.until)) tips.push(`${GEVENTS[e.kind].icon} ${GEVENTS[e.kind].name}: ${GEVENTS[e.kind].tip} ${evWhere(e)} (${evLeft(e)} left).`);
+  if (w) { const rare = w.monsters.find(mo => mo.rare && !mo.dead); if (rare) tips.push(`They say a rare ${rare.name} is prowling ${dirFromTown(rare.x / CFG.TILE, rare.y / CFG.TILE)}.`);
+    if (trades.includes('fisher') || trades.includes('herbalist')) { const n = w.objects.find(o => o.type === 'node' && o.night && trades.includes(o.job)); if (n) tips.push(`${n.name} only shows itself at night. Try ${dirFromTown(n.x, n.y)}.`); }
+    for (const t of trades) { const nodes = w.objects.filter(o => o.type === 'node' && o.job === t && o.rank <= Math.max(1, jobRank(P, t)) && o.charges > 0); if (!nodes.length) continue; const best = nodes.sort((a, b) => b.tier - a.tier || dist(a.x, a.y, w.town.x, w.town.y) - dist(b.x, b.y, w.town.x, w.town.y))[0]; tips.push(`Best ${JOBS[t].name} spot for you right now: ${best.name}, ${dirFromTown(best.x, best.y)}.`); }
+    if (trades.includes('hunter')) tips.push('Boars and wolves roam the meadows west of town. Beasts give the best hides at dusk.'); }
+  if (!tips.length) tips.push('Quiet week. Keep an ear out for the town crier.');
+  return tips; }
+function dirFromTown(x, y) { const w = G.maps.world, dx = x - w.town.x, dy = y - w.town.y, d = Math.round(Math.hypot(dx, dy)); if (d < CFG.TOWN_RADIUS) return 'right here in town';
+  const a = Math.atan2(dy, dx), dirs = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east']; return `about ${d} paces ${dirs[(Math.round(a / (Math.PI / 4)) + 8) % 8]} of town`; }
+const _npcGuild = UI.npc; UI.npc = function (n) { const r = _npcGuild.apply(this, arguments); try { const g = n && TRADE_HALL[n.job]; if (g && G.player.guild && isMember(g) && UI.open) { const d = $('#panel .dlg'); if (d) { const el = document.createElement('div'); el.className = 'dlg-line small'; el.id = 'gtip'; el.innerHTML = `<b>${GUILDS[g].icon} Guild tip:</b> ${esc(pick(guildTips(g)))}`; d.appendChild(el); } } } catch (e) { } return r; };
+
+// ---------- world events ----------
+const DAY = () => CFG.DAY_LENGTH_SEC;
+const GEVENTS = {
+  fish_school: { name: 'Fish school', icon: '🐟', trades: ['fisher'], dur: 0.5, tip: 'A big school of fish is running in Mirror Lake. Fish there for extra catches.', say: 'The lake\'s boiling with fish! Grab your rod!' },
+  meteor: { name: 'Meteor strike', icon: '☄', trades: ['miner'], dur: 1, tip: 'A falling star cracked open a rare ore cluster. Mine it for Star Iron.', say: 'Did you see that light in the sky? Something hit the ground!' },
+  storm: { name: 'Storm-felled trees', icon: '🌩', trades: ['woodcutter'], dur: 0.75, tip: 'Last night\'s storm dropped trees by the lumber camp. Easy wood for anyone.', say: 'Storm knocked half the forest over. Easy pickings by the camp!' },
+  blight: { name: 'Farm blight', icon: '🥀', trades: ['farmer', 'herbalist'], dur: 0.5, tip: 'Blight is creeping over the town fields. Farmers and herbalists can treat the plots.', say: 'The fields are sick! We need every farmer and herbalist!' },
+  caravan: { name: 'Merchant caravan', icon: '🐪', trades: ['merchant'], dur: 1, tip: 'A travelling caravan is camped by the south gate with rare goods, and the Exchange has bulk orders.', say: 'A caravan from the south! Rare goods, and they\'re buying in bulk.' },
+  nightbloom: { name: 'Full-moon night-bloom', icon: '🌕', trades: ['herbalist'], dur: 0, tip: 'Under the full moon, glowing night-bloom grows near the herb cottage. Only until dawn.', say: 'Full moon tonight. The night-bloom will be glowing by the herb cottage.' },
+  cavein: { name: 'Emberdeep cave-in', icon: '⛰', trades: ['miner'], dur: 1, tip: 'A cave-in at Emberdeep exposed a hidden vein with ember shards.', say: 'Rumble at Emberdeep! A cave-in opened up a fresh vein.' },
+  deer: { name: 'Prize deer migration', icon: '🦌', trades: ['hunter'], dur: 0.75, tip: 'Prize stags are crossing the meadow near the hunter\'s lodge.', say: 'Prize stags in the meadow! Hunters, now\'s your chance.' },
+  commission: { name: 'Noble masterwork commission', icon: '👑', trades: ['blacksmith', 'carpenter', 'tailor'], dur: 2, tip: 'A noble wants fine handmade gear. See your hall\'s contract board.', say: 'A lord at the castle wants something special made. Check the boards!' },
+  festival: { name: 'Harvest festival', icon: '🎉', trades: ['farmer', 'cook', 'herbalist', 'merchant'], dur: 1, tip: 'Harvest festival today: all guild reputation counts double!', say: 'Festival day! Every bit of guild work counts double today.' },
+  shipwreck: { name: 'Lakeshore shipwreck', icon: '⚓', trades: ['fisher'], dur: 0.75, tip: 'A barge broke up on the lakeshore. Salvage crates are washing up.', say: 'A barge wrecked on the lakeshore! Crates everywhere.' },
+  icesnap: { name: 'Ice snap', icon: '❄', trades: ['fisher'], dur: 1, tip: 'A cold snap froze part of Mirror Lake. Cut a hole and fish for rare Frostfin.', say: 'The lake froze overnight! Ice fishing, and they say Frostfin are biting.' },
+};
+function findEv(u) { return (G.player.gev || []).find(e => e.uid === u); }
+function evLeft(e) { const s = Math.max(0, e.until - G.time), h = s / DAY() * 24; return h >= 1 ? `${Math.round(h)} hours` : 'under an hour'; }
+function evWhere(e) { return e.x !== undefined ? dirFromTown(e.x, e.y).replace(/^about /, 'About ') : ''; }
+function freeLand(m, x, y) { return m.in(x, y) && [T.GRASS, T.SAND, T.PATH, T.MUD].includes(m.tile(x, y)) && !m.solidAt(x, y) && !m.objAt(x, y) && !inCastleRel(x - m.town.x, y - m.town.y, 3); }
+function nearWaterTile(m, x, y) { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (m.tile(x + a, y + b) === T.WATER) return true; return false; }
+function waterEdge(m, x, y) { if (!m.in(x, y) || m.tile(x, y) !== T.WATER || m.objAt(x, y)) return false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!TILE_DEF[m.tile(x + a, y + b)].solid && m.tile(x + a, y + b) !== T.WATER) return true; return false; }
+function findSpots(m, cx, cy, r, n, test, gap = 2) { const out = [];
+  for (let tries = 0; tries < 900 && out.length < n; tries++) { const rr = tries < 600 ? r : r * 2, x = Math.round(cx + randf(-rr, rr)), y = Math.round(cy + randf(-rr, rr));
+    if (test(m, x, y) && !out.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < gap)) out.push([x, y]); }
+  return out; }
+function lakeCentre(m) { const d = m.pois.dock; return [d.x + 9, d.y + 1]; }
+function evTier(t) { return hasJob(t) ? tierFor(t) : 0; }
+function evNode(kind, tier, x, y, o) { return Object.assign(makeNode(kind, tier, x, y), o); }
+// build each event's spots when it starts; objects are made from the spots (and remade after a load)
+function planEvent(kind, m) { const t = m.town, e = { uid: uid(), kind, start: G.time, done: [], spots: [] }, D = GEVENTS[kind];
+  e.until = G.time + D.dur * DAY();
+  if (kind === 'nightbloom') { const h = hour(), toDawn = (h >= 20 ? 24 - h + 5.5 : 5.5 - h); e.until = G.time + toDawn / 24 * DAY(); }
+  const at = (x, y) => { e.x = x; e.y = y; };
+  if (kind === 'fish_school' || kind === 'icesnap') { const [lx, ly] = lakeCentre(m); e.spots = findSpots(m, lx, ly, 7, 4, waterEdge); at(lx, ly); }
+  else if (kind === 'meteor') { let p = null; for (let k = 0; k < 40 && !p; k++) { const a = rand() * 6.28, r = randf(30, 48), x = Math.round(t.x + Math.cos(a) * r), y = Math.round(t.y + Math.sin(a) * r); if (freeLand(m, x, y) && !inCastleRel(x - t.x, y - t.y, 6)) p = [x, y]; } p = p || [t.x + 34, t.y + 24]; at(p[0], p[1]); e.spots = findSpots(m, p[0], p[1], 3, 5, freeLand, 2); }
+  else if (kind === 'storm') { const p = m.pois.lumber_camp; at(p.x + 4, p.y + 4); e.spots = findSpots(m, p.x + 4, p.y + 4, 6, 6, freeLand, 2); }
+  else if (kind === 'blight') { const pl = m.plots || []; e.spots = pl.map((p, i) => [p.x, p.y, i]).filter((_, i) => i % 2 === 0).slice(0, 5); if (!e.spots.length) e.spots = pl.slice(0, 3).map((p, i) => [p.x, p.y, i]); const s0 = e.spots[0] || [t.x + 10, t.y + 6]; at(s0[0], s0[1]); }
+  else if (kind === 'caravan') { const s = findSpots(m, t.x + 3, t.y + CFG.TOWN_RADIUS + 3, 3, 1, freeLand); const p = s[0] || [t.x + 3, t.y + 25]; at(p[0], p[1]); e.spots = [p]; }
+  else if (kind === 'nightbloom') { const p = m.pois.herb_cottage; at(p.x, p.y + 3); e.spots = findSpots(m, p.x, p.y + 3, 6, 6, freeLand, 2); }
+  else if (kind === 'cavein') { const p = m.pois.emberdeep; at(p.x + 3, p.y); e.spots = findSpots(m, p.x + 3, p.y, 5, 4, freeLand, 2); }
+  else if (kind === 'deer') { const p = m.pois.hunter_lodge; at(p.x + 6, p.y + 6); e.spots = findSpots(m, p.x + 6, p.y + 6, 8, 5, freeLand, 3); }
+  else if (kind === 'shipwreck') { const [lx, ly] = lakeCentre(m); e.spots = findSpots(m, lx, ly, 9, 4, (mm, x, y) => freeLand(mm, x, y) && nearWaterTile(mm, x, y), 2); const s0 = e.spots[0] || [lx, ly]; at(s0[0], s0[1]); }
+  else if (kind === 'commission') { const opts = ['blacksmith', 'carpenter', 'tailor'].filter(hasJob); const tr = pick(opts.length ? opts : ['blacksmith']); const g = TRADE_HALL[tr]; const b = hallB(g);
+    const rs = RECIPES.filter(r => r.job === tr && r.out.equip && r.rank <= Math.max(1, jobRank(G.player, tr))); const r = rs.length ? pick(rs) : RECIPES.find(x => x.job === tr && x.out.equip);
+    e.trade = tr; e.hall = g; e.base = r.out.equip; e.minQ = 2; if (b) at(b.outX, b.outY); e.spots = [[e.x, e.y]]; }
+  else if (kind === 'festival') { at(t.x, t.y); e.spots = [[t.x, t.y]]; }
+  return e; }
+function startEvent(kind, quiet) { const P = G.player, m = G.maps.world; if (!m) return null; P.gev = P.gev || [];
+  const e = planEvent(kind, m); P.gev.push(e); materializeEvent(m, e);
+  if (kind === 'caravan') { const B = hallBoard('merchants'); for (let i = 0; i < 2; i++) { const c = makeContract('merchants', 'merchant', true); c.qty += 10; c.gold = Math.round(c.gold * 1.4); c.rep += 10; c.ev = true; c.title = 'Caravan bulk order'; c.due = gameDay() + 1; B.list.unshift(c); } }
+  if (kind === 'commission') { const B = hallBoard(e.hall); B.list.unshift({ id: uid(), hall: e.hall, trade: e.trade, kind: 'masterwork', base: e.base, minQ: e.minQ, gold: 300, rep: 40, standing: 2, stars: 5, premium: true, ev: true, evUid: e.uid, due: gameDay() + 2, days: 2, title: 'Noble commission' }); }
+  if (!quiet) announceEvent(e); UI.dirty = true; return e; }
+function announceEvent(e) { const D = GEVENTS[e.kind];
+  log(`📣 Town crier: ${D.icon} ${D.name}! ${D.tip} ${evWhere(e)}. (Marked on your map, ${evLeft(e)} left.)`, 'gold'); sfx('quest');
+  const P = G.player, near = G.npcs.filter(n => !n.hidden && D.trades.includes(n.job)).sort((a, b) => dist(a.x, a.y, P.x, P.y) - dist(b.x, b.y, P.x, P.y))[0]; if (near) npcSay(near, D.say, 6); }
+function materializeEvent(m, e) { m._ev = m._ev || {}; m._ev[e.uid] = true; const k = e.kind, P = G.player;
+  e.spots.forEach((s, i) => { if (e.done.includes(i)) return; const [x, y] = s, tag = { evUid: e.uid, evi: i, evGlow: true };
+    if (k === 'fish_school') { const tier = Math.min(3, evTier('fisher') + 1); m.addObj(evNode('fish', tier, x, y, Object.assign({ rank: TIERS[evTier('fisher')].rank, name: `Fish School (${ITEMS['fish_' + TIERS[tier].fish].name})`, charges: 8, maxCharges: 8, night: false }, tag))); }
+    else if (k === 'icesnap') { m.addObj(evNode('fish', 1, x, y, Object.assign({ rank: 1, item: 'fish_frostfin', name: 'Ice Hole (Frostfin)', charges: 5, maxCharges: 5, night: false, ice: true }, tag))); }
+    else if (k === 'meteor') { const tier = Math.min(3, evTier('miner') + 1); m.addObj(evNode('ore', tier, x, y, Object.assign({ rank: TIERS[evTier('miner')].rank, name: 'Meteor Ore (' + TIERS[tier].ore + ')', bonus: 'ore_star', bonusCh: 0.35 }, tag))); }
+    else if (k === 'storm') { const tier = evTier('woodcutter'); m.addObj(evNode('tree', tier, x, y, Object.assign({ rank: 1, name: 'Storm-felled ' + TIERS[tier].wood[0].toUpperCase() + TIERS[tier].wood.slice(1), charges: 8, maxCharges: 8, solid: false, felled: true }, tag))); }
+    else if (k === 'nightbloom') { m.addObj(evNode('herb', 3, x, y, Object.assign({ rank: 15, name: 'Glowing Night-bloom', charges: 3, maxCharges: 3, night: true }, tag))); }
+    else if (k === 'cavein') { const tier = Math.min(3, evTier('miner') + 1); m.addObj(evNode('ore', tier, x, y, Object.assign({ rank: TIERS[evTier('miner')].rank, name: 'Hidden Vein (' + TIERS[tier].ore + ')', bonus: 'ember_shard', bonusCh: 0.3, charges: 7, maxCharges: 7 }, tag))); }
+    else if (k === 'blight') { const p = (m.plots || [])[s[2]]; if (p) { p.blight = e.uid; p.blightI = i; } }
+    else if (k === 'caravan') m.addObj(Object.assign({ type: 'decor', kind: 'caravan', x, y, name: 'Travelling Caravan', solid: true }, tag));
+    else if (k === 'shipwreck') m.addObj(Object.assign({ type: 'decor', kind: 'wreck', x, y, name: 'Salvage Crate', solid: true }, tag));
+    else if (k === 'festival') m.addObj(Object.assign({ type: 'decor', kind: 'festpole', x: x + 3, y: y + 2, name: 'Festival Maypole', solid: true }, tag));
+  }); }
+function clearEventObjs(m, e) { if (!m) return; const keep = []; for (const o of m.objects) { if (o.evUid !== e.uid) { keep.push(o); continue; } const w = o.w || 1, h = o.h || 1; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const k = m.idx(o.x + xx, o.y + yy); if (m.objGrid.get(k) === o) { m.objGrid.delete(k); m.objSolid[k] = 0; } } }
+  m.objects = keep; for (const p of m.plots || []) if (p.blight === e.uid) { delete p.blight; delete p.blightI; } m.monsters = m.monsters.filter(mo => mo.evUid !== e.uid); if (m._ev) delete m._ev[e.uid]; }
+function resolveEvent(u, success) { const P = G.player, e = findEv(u); if (!e) return; P.gev.splice(P.gev.indexOf(e), 1); clearEventObjs(G.maps.world, e); const D = GEVENTS[e.kind];
+  P.guild && (gstate().evDone = (gstate().evDone || 0) + 1);
+  if (success && e.kind === 'blight') { P.gold += 60; for (const t of ['farmer', 'herbalist']) addRep(t, 10); log(`${D.icon} The blight is beaten! The farmers press 60g into your hand.`, 'gold'); }
+  else if (success && e.kind === 'shipwreck') log(`${D.icon} That was the last of the wreck. The lakeshore is clear.`, 'gold');
+  else if (success && e.kind === 'deer') log(`${D.icon} The last prize stag is taken. Fine hunting!`, 'gold');
+  else if (success && e.kind === 'commission') log(`${D.icon} The noble is delighted with your work.`, 'gold');
+  else if (success) log(`${D.icon} ${D.name}: all picked clean. Well done!`, 'gold');
+  else if (e.kind === 'blight') log(`${D.icon} The blight burned itself out. A few crops were lost, but the fields will recover.`, 'dim');
+  else log(`${D.icon} ${D.name} has ended.`, 'dim');
+  if (e.kind === 'commission' && !success) { const S = gstate(); S.active = S.active.filter(c => c.evUid !== e.uid); for (const B of Object.values(S.boards)) B.list = B.list.filter(c => c.evUid !== e.uid); }
+  UI.dirty = true; }
+function eventEligible(k) { const P = G.player; if ((P.gev || []).some(e => e.kind === k)) return false; const h = hour();
+  if (k === 'nightbloom') return h >= 19 || h < 2; if (k === 'icesnap') return weekday() >= 4 || chance(0.4); if (k === 'festival') return !P.gev.some(e => e.kind === 'festival'); return true; }
+function scheduleEvents() { const P = G.player; P.gev = P.gev || []; if (P.gevNext === undefined) P.gevNext = G.time + CFG.GEV_FIRST_DAYS * DAY();
+  if (G.time < P.gevNext || P.map === 'lists') return; const active = P.gev.filter(e => G.time < e.until).length;
+  P.gevNext = G.time + randf(CFG.GEV_GAP_MIN, CFG.GEV_GAP_MAX) * DAY(); if (active >= CFG.GEV_MAX) return;
+  const opts = Object.keys(GEVENTS).filter(eventEligible); if (opts.length) startEvent(pick(opts)); }
+function eventsTick() { const P = G.player, m = G.maps.world; if (!m) return;
+  for (const e of (P.gev || []).slice()) { if (G.time >= e.until) { resolveEvent(e.uid, false); continue; }
+    if (!m._ev || !m._ev[e.uid]) materializeEvent(m, e);
+    for (const o of m.objects) if (o.evUid === e.uid && o.type === 'node' && o.charges <= 0 && !e.done.includes(o.evi)) e.done.push(o.evi);
+    if (e.kind !== 'deer' && e.kind !== 'commission' && e.kind !== 'festival' && e.kind !== 'caravan' && e.spots.length && e.done.length >= e.spots.length) { resolveEvent(e.uid, true); continue; }
+    if (e.kind === 'deer' && P.map === 'world' && dist(P.x / CFG.TILE, P.y / CFG.TILE, e.x, e.y) < CFG.DESPAWN_RADIUS - 4) e.spots.forEach(([x, y], i) => { if (e.done.includes(i) || m.monsters.some(mo => mo.evUid === e.uid && mo.evi === i && !mo.dead)) return;
+      const mo = makeMonster('stag', zoneLevelAt(m, x, y), (x + 0.5) * CFG.TILE, (y + 0.5) * CFG.TILE, { noElite: true }); mo.evUid = e.uid; mo.evi = i; m.monsters.push(mo); });
+    for (const o of m.objects) if (o.evUid === e.uid && o.type === 'node' && o.charges <= 0) { clearOne(m, o); } }
+}
+function clearOne(m, o) { m.objects = m.objects.filter(x => x !== o); const k = m.idx(o.x, o.y); if (m.objGrid.get(k) === o) { m.objGrid.delete(k); m.objSolid[k] = 0; } }
+// blight: treat a plot (farmer or herbalist)
+const _usePlotGuild = usePlot; usePlot = function (p) { if (p && p.blight) { const e = findEv(p.blight); if (!e) { delete p.blight; return _usePlotGuild(p); }
+    if (!hasJob('farmer') && !hasJob('herbalist')) return log('The plot is blighted. A Farmer or Herbalist could treat it.', 'warn');
+    e.done.push(p.blightI); delete p.blight; addRep(hasJob('farmer') ? 'farmer' : 'herbalist', 5); log(`You treat the blighted plot. (${e.done.length}/${e.spots.length})`, 'job'); sfx('pick'); return; } return _usePlotGuild(p); };
+INTERIOR_ACTIONS.wreck = o => { const P = G.player, e = findEv(o.evUid); const loot = pick(['sap_amber', 'silk', 'bar_iron', 'potion_hp2', 'linen', 'shard_witchglass']); const gold = randi(15, 45);
+  P.gold += gold; invAdd(P.inv, loot, randi(1, 3)); log(`You salvage the crate: ${gold}g and ${ITEMS[loot].name}.`, 'gold'); addRep('fisher', 4); sfx('coin');
+  clearOne(curMap(), o); if (e) { e.done.push(o.evi); if (e.done.length >= e.spots.length) resolveEvent(e.uid, true); } };
+INTERIOR_ACTIONS.caravan = o => UI.dialog('Travelling Caravan', `<div class="dlg-line"><b>Caravan master:</b> "Silks from the south, star-metal, amber! And the Merchants' Exchange has my bulk orders, if you've the goods."</div>`, [{ label: '🛒 Browse rare goods', fn: () => UI.shop('caravan') }, { label: 'Leave', fn: () => UI.close() }]);
+INTERIOR_ACTIONS.festpole = o => log('Ribbons and music! Guild reputation counts double during the festival.', 'gold');
+INTERIOR_ACTIONS.gsign = o => { const H = GUILDS[o.hall]; log(`${H.icon} ${H.name}: ${H.trades.map(t => JOBS[t].name).join(', ')}. Walk in through the door.`, 'dim'); };
+INTERIOR_ACTIONS.gmaster = o => UI.guildHall(o.hall);
+INTERIOR_ACTIONS.gboard = o => UI.guildBoard(o.hall);
+INTERIOR_ACTIONS.gbench = o => UI.guildBench(o.hall);
+INTERIOR_ACTIONS.goffice = o => UI.guildOffice(o.hall);
+
+// ---------- tick ----------
+let _guildT = 0;
+function guildTick(dt) { const P = G.player; if (!P || G.paused) return; _guildT -= dt; if (_guildT > 0) return; _guildT = 0.5;
+  gstate(); checkContracts(); payStipend(); scheduleEvents(); eventsTick(); }
+
+// ---------- panels ----------
+function repBar(t) { const r = repOf(t), k = Math.max(0, guildRank(t)), lo = GREP_AT[Math.min(k, 2)], hi = GREP_AT[k + 1]; const pct = hi ? (r - lo) / (hi - lo) * 100 : 100;
+  return `<div class="bar job"><i style="width:${clamp(pct, 0, 100)}%"></i><span>${fmt(r)}${hi ? ' / ' + hi : ''} rep</span></div>`; }
+UI.guildHall = function (g) { const H = GUILDS[g], S = gstate(), mem = isMember(g); const btns = [];
+  let body = `<div class="dlg-line"><b>${esc(H.master.name)}:</b> "${esc(H.master.line)}"</div><div class="small dim">${H.icon} ${esc(H.name)} · trades: ${H.trades.map(t => JOBS[t].name).join(', ')} · membership is free</div>`;
+  body += H.trades.map(t => `<div class="quest small"><b>${JOBS[t].icon} ${JOBS[t].name}</b> — ${hasJob(t) ? `<span class="gold">${rankName(t)}</span>` : '<span class="dim">trade not learned</span>'}${mem ? repBar(t) : ''}<span class="dim">${SECRETS[secretKind(t)].map((s, i) => (guildRank(t) >= i + 1 ? '✓ ' : '🔒 ') + esc(s)).join('<br>')}</span></div>`).join('');
+  if (S.gm === g) body += `<div class="quest small gold">You are Guildmaster here. Stipend ${CFG.GUILD_STIPEND}g/week to your bank, office upstairs, first pick of contracts.</div>`;
+  else if (S.gm) body += `<div class="small dim">You lead the ${esc(GUILDS[S.gm].name)}. Only one hall at a time.</div>`;
+  if (S.trial && S.trial.hall === g) body += `<div class="quest small">Guildmaster trial: ${esc(trialText(S.trial))} ${trialReady(S.trial) ? '<span class="gold">ready!</span>' : ''}</div>`;
+  if (!mem) btns.push({ label: canJoin(g) ? 'Join the hall (free)' : 'Join (learn one of these trades first)', disabled: !canJoin(g), fn: () => { joinGuild(g); UI.guildHall(g); } });
+  btns.push({ label: '📜 Contract board', fn: () => UI.guildBoard(g) });
+  btns.push({ label: '💬 Any tips?', fn: () => UI.dialog(H.master.name, guildTips(g).map(t => `<div class="dlg-line">"${esc(t)}"</div>`).join(''), [{ label: 'Thanks', fn: () => UI.guildHall(g) }]) });
+  if (mem && S.gm !== g && !(S.trial && S.trial.hall === g)) { const ok = gmEligible(g); btns.push({ label: 'Become Guildmaster (trial)', disabled: !ok || !!S.gm, tt: S.gm ? 'Step down from your other hall first.' : ok ? '' : 'Needs Master in every trade of this hall.', fn: () => UI.choose('Guildmaster trial', 'Choose your trial:', trialOptions(g).map((tr, i) => ({ label: trialText(tr), keep: true, fn: () => { startTrial(g, i); UI.guildHall(g); } }))) }); }
+  if (S.trial && S.trial.hall === g) btns.push({ label: 'Present the trial', disabled: !trialReady(S.trial), fn: () => { finishTrial(); UI.guildHall(g); } });
+  if (S.gm === g) btns.push({ label: 'Step down as Guildmaster', fn: () => UI.choose('Step down?', 'You keep your Master ranks and can lead another hall later.', [{ label: 'Yes, step down', fn: () => stepDown() }, { label: 'No' }]) });
+  btns.push({ label: 'Leave', fn: () => UI.close() });
+  this.dialog(H.name, body, btns); };
+UI.guildBoard = function (g) { const H = GUILDS[g], S = gstate(), B = hallBoard(g), P = G.player;
+  const row = (c, mine) => `<div class="quest small">${c.premium ? '<span class="gold">★ First pick</span> ' : ''}${c.title ? `<b>${esc(c.title)}:</b> ` : ''}<b>${esc(contractText(c))}</b> <span class="dim">(${JOBS[c.trade].name}, ${'◆'.repeat(c.stars)})</span><br>Pays <span class="gold">${fmt(c.gold)}g</span> + ${c.rep} rep${c.standing ? ` + ${c.standing} Royal Standing` : ''} · ${mine ? `due ${dueText(c.due)}` : `${c.due ? 'due ' + dueText(c.due) : c.days + ' days to finish'}`}
+    ${mine ? (c.kind === 'masterwork' ? '' : ` · you have ${invCount(P.inv, c.item)}/${c.qty}`) + ` <button data-gd="${c.id}" ${contractReady(c) ? '' : 'disabled'}>Deliver</button>` : ` <button data-ga="${c.id}" ${isMember(g) && hasJob(c.trade) && S.active.length < maxActive() ? '' : 'disabled'}>Take</button>`}</div>`;
+  const mine = S.active.filter(c => c.hall === g).map(c => row(c, true)).join('') || '<div class="dim small">None taken from this hall.</div>';
+  const avail = B.list.map(c => row(c, false)).join('') || '<div class="dim small">Board is empty. New contracts every 2 days.</div>';
+  this.show('gboard', `${H.icon} ${esc(H.name)} — Contract Board`, `<div class="small dim">${isMember(g) ? '' : 'Join the hall (free) to take contracts. '}Holding ${S.active.length}/${maxActive()} contracts. Deadlines are in-game days. Miss one and you only lose a little reputation.${festivalOn() ? ' <span class="gold">Festival: double reputation today!</span>' : ''}</div><h3>Your contracts</h3>${mine}<h3>On the board</h3>${avail}`, true);
+  const root = $('#panel'); root.querySelectorAll('[data-ga]').forEach(el => el.onclick = () => { acceptContract(g, el.dataset.ga); UI.guildBoard(g); });
+  root.querySelectorAll('[data-gd]').forEach(el => el.onclick = () => { deliverContract(el.dataset.gd); UI.guildBoard(g); }); };
+UI.guildBench = function (g) { const H = GUILDS[g], P = G.player, list = RECIPES.filter(r => r.station === 'gbench_' + g);
+  const rows = list.map(r => { const k = guildRank(r.job), lock = k < r.secret.rank || !hasJob(r.job), can = !lock && canCraft(r); const i = RECIPES.indexOf(r);
+    return `<div class="rec ${lock ? 'dim' : ''}"><b>${esc(r.sname || recipeOutName(r))}</b> → ${r.out.qty}× ${esc(ITEMS[r.out.item].name)} <span class="small dim">(${JOBS[r.job].name}, needs ${GRANK[r.secret.rank]})</span><br><span class="small">${r.inputs.map(([id, q]) => `<span class="${invCount(P.inv, id) >= q ? '' : 'bad'}">${q}× ${esc(ITEMS[id].name)}</span>`).join(', ')}</span>${lock ? '' : `<br><button data-gc="${i}" ${can ? '' : 'disabled'}>Craft</button><button data-gc5="${i}" ${can ? '' : 'disabled'}>x5</button>`}</div>`; }).join('');
+  this.show('gbench', `${H.icon} Guild Secret Bench`, `<div class="small dim">Trade secrets of the ${esc(H.name)}. Masters only.</div><div class="recs">${rows}</div>`, true);
+  $('#panel').querySelectorAll('[data-gc],[data-gc5]').forEach(el => el.onclick = () => { const r = RECIPES[+(el.dataset.gc || el.dataset.gc5)]; UI.close(); startCraft(r, el.dataset.gc5 ? 5 : 1); }); };
+UI.guildOffice = function (g) { const H = GUILDS[g], S = gstate();
+  this.dialog('Guildmaster\'s Office', `<div class="dlg-line">Your own desk in the ${esc(H.name)}. A brass plate reads <b>${esc(G.player.name)}, Guildmaster</b>.</div><div class="small">Stipend: ${CFG.GUILD_STIPEND}g every week, paid to your bank (+1 Royal Standing). Next one ${gameWeek() >= S.stipendWeek ? 'at the start of next week' : ''}.<br>Contracts completed: ${S.done} · missed: ${S.failed}<br>First pick: a premium ★ contract waits on the board, and all your contracts pay 20% more.</div>`,
+    [{ label: '📜 Contract board', fn: () => UI.guildBoard(g) }, { label: 'Step down as Guildmaster', fn: () => UI.choose('Step down?', 'You keep your Master ranks and can lead another hall later.', [{ label: 'Yes, step down', fn: () => stepDown() }, { label: 'No' }]) }, { label: 'Leave', fn: () => UI.close() }]); };
+const _nearStationGuild = nearStation; nearStation = function (st) { if (!String(st).startsWith('gbench_')) return _nearStationGuild(st); const P = G.player, R = 3.5 * CFG.TILE;
+  return curMap().objects.find(o => o.kind === 'gbench' && 'gbench_' + o.hall === st && dist((o.x + 0.5) * CFG.TILE, (o.y + 0.5) * CFG.TILE, P.x, P.y) < R); };
+const _craftUIGuild = UI.craft; UI.craft = function (st) { if (String(st).startsWith('gbench_')) return UI.guildBench(st.slice(7)); return _craftUIGuild.apply(this, arguments); };
+// journal: guild ranks, contracts, events
+const _royalJournalGuild = royalJournal; royalJournal = function () { let h = _royalJournalGuild.apply(this, arguments); const P = G.player, S = gstate();
+  const halls = Object.keys(S.joined).map(g => `<div class="small">• ${GUILDS[g].icon} ${esc(GUILDS[g].name)}${S.gm === g ? ' <span class="gold">(Guildmaster)</span>' : ''}: ${GUILDS[g].trades.filter(hasJob).map(t => `${JOBS[t].name} ${rankName(t)} (${repOf(t)})`).join(', ')}</div>`).join('') || '<div class="dim small">Not in a guild yet. Six guild halls stand around town; membership is free once you know a trade.</div>';
+  const cs = S.active.map(c => `<div class="small">• ${esc(contractText(c))} for the ${esc(GUILDS[c.hall].short)} — due ${dueText(c.due)}${contractReady(c) ? ' <span class="gold">ready</span>' : ''}</div>`).join('');
+  const evs = (P.gev || []).map(e => `<div class="small">• ${GEVENTS[e.kind].icon} ${GEVENTS[e.kind].name} (${evLeft(e)} left)</div>`).join('');
+  return h + `<h3>Guilds</h3>${halls}${cs}${evs ? '<h3>Events</h3>' + evs : ''}`; };
+
+// ---------- drawing ----------
+function drawGuildDecor(o, px, py, now) { const k = o.kind;
+  if (k === 'gmaster') { drawDecor({ kind: 'staff', staff: o.staff }, px, py, now); return true; }
+  if (k === 'gboard') { ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px + 2, py + 2, 28, 24); ctx.fillStyle = '#c8a870'; ctx.fillRect(px + 4, py + 4, 24, 18); ctx.fillStyle = '#f0e6c8'; for (const [a, b] of [[6, 6], [16, 7], [8, 14], [18, 15]]) ctx.fillRect(px + a, py + b, 7, 6); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px + 6, py + 26, 3, 6); ctx.fillRect(px + 23, py + 26, 3, 6); return true; }
+  if (k === 'gbench') { ctx.fillStyle = '#4a2a5a'; ctx.fillRect(px + 2, py + 10, 28, 16); ctx.fillStyle = '#7a4a8a'; ctx.fillRect(px + 2, py + 8, 28, 5); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 13, py + 3, 6, 6); return true; }
+  if (k === 'goffice') { drawDecor({ kind: 'desk' }, px, py, now); ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', px + 16, py + 4); return true; }
+  if (k === 'gsign') { const H = GUILDS[o.hall]; ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px + 14, py + 8, 4, 22); ctx.fillStyle = H.roof; ctx.fillRect(px + 2, py + 2, 28, 14); ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(H.icon, px + 16, py + 13); return true; }
+  if (k === 'caravan') { ctx.fillStyle = '#6a4424'; ctx.fillRect(px - 8, py + 10, 46, 14); ctx.fillStyle = '#d8c8a0'; ctx.beginPath(); ctx.ellipse(px + 15, py + 10, 22, 12, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#3a2414'; for (const a of [-2, 28]) { ctx.beginPath(); ctx.arc(px + a, py + 26, 5, 0, 7); ctx.fill(); } return true; }
+  if (k === 'wreck') { ctx.fillStyle = '#7a5a34'; ctx.fillRect(px + 5, py + 9, 22, 18); ctx.strokeStyle = '#3a2414'; ctx.strokeRect(px + 5, py + 9, 22, 18); ctx.beginPath(); ctx.moveTo(px + 5, py + 9); ctx.lineTo(px + 27, py + 27); ctx.stroke(); return true; }
+  if (k === 'festpole') { ctx.fillStyle = '#e8e0c8'; ctx.fillRect(px + 14, py - 26, 4, 56); const cs = ['#e04a4a', '#4ae04a', '#4a8ae0', '#e0d04a']; for (let i = 0; i < 4; i++) { ctx.strokeStyle = cs[i]; ctx.beginPath(); ctx.moveTo(px + 16, py - 24); ctx.lineTo(px + 16 + Math.cos(now / 600 + i * 1.57) * 22, py + 20); ctx.stroke(); } return true; }
+  return false; }
+const _drawHomeDecorGuild = drawHomeDecor; drawHomeDecor = function (o, px, py, now) { if (o.kind && drawGuildDecor(o, px, py, now)) return true; return _drawHomeDecorGuild(o, px, py, now); };
+// world overlay: glow on event spots, blight, ice
+function drawGuildWorld(now) { const P = G.player; if (!P || P.map !== 'world' || !P.gev || !P.gev.length) return; const m = G.maps.world, TS = CFG.TILE, pulse = 0.5 + 0.5 * Math.sin(now / 300);
+  for (const e of P.gev) { if (dist(P.x / TS, P.y / TS, e.x, e.y) > 40) continue;
+    if (e.kind === 'icesnap') { ctx.fillStyle = 'rgba(225,245,255,0.55)'; for (let y = e.y - 5; y <= e.y + 5; y++) for (let x = e.x - 6; x <= e.x + 6; x++) if ((m.tile(x, y) === T.WATER || m.tile(x, y) === T.DEEP) && (x - e.x) ** 2 + (y - e.y) ** 2 < 36) ctx.fillRect(x * TS, y * TS, TS, TS); }
+    if (e.kind === 'blight') for (const p of m.plots || []) if (p.blight === e.uid) { ctx.fillStyle = `rgba(90,60,20,${0.35 + 0.2 * pulse})`; ctx.fillRect(p.x * TS, p.y * TS, (p.w || 2) * TS, TS); ctx.fillStyle = '#c8b040'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', (p.x + 1) * TS, p.y * TS + 6); }
+    if (e.kind === 'meteor') { ctx.fillStyle = 'rgba(40,30,30,0.35)'; ctx.beginPath(); ctx.ellipse((e.x + 0.5) * TS, (e.y + 0.5) * TS, 4 * TS, 3 * TS, 0, 0, 7); ctx.fill(); } }
+  ctx.save(); ctx.globalAlpha = 0.25 + 0.25 * pulse; ctx.fillStyle = '#ffe680';
+  for (const o of m.objects) if (o.evGlow && Math.abs(o.x * TS - P.x) < 900 && Math.abs(o.y * TS - P.y) < 700) { ctx.beginPath(); ctx.arc((o.x + 0.5) * TS, (o.y + 0.5) * TS, 13, 0, 7); ctx.fill(); }
+  ctx.restore(); }
+const _drawHomeWorldGuild = drawHomeWorld; drawHomeWorld = function (now) { _drawHomeWorldGuild(now); drawGuildWorld(now); };
+function drawEventMarks(c, toS, big, sc) { const P = G.player; if (!P) return;
+  if (big) { c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; for (const [g, H] of Object.entries(GUILDS)) { const b = hallB(g); if (!b) continue; c.fillStyle = '#e8d8b0'; c.fillText(H.icon + ' ' + H.short, (b.x + 2) * sc, b.y * sc - 3); } }
+  for (const e of P.gev || []) { const D = GEVENTS[e.kind]; if (e.x === undefined) continue;
+    if (big) { c.font = 'bold 13px sans-serif'; c.fillStyle = '#ffd24a'; c.strokeStyle = '#000'; c.lineWidth = 3; const t = `${D.icon} ${D.name}`; c.strokeText(t, e.x * sc, e.y * sc - 8); c.fillText(t, e.x * sc, e.y * sc - 8); c.lineWidth = 1; c.beginPath(); c.arc(e.x * sc, e.y * sc, 5, 0, 7); c.fill(); }
+    else { const [x, y] = toS(e.x, e.y); const S = c.canvas.width; const cx = clamp(x, 6, S - 6), cy = clamp(y, 6, S - 6); c.fillStyle = (performance.now() / 400 | 0) % 2 ? '#ffd24a' : '#ff8a2a'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.fillText('!', cx, cy + 4); } } }
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
@@ -4001,6 +4418,7 @@ function migrateSave(d) {
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
+  if (older(v, '1.7.0')) { d.migratedFrom17 = v; p.guild = p.guild || null; p.gev = p.gev || []; }
   if (older(v, '1.5.0')) { d.migratedFrom15 = v; delete p.attackMove; }
   if (older(v, '1.4.0')) { d.migratedFrom14 = v; p.horses = p.horses || []; p.pets = p.pets || []; p.companion = p.companion || null; p.mounted = false; }
   d.v = CFG.VERSION; return d;
@@ -4018,6 +4436,7 @@ function applySave(d, slot) {
   for (const s of d.plots || []) { const pl = G.maps.world.plots[s.idx]; if (pl && s.crop) { pl.crop = s.crop; pl.plantedAt = G.time - s.age; pl.growDur = s.growDur; } }
   G.tasks = d.tasks || []; G.taskDay = d.taskDay; G.buyback = d.buyback || []; G.slot = slot;
   beginPlay(); log(`Welcome back, ${P.name}.`, 'gold'); fixTwoHand(P); { const c = P.companion; if (c && isTwoHand(c.equip.weapon) && c.equip.offhand) { const x = c.equip.offhand; delete c.equip.offhand; const wh = stashItem(P, x); if (wh) log(`${c.name}'s ${x.name} was moved to your ${wh} (two-handed weapon).`, 'gold'); else c.equip.offhand = x; } } if (d.migratedFrom) log(`Save updated from v${d.migratedFrom} to v${CFG.VERSION}. New: the Blightmarsh, Emberdeep Mine, world bosses, rare monsters, and townsfolk favors.`, 'gold');
+  if (d.migratedFrom17) log(`New in v1.7: guilds! Six guild halls stand around town (free to join once you know a trade): paid contracts, reputation ranks up to Guildmaster, trade secrets, and random world events marked on your map.`, 'gold');
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
@@ -4188,7 +4607,7 @@ function update(dt) {
   for (const mo of m.monsters) if (m.id !== 'world' || dist(mo.x, mo.y, P.x, P.y) < 60 * CFG.TILE || mo.raid) updateMonster(m, mo, dt);
   if (m.id !== 'world') m.monsters = m.monsters.filter(mo => !(mo.dead && mo.deathT > 1));
   updateProjectiles(m, dt); updateEffects(m, dt);
-  const w = G.maps.world; for (const n of G.npcs) updateNpc(n, w, dt); for (const n of G.trainers) updateNpc(n, w, dt); for (const n of G.court) updateCourt(n, dt); updateCompanions(dt); tutTick(dt); homeTick(dt); updateTourney(dt); courtAnnouncements();
+  const w = G.maps.world; for (const n of G.npcs) updateNpc(n, w, dt); for (const n of G.trainers) updateNpc(n, w, dt); for (const n of G.court) updateCourt(n, dt); updateCompanions(dt); tutTick(dt); homeTick(dt); guildTick(dt); updateTourney(dt); courtAnnouncements();
   if (m !== w) { w.monsters = w.monsters.filter(mo => !mo.raid); }
   updateNodes(w, dt);
   for (const mo of m.monsters) { if (mo.bubble) { mo.bubble.t -= dt; if (mo.bubble.t <= 0) mo.bubble = null; } if (mo.atkAnim > 0) mo.atkAnim -= dt; }
@@ -4631,7 +5050,7 @@ function drawMinimap() {
     if (G.comp && G.comp.map === 'world') { const [x, y] = toS(G.comp.x / CFG.TILE, G.comp.y / CFG.TILE); c.fillStyle = '#7f7'; c.fillRect(x - 2, y - 2, 4, 4); }
     for (const o of (G.pet && G.pet.kind === 'falcon' && G.falconMarks) || []) { const [x, y] = toS(o.x, o.y); c.fillStyle = o.kind === 'ore' ? '#ffd24a' : '#9f9'; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
     for (const n of G.court || []) if (!n.hidden && n.map === 'world') { const [x, y] = toS(n.x / CFG.TILE, n.y / CFG.TILE); c.fillStyle = n.guard ? '#e66' : '#d9f'; c.fillRect(x - 1, y - 1, 2, 2); }
-    for (const n of G.trainers) { const [x, y] = toS(n.x / CFG.TILE, n.y / CFG.TILE); c.fillStyle = '#ffd24a'; c.fillRect(x - 1.5, y - 1.5, 3, 3); } }
+    for (const n of G.trainers) { const [x, y] = toS(n.x / CFG.TILE, n.y / CFG.TILE); c.fillStyle = '#ffd24a'; c.fillRect(x - 1.5, y - 1.5, 3, 3); }  drawEventMarks(c, toS, false); }
   for (const mo of m.monsters) if (!mo.dead && m.fog[m.idx(clamp(mo.x / CFG.TILE | 0, 0, m.w - 1), clamp(mo.y / CFG.TILE | 0, 0, m.h - 1))]) { const [x, y] = toS(mo.x / CFG.TILE, mo.y / CFG.TILE); c.fillStyle = mo.def.boss ? '#f0f' : '#f44'; c.fillRect(x - 1.5, y - 1.5, mo.def.boss ? 5 : 3, mo.def.boss ? 5 : 3); }
   c.fillStyle = '#fff'; c.beginPath(); c.arc(S / 2, S / 2, 3, 0, 7); c.fill();
   if (isNight() || m.dark) { c.fillStyle = 'rgba(10,14,40,0.25)'; c.fillRect(0, 0, S, S); }
@@ -4645,6 +5064,7 @@ function drawBigMap(cvs) {
   c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
   if (m.id === 'world') for (const p of Object.values(m.pois)) { if (!P.discovered[p.id] || p.town) continue; c.fillStyle = poiColor(p); c.fillText(poiIcon(p) + ' ' + p.name, p.x * sc, p.y * sc - 4); }
   if (m.id === 'world') { c.fillStyle = '#fff'; c.fillText('Hearthvale', m.town.x * sc, m.town.y * sc - 30); }
+  if (m.id === 'world') drawEventMarks(c, null, true, sc);
   c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.arc(P.x / CFG.TILE * sc, P.y / CFG.TILE * sc, 5, 0, 7); c.fill(); c.stroke();
 }
 
