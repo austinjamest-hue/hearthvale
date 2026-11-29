@@ -90,7 +90,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
   </div>
   <div id="xpbars"><div class="xb" id="xbL" data-tt="1"><div class="xf"></div><span></span></div><div class="xb" id="xbC" data-tt="1"><div class="xf"></div><span></span></div><div class="xb" id="xbJ" data-tt="1"><div class="xf"></div><span></span></div></div>
   <div id="chatlog"><div id="chattabs"></div><div id="chatbody"></div></div>
-  <div id="hotkeys"><button onclick="UI.toggle('inv')">Bag (I)</button><button onclick="UI.toggle('char')">Char (C)</button><button onclick="UI.toggle('jobs')">Jobs (J)</button><button onclick="UI.toggle('party')">Party (K)</button><button onclick="UI.toggle('map')">Map (M)</button><button id="chatbtn" onclick="UI.toggleChat()">Chat (L)</button><button onclick="UI.menu()">Menu (Esc)</button></div>
+  <div id="hotkeys"><button onclick="UI.toggle('inv')">Bag (I)</button><button onclick="UI.toggle('char')">Char (C)</button><button onclick="UI.toggle('jobs')">Trades (J)</button><button onclick="UI.toggle('party')">Party (K)</button><button onclick="UI.toggle('map')">Map (M)</button><button id="chatbtn" onclick="UI.toggleChat()">Chat (L)</button><button onclick="UI.menu()">Menu (Esc)</button></div>
 </div>
 <div id="panel"></div><div id="death"></div><div id="title"></div><div id="tooltip"></div>
 <script>
@@ -230,7 +230,7 @@ const DMG_TYPES = ['physical', 'fire', 'frost', 'holy', 'poison', 'arcane'];
 const DMG_COLORS = { physical: '#fff', fire: '#ff8a3d', frost: '#8fd3ff', holy: '#ffe680', poison: '#8be37a', arcane: '#c89bff' };
 
 const RACES = {
-  human:   { name: 'Human',   color: '#e8b98f', base: { str: 10, dex: 10, int: 10, vit: 10 }, perks: { xpMult: 0.06, jobXpMult: 0.06 }, desc: 'Adaptable. +6% combat XP and +6% job XP.' },
+  human:   { name: 'Human',   color: '#e8b98f', base: { str: 10, dex: 10, int: 10, vit: 10 }, perks: { xpMult: 0.06, jobXpMult: 0.06 }, desc: 'Adaptable. +6% combat XP and +6% trade XP.' },
   elf:     { name: 'Elf',     color: '#f1d7b5', base: { str: 7, dex: 12, int: 13, vit: 8 }, perks: { manaMult: 0.10, yield_herbalist: 0.2 }, desc: 'Graceful and attuned. +10% mana, +20% herb yield.' },
   dwarf:   { name: 'Dwarf',   color: '#d79a74', base: { str: 12, dex: 8, int: 8, vit: 12 }, perks: { yield_miner: 0.2, resist_fire: 0.10 }, desc: 'Sturdy. +20% ore yield, 10% fire resistance.' },
   orc:     { name: 'Orc',     color: '#8fb36b', base: { str: 14, dex: 9, int: 6, vit: 11 }, perks: { meleeMult: 0.08, priceMult: 0.05 }, desc: 'Fierce. +8% melee damage, but shopkeepers charge 5% more.' },
@@ -422,7 +422,7 @@ const AFFIXES = {
   regen:{ name: 'Renewal', fmt: v => '+' + v + ' Life per sec', roll: l => +(0.4 + l * 0.08).toFixed(1) },
   move: { name: 'Swiftness', fmt: v => '+' + Math.round(v * 100) + '% Move Speed', roll: l => +(0.03 + Math.min(0.07, l * 0.002)).toFixed(3) },
   gold: { name: 'Fortune', fmt: v => '+' + Math.round(v * 100) + '% Gold Found', roll: l => +(0.05 + l * 0.004).toFixed(3) },
-  jobxp:{ name: 'Diligence', fmt: v => '+' + Math.round(v * 100) + '% Job XP', roll: l => +(0.03 + l * 0.002).toFixed(3) },
+  jobxp:{ name: 'Diligence', fmt: v => '+' + Math.round(v * 100) + '% Trade XP', roll: l => +(0.03 + l * 0.002).toFixed(3) },
   block:{ name: 'Bulwark', fmt: v => '+' + Math.round(v * 100) + '% Block Chance', roll: l => +(0.02 + Math.min(0.06, l * 0.001)).toFixed(3) },
   mana_regen: { name: 'Clarity', fmt: v => '+' + v + ' Mana per sec', roll: l => +(0.3 + l * 0.05).toFixed(1) },
 };
@@ -485,7 +485,7 @@ const NPC_LINES = {
   morning: ['Morning! Off to work.', '*yawn* Too early.', 'Smell that bread from the inn?'],
   evening: ['Time for a pint.', 'Long day. My feet hurt.', 'The inn\'s stew tonight is the best.'],
   night: ['Should be indoors by now...', 'Stay near the lamps at night.', 'Things walk the meadow after dark.'],
-  guard: ['Keep the peace, citizen.', 'All quiet on my watch.', 'Spotted shades near the south road last night.', 'If you want to help, check the job board for bounties.'],
+  guard: ['Keep the peace, citizen.', 'All quiet on my watch.', 'Spotted shades near the south road last night.', 'If you want to help, check the trade board for bounties.'],
   miner: ['Copper\'s easy. Iron hides deeper in the Greenwood.', 'Rock dust in my lungs again.', 'Silver shines up in the Greyridge.'],
   woodcutter: ['Timber!', 'Oak grows thick in the Greenwood.', 'Watch for treants. They hate fire.'],
   farmer: ['The wheat is coming in nicely.', 'Crows! Get off my carrots!', 'Moonmelons need a master\'s touch.'],
@@ -694,7 +694,7 @@ function compareHtml(it, cmp) {
   for (const k of keys) { const a = it.dur > 0 ? (it.stats[k] || 0) : 0, b = cmp.dur > 0 ? (cmp.stats[k] || 0) : 0; const d = a - b; if (Math.abs(d) < 1e-9) continue;
     const pct = ['crit', 'aspd', 'firePct', 'frostPct', 'holyPct', 'physPct', 'move', 'gold', 'jobxp', 'block'].includes(k);
     const name = STAT_NAMES[k] || (AFFIXES[k] ? AFFIXES[k].name : k);
-    const nice = { hp: 'Max Life', mana: 'Max Mana', crit: 'Crit', aspd: 'Attack Speed', firePct: 'Fire Dmg', frostPct: 'Frost Dmg', holyPct: 'Holy Dmg', physPct: 'Phys Dmg', def: 'Armor', regen: 'Life/s', move: 'Move Speed', gold: 'Gold Find', jobxp: 'Job XP', block: 'Block', mana_regen: 'Mana/s' }[k] || name;
+    const nice = { hp: 'Max Life', mana: 'Max Mana', crit: 'Crit', aspd: 'Attack Speed', firePct: 'Fire Dmg', frostPct: 'Frost Dmg', holyPct: 'Holy Dmg', physPct: 'Phys Dmg', def: 'Armor', regen: 'Life/s', move: 'Move Speed', gold: 'Gold Find', jobxp: 'Trade XP', block: 'Block', mana_regen: 'Mana/s' }[k] || name;
     if (pct) sp(d * 100, '% ' + nice, 1); else sp(d, ' ' + nice, Math.abs(d) < 3 && d % 1 ? 1 : 0); }
   if (!rows.length) return `<div class="tt-cmp">vs equipped: same stats</div>`;
   return `<div class="tt-cmp">vs equipped (${esc(cmp.name)}):<br>${rows.join('<br>')}</div>`;
@@ -1128,7 +1128,7 @@ function buildTown(m, cx, cy) {
   }
   for (const b0 of TOWN_BUILDINGS) placeBuilding(m, Object.assign({}, b0), cx, cy);
   m.town = { x: cx, y: cy };
-  m.addObj({ type: 'board', x: cx + 3, y: cy - 3, name: 'Job Board', solid: true });
+  m.addObj({ type: 'board', x: cx + 3, y: cy - 3, name: 'Trade Board', solid: true });
   m.addObj({ type: 'well', x: cx - 3, y: cy + 3, name: 'Town Well', solid: true });
   m.spawn = { x: cx + 0.5, y: cy + 2.5 };
   // lamps along streets
@@ -2760,7 +2760,7 @@ const INTERIOR_ACTIONS = {
 };
 // ---- building services in the castle (door menus) ----
 const ROYAL_SERVICES = {
-  barracks: (b, btns) => { const P = G.player, R = royal(); btns.push({ label: R.drillDay === gameDay() ? 'Drilled today' : '⚔ Drill with the Royal Guard', disabled: R.drillDay === gameDay(), tt: 'Once a day. Guard job XP, or a little combat XP.', fn: () => { R.drillDay = gameDay(); if (P.jobs.guard) gainJobXp(P, 'guard', 25 + P.level * 3); gainXp(P, 10 + P.level * 4); log('You drill with the royal guard until your arms ache.', 'job'); UI.building(b); } });
+  barracks: (b, btns) => { const P = G.player, R = royal(); btns.push({ label: R.drillDay === gameDay() ? 'Drilled today' : '⚔ Drill with the Royal Guard', disabled: R.drillDay === gameDay(), tt: 'Once a day. Guard trade XP, or a little combat XP.', fn: () => { R.drillDay = gameDay(); if (P.jobs.guard) gainJobXp(P, 'guard', 25 + P.level * 3); gainXp(P, 10 + P.level * 4); log('You drill with the royal guard until your arms ache.', 'job'); UI.building(b); } });
     return '<div>The royal guard sleeps and trains here. Sir Roderic Vane, the Constable, commands them and Captain Hale\'s town guard.</div>'; },
   stables: (b, btns) => { btns.push({ label: '🐎 Buy a horse (Marshal Hollis Brand)', fn: () => UI.horseShop() }); if (G.player.horses.length) btns.push({ label: '🐴 Your horses (Party panel)', fn: () => UI.party() }); return `<div>The royal horses. Marshal Hollis Brand also runs the King's Lists: a tournament every ${WEEKDAYS[CFG.TOURNEY_WEEKDAY]} from 9:00 to 17:00${daysUntil(CFG.TOURNEY_WEEKDAY) ? ` (in ${daysUntil(CFG.TOURNEY_WEEKDAY)} days)` : ' (today!)'}.</div>`; },
   mews: (b, btns) => { btns.push({ label: `🐕 Adopt a hound (${PET_DEFS.hound.price}g)`, disabled: G.player.gold < PET_DEFS.hound.price, tt: PET_DEFS.hound.desc, fn: () => { buyPet('hound'); UI.building(b); } }); if (G.player.pets.length) btns.push({ label: '🐾 Your pets (Party panel)', fn: () => UI.party() });
@@ -2849,7 +2849,7 @@ Object.assign(NPC_LIKES, {
 // ===== 08_jobs.js =====
 // ---------- jobs: gathering, crafting, farming, tasks, services ----------
 function hasJob(j) { return !!G.player.jobs[j]; }
-function needJobMsg(j) { const J = JOBS[j]; log(`You need the ${J.name} job. ${G.player.discovered[J.poi] ? 'Its teacher: ' + J.hint : 'Rumor: ' + J.hint}`, 'warn'); }
+function needJobMsg(j) { const J = JOBS[j]; log(`You need the ${J.name} trade. ${G.player.discovered[J.poi] ? 'Its teacher: ' + J.hint : 'Rumor: ' + J.hint}`, 'warn'); }
 function startGather(o) {
   const P = G.player;
   if (!hasJob(o.job)) return needJobMsg(o.job);
@@ -2931,7 +2931,7 @@ function plantSeed(p, seedId) {
   gainJobXp(P, 'farmer', 3 + c.rank * 0.5); log(`Planted ${c.name}. Ready in about ${Math.ceil(p.growDur / 60)} min.`, 'job'); sfx('pick');
 }
 // ---- learning ----
-function learnJob(j) { const P = G.player; if (P.jobs[j]) return; P.jobs[j] = { rank: 1, xp: 0 }; P.lastJob = j; log(`You learned the ${JOBS[j].name} job! (${JOBS[j].perk})`, 'gold'); sfx('level'); if (j === 'merchant' || j === 'guard') recalc(P); }
+function learnJob(j) { const P = G.player; if (P.jobs[j]) return; P.jobs[j] = { rank: 1, xp: 0 }; P.lastJob = j; log(`You learned the ${JOBS[j].name} trade! (${JOBS[j].perk})`, 'gold'); sfx('level'); if (j === 'merchant' || j === 'guard') recalc(P); }
 function learnClass(c) { const P = G.player; if (!P.classes[c]) { P.classes[c] = { rank: 1, xp: 0 }; log(`You are now a ${CLASSES[c].name}! Skills go on Q W E R.`, 'gold'); } else log(`You switch to the ${CLASSES[c].name} class.`, 'gold'); P.cls = c; P.cds = [0, 0, 0, 0]; recalc(P); sfx('level'); UI.dirty = true; }
 // ---- prices ----
 function buyPrice(v) { const P = G.player; return Math.max(1, Math.round(v * (1 + racePerk(P, 'priceMult')) * (1 - jobRank(P, 'merchant') * 0.005))); }
@@ -2983,7 +2983,7 @@ function genTasks() {
   return out;
 }
 function refreshTasks(force) { const day = Math.floor(G.time / CFG.DAY_LENGTH_SEC); if (force || G.taskDay !== day) { G.taskDay = day; const keep = (G.tasks || []).filter(t => t.accepted); G.tasks = keep.concat(genTasks().slice(0, Math.max(0, 6 - keep.length))); } }
-function onKillForTasks(mo) { for (const t of G.tasks || []) if (t.accepted && t.kind === 'kill' && t.mon === mo.key && t.have < t.need) { t.have++; if (t.have === t.need) log(`Bounty complete: ${t.title}. Turn it in at the Job Board.`, 'gold'); } }
+function onKillForTasks(mo) { for (const t of G.tasks || []) if (t.accepted && t.kind === 'kill' && t.mon === mo.key && t.have < t.need) { t.have++; if (t.have === t.need) log(`Bounty complete: ${t.title}. Turn it in at the Trade Board.`, 'gold'); } }
 function onGatherForTasks() { } function onCraftForTasks() { }
 function turnInTask(t) {
   const P = G.player;
@@ -3072,11 +3072,11 @@ const UI = {
     const rows = Object.entries(JOBS).map(([id, J]) => { const j = P.jobs[id];
       if (!j) return `<div class="job dim"><span class="ji">${J.icon}</span><b>${J.name}</b> — not learned<br><span class="small">${P.discovered[J.poi] ? 'Teacher found: ' : 'Rumor: '}${esc(J.hint)}</span></div>`;
       return `<div class="job"><span class="ji">${J.icon}</span><b>${J.name}</b> rank ${j.rank} <span class="gold">${rankTitle(j.rank)}</span><div class="bar job"><i style="width:${j.rank >= CFG.JOB_RANK_MAX ? 100 : j.xp / jobXpToNext(j.rank) * 100}%"></i><span>${fmt(j.xp)} / ${fmt(jobXpToNext(j.rank))}</span></div><span class="small dim">${J.perk}</span></div>`; }).join('');
-    const tasks = (G.tasks || []).filter(t => t.accepted).map(t => `<div class="small">• ${esc(t.title)} ${t.kind === 'kill' ? `(${t.have}/${t.need})` : `(${invCount(P.inv, t.item)}/${t.need})`}</div>`).join('') || '<div class="dim small">None. Visit the Job Board in the town square.</div>';
+    const tasks = (G.tasks || []).filter(t => t.accepted).map(t => `<div class="small">• ${esc(t.title)} ${t.kind === 'kill' ? `(${t.have}/${t.need})` : `(${invCount(P.inv, t.item)}/${t.need})`}</div>`).join('') || '<div class="dim small">None. Visit the Trade Board in the town square.</div>';
     const leads = P.leads.map(l => `<div class="small">• ${esc(l)}</div>`).join('') || '<div class="dim small">Talk to the Elder in the town square for rumors.</div>';
     const favors = activeQuests().map(q => { const n = allNpcs().find(x => x.id === q.from); return `<div class="small">• ${esc(q.title)} for ${esc(n ? n.name : '?')} (${Math.min(questProgress(q), q.need)}/${q.need})${questDone(q) ? ' <span class="gold">ready</span>' : ''}</div>`; }).join('') || '<div class="dim small">None. Townsfolk with a ! over their head have a favor to ask.</div>';
     const bosses = Object.entries(BOSSES).map(([id, B]) => { const known = P.bosses && P.bosses[id] || P.discovered[B.poi]; return `<div class="small">• ${known ? esc(MONSTERS[B.mon].name) : '???'} <span class="dim">(${esc(B.zone)})</span> — ${bossStatusText(id)}</div>`; }).join('');
-    this.show('jobs', 'Jobs & Journal', `<div class="cols"><div>${rows}</div><div><h3>Active tasks</h3>${tasks}${royalJournal()}<h3>Favors for townsfolk</h3>${favors}<h3>Bosses</h3>${bosses}<h3>Leads</h3>${leads}<h3>Places discovered</h3><div class="small">${Object.keys(P.discovered).map(k => esc((G.maps.world.pois[k] || {}).name || k)).join(', ') || 'None yet'}</div></div></div>`, true);
+    this.show('jobs', 'Trades & Journal', `<div class="cols"><div>${rows}</div><div><h3>Active tasks</h3>${tasks}${royalJournal()}<h3>Favors for townsfolk</h3>${favors}<h3>Bosses</h3>${bosses}<h3>Leads</h3>${leads}<h3>Places discovered</h3><div class="small">${Object.keys(P.discovered).map(k => esc((G.maps.world.pois[k] || {}).name || k)).join(', ') || 'None yet'}</div></div></div>`, true);
   },
   // ----- world map -----
   map() {
@@ -3127,7 +3127,7 @@ const UI = {
       if (k === 'shop') btns.push({ label: '🛒 Shop', fn: () => UI.shop(v) });
       if (k === 'repair') btns.push({ label: `🔧 Repair all (${repairCost(P)}g)`, fn: () => { repairAll(); UI.building(b); } });
       if (k === 'bank') btns.push({ label: '🏦 Open bank', fn: () => UI.bank() });
-      if (k === 'board') btns.push({ label: '📜 Job Board', fn: () => UI.board() });
+      if (k === 'board') btns.push({ label: '📜 Trade Board', fn: () => UI.board() });
       if (k === 'rest') btns.push({ label: `🛏 Rest until morning (10g)`, fn: () => restAtInn() });
       if (k === 'job') { if (P.jobs[v]) body += `<div>You are a <b>${JOBS[v].name}</b> (rank ${P.jobs[v].rank}). ${JOBS[v].station ? 'Use the ' + STATION_NAMES[JOBS[v].station] + ' outside to craft.' : ''}</div>`;
         else { body += `<div>"Interested in the <b>${JOBS[v].name}</b> trade? ${JOBS[v].perk} I'll teach you for free."</div>`; btns.push({ label: `Learn ${JOBS[v].name}`, fn: () => { learnJob(v); UI.building(b); } }); } }
@@ -3206,7 +3206,7 @@ const UI = {
     const rows = G.tasks.map((t, i) => { const prog = t.kind === 'kill' ? `${t.have}/${t.need}` : `${invCount(P.inv, t.item)}/${t.need}`; const done = t.kind === 'kill' ? t.have >= t.need : invCount(P.inv, t.item) >= t.need;
       return `<div class="task ${t.accepted ? 'acc' : ''}"><b>${esc(t.title)}</b> ${t.where ? `<span class="dim small">(${esc(t.where)})</span>` : ''}<br><span class="small">Reward: <span class="gold">${t.gold}g</span> + ${Math.round(t.xp)} ${P.jobs[t.job] ? JOBS[t.job].name + ' XP' : 'XP'} · Progress ${prog}</span><br>
       ${t.accepted ? `<button data-ti="${i}" ${done ? '' : 'disabled'}>Turn in</button> <button data-ab="${i}">Abandon</button>` : `<button data-ta="${i}">Accept</button>`}</div>`; }).join('');
-    this.show('board', 'Job Board', `<div class="dim small">New postings every morning. Orders match the jobs you know. Bounties need the Guard job for Guard XP, but anyone can claim the gold.</div>${rows}`, true);
+    this.show('board', 'Trade Board', `<div class="dim small">New postings every morning. Orders match the trades you know. Bounties need the Guard trade for Guard XP, but anyone can claim the gold.</div>${rows}`, true);
     const root = $('#panel');
     root.querySelectorAll('[data-ta]').forEach(el => el.onclick = () => { const t = G.tasks[+el.dataset.ta]; if (G.tasks.filter(x => x.accepted).length >= 5) return log('You can only hold 5 tasks.', 'warn'); t.accepted = true; this.board(); });
     root.querySelectorAll('[data-ti]').forEach(el => el.onclick = () => { turnInTask(G.tasks[+el.dataset.ti]); this.board(); });
@@ -3259,8 +3259,8 @@ const UI = {
         el._tt = () => `<div class="tt-name">${tip}</div><div>${need ? `${fmt(Math.floor(cur))} / ${fmt(need)} XP (${(f * 100).toFixed(1)}%)<br><span class="tt-dim">${fmt(Math.ceil(need - cur))} XP to go</span>` : 'Maxed out.'}</div>`; };
       set('#xbL', P.xp, ln, 'Level ' + P.level, `Character level ${P.level}<div class="tt-dim">From killing monsters and bounties. Each level gives stat points.</div>`);
       set('#xbC', c.xp, cn, CLASSES[P.cls].name + ' r' + c.rank, `${CLASSES[P.cls].name} rank ${c.rank}<div class="tt-dim">Class rank rises as you fight. Unlocks skills at ranks ${SKILL_UNLOCK_RANK.join(', ')}.</div>`);
-      if (jb) set('#xbJ', jb.xp, jn, JOBS[P.lastJob].name + ' r' + jb.rank, `${JOBS[P.lastJob].name} rank ${jb.rank} (${rankTitle(jb.rank)})<div class="tt-dim">Shows the job you used last. All jobs: press J.</div>`);
-      else { $('#xbJ').firstChild.style.width = '0'; $('#xbJ').lastChild.textContent = 'No job yet'; $('#xbJ')._tt = () => '<div class="tt-name">No job yet</div><div class="tt-dim">Find a job teacher in town or out in the world.</div>'; } }
+      if (jb) set('#xbJ', jb.xp, jn, JOBS[P.lastJob].name + ' r' + jb.rank, `${JOBS[P.lastJob].name} rank ${jb.rank} (${rankTitle(jb.rank)})<div class="tt-dim">Shows the trade you used last. All trades: press J.</div>`);
+      else { $('#xbJ').firstChild.style.width = '0'; $('#xbJ').lastChild.textContent = 'No trade yet'; $('#xbJ')._tt = () => '<div class="tt-name">No trade yet</div><div class="tt-dim">Find a trade teacher in town or out in the world.</div>'; } }
     for (let i = 0; i < 4; i++) { const el = $('#sk' + i); const s = skillInSlot(P, i); const cd = P.cds[i]; const S = s ? SKILLS[s.id] : null;
       el.querySelector('.cdo').style.height = S && !s.locked && cd > 0 ? (cd / S.cd * 100) + '%' : '0%';
       el.querySelector('.cdt').textContent = S && !s.locked && cd > 0 ? (cd >= 10 ? Math.ceil(cd) : cd.toFixed(1)) : '';
@@ -3269,7 +3269,7 @@ const UI = {
     if (P.channel) { $('#chan').style.display = 'block'; $('#chanf').style.width = Math.min(100, P.channel.t / P.channel.dur * 100) + '%'; $('#chant').textContent = P.channel.label; } else $('#chan').style.display = 'none';
     this.hudT -= dt; if (this.hudT > 0 && !this.dirty) return; this.hudT = 0.25; this.dirty = false;
     const c = P.classes[P.cls];
-    const jl = P.lastJob ? `${JOBS[P.lastJob].icon} ${JOBS[P.lastJob].name} r${P.jobs[P.lastJob].rank}` : '<span class="dim">No job yet</span>';
+    const jl = P.lastJob ? `${JOBS[P.lastJob].icon} ${JOBS[P.lastJob].name} r${P.jobs[P.lastJob].rank}` : '<span class="dim">No trade yet</span>';
     $('#pinfo').innerHTML = `<b>${esc(P.name)}</b> · Lv ${P.level} <span style="color:${CLASSES[P.cls].color}">${CLASSES[P.cls].name}</span> r${c.rank}<br><span class="gold">● ${fmt(P.gold)}g</span>${P.bank.gold ? ` <span class="dim small">(+${fmt(P.bank.gold)} banked)</span>` : ''} · ${jl}${P.statPts ? ' · <span class="gold">+' + P.statPts + ' pts (C)</span>' : ''}`;
     const m = curMap(); const z = m.id === 'world' ? m.zoneAt(P.x / CFG.TILE, P.y / CFG.TILE) : null;
     const inK = m.id === 'world' && inCastle(m, P.x, P.y); const lv = m.id === 'world' ? Math.round(zoneLevelAt(m, P.x / CFG.TILE, P.y / CFG.TILE)) : m.fixedLevel;
@@ -3329,15 +3329,15 @@ const HELP_HTML = `<table class="help">
 <tr><td>Left-click person / object</td><td>Talk, gather, craft, open, use</td></tr>
 <tr><td>Q W E R</td><td>Class skills, aimed at the cursor (R = ultimate, unlocks at class rank 8)</td></tr>
 <tr><td>1 2 3 4</td><td>Quick slots: potions, food, oils (set them in Inventory)</td></tr>
-<tr><td>I · C · J · M</td><td>Inventory · Character · Jobs & Journal · Map</td></tr>
+<tr><td>I · C · J · M</td><td>Inventory · Character · Trades & Journal · Map</td></tr>
 <tr><td>Esc</td><td>Menu: save, load, export/import, controls</td></tr>
 <tr><td>L or Enter</td><td>Open/close the chat log (filters: loot, XP, combat, chatter)</td></tr>
 <tr><td>A, then left-click</td><td>Attack-move: walk to that spot and fight anything hostile on the way (any normal click cancels)</td></tr>
-<tr><td>K</td><td>Party panel: your horse, pet and companion (gear, orders, jobs)</td></tr>
+<tr><td>K</td><td>Party panel: your horse, pet and companion (gear, orders, work)</td></tr>
 <tr><td>H</td><td>Mount / dismount your horse (outdoors only; attacking gets you off)</td></tr>
 <tr><td>Z · X · V</td><td>Companion orders: follow · stay · attack my target</td></tr>
 <tr><td>1-9 in a pop-up</td><td>Pick that button</td></tr></table>
-<p class="small"><b>Hearthvale Keep</b> (north of town): the outer bailey is open to all. Do favors for courtiers (look for ! marks) and see the Steward at her desk to earn an Inner Bailey Pass, then an audience with the King, then Freedom of the Keep. Your progress is under <b>Royal Standing</b> in the Journal (J). Tournament every Thornsday, feast every Sunday.</p><p class="small">Start: talk to the <b>Elder</b> in the town square for rumors, then explore. Class trainers and job teachers are spread around the world. Death costs 20% of your carried gold and 10% gear durability — bank your gold and repair at the Smithy.</p><p class="small"><b>Bosses</b> (☠ on the map) each have a trick. Read signs, notes and townsfolk gossip, and hover a monster you have beaten to see what it resists. A beaten boss stays down for 3 in-game days, then returns stronger. Its trophy lets crafters make relic gear, the best gear for that level. <b>Favors:</b> townsfolk with a <b>!</b> over their head want help. Favors, gifts and daily chats raise friendship.</p>`;
+<p class="small"><b>Hearthvale Keep</b> (north of town): the outer bailey is open to all. Do favors for courtiers (look for ! marks) and see the Steward at her desk to earn an Inner Bailey Pass, then an audience with the King, then Freedom of the Keep. Your progress is under <b>Royal Standing</b> in the Journal (J). Tournament every Thornsday, feast every Sunday.</p><p class="small">Start: talk to the <b>Elder</b> in the town square for rumors, then explore. Class trainers and trade teachers are spread around the world. Death costs 20% of your carried gold and 10% gear durability — bank your gold and repair at the Smithy.</p><p class="small"><b>Bosses</b> (☠ on the map) each have a trick. Read signs, notes and townsfolk gossip, and hover a monster you have beaten to see what it resists. A beaten boss stays down for 3 in-game days, then returns stronger. Its trophy lets crafters make relic gear, the best gear for that level. <b>Favors:</b> townsfolk with a <b>!</b> over their head want help. Favors, gifts and daily chats raise friendship.</p>`;
 
 function craftPreview(r) { const lo = craftEquipOut(r, 0), hi = craftEquipOut(r, 3); const qn = QUALITIES[lo.quality].name;
   const rel = r.out.relic ? `<div class="gold">Relic gear (${esc(MONSTERS[BOSSES[RELIC_BY_ID[r.out.relic].boss].mon].name)} trophy): always Fine or better, +12% power and a signature bonus</div>` : '';
@@ -3469,7 +3469,7 @@ function compStats(c) { const st = {}; let def = 0; for (const sl of SLOTS) { co
 function recruitCompanion(n) { const P = G.player;
   const doIt = () => { if (P.companion) dismissCompanion(true);
     P.companion = { npcId: n.id, name: n.name, race: n.race, color: n.color, hair: n.hair, title: n.court ? n.title : (JOBS[n.job] ? JOBS[n.job].name : n.job), level: Math.max(1, P.level - 2), xp: 0, equip: {}, order: 'follow', downUntil: 0, work: null };
-    n.withPlayer = true; n.hidden = true; G.comp = null; log(`${n.name} joins you as your companion! Open the Party panel (K) to give them gear, orders or a job.`, 'gold'); sfx('level'); UI.dirty = true; };
+    n.withPlayer = true; n.hidden = true; G.comp = null; log(`${n.name} joins you as your companion! Open the Party panel (K) to give them gear, orders or some work.`, 'gold'); sfx('level'); UI.dirty = true; };
   if (P.companion) return UI.choose('Change companion?', `${esc(P.companion.name)} will go home (with the gear you gave them back in your bag).`, [{ label: `Invite ${esc(n.name)}`, fn: doIt }], () => UI.npc(n));
   doIt(); }
 function dismissCompanion(quiet) { const P = G.player, c = P.companion; if (!c) return;
@@ -3590,12 +3590,12 @@ function applyCompanionFlags() { const c = G.player && G.player.companion; for (
 const TUT_STEPS = [
   { id: 'move', title: 'Walking', text: 'Left-click the ground to walk there (hold the button to keep walking toward the mouse). Walk a few steps.', done: s => dist(G.player.x, G.player.y, s.sx, s.sy) > 4 * CFG.TILE },
   { id: 'talk', title: 'Meet the townsfolk', text: 'Click a person to talk. Talking each day builds friendship. A yellow ! means they have a favor for you (gold, XP and friendship). The Elder in the square knows where the trainers are.', done: s => s.talked, target: () => tutNpcPos(n => n.job === 'elder'), next: true },
-  { id: 'gather', title: 'Gathering', text: 'Jobs let you gather and craft. Teachers in town (yellow !) teach a job for free. Learn one, then click a matching herb, tree, rock or fishing spot.', done: s => s.gathered, target: tutGatherTarget, next: true },
+  { id: 'gather', title: 'Gathering', text: 'Trades let you gather and craft. Teachers in town (yellow !) teach a trade for free. Learn one, then click a matching herb, tree, rock or fishing spot.', done: s => s.gathered, target: tutGatherTarget, next: true },
   { id: 'fight', title: 'Fighting', text: 'Monsters roam outside the town walls. Click one to attack (hold to keep attacking). Q W E R are your skills, aimed at the mouse; potions and food are on 1-4.', done: s => s.kills > 0, next: true },
   { id: 'amove', title: 'Attack-move', text: 'Press A, then left-click the ground. You walk there and fight anything hostile on the way. Any normal click cancels it.', done: s => s.amoved, next: true },
   { id: 'bag', title: 'Your bag and gear', text: 'Press I to open your bag. Right-click gear to put it on; hover an item to compare it with what you wear.', done: s => s.sawInv, next: true },
-  { id: 'journal', title: 'The Journal', text: 'Press J for your Journal: your jobs, favors, bounties and Royal Standing.', done: s => s.sawJournal, next: true },
-  { id: 'craft', title: 'Crafting', text: 'Stations (anvil, workbench, loom, stove, alembic) turn materials into gear, food and potions. You need the matching job. Click one to see its recipes.', done: s => s.sawCraft, target: tutStationTarget, next: true },
+  { id: 'journal', title: 'The Journal', text: 'Press J for your Journal: your trades, favors, bounties and Royal Standing.', done: s => s.sawJournal, next: true },
+  { id: 'craft', title: 'Crafting', text: 'Stations (anvil, workbench, loom, stove, alembic) turn materials into gear, food and potions. You need the matching trade. Click one to see its recipes.', done: s => s.sawCraft, target: tutStationTarget, next: true },
   { id: 'sleep', title: 'Day, night and sleep', text: 'Days pass quickly. Nights are darker and monsters fiercer. Rest at the inn (10g) to sleep until morning; the game saves when you do.', done: s => s.slept, target: () => tutBuildingPos('inn'), next: true },
   { id: 'home', title: 'A home of your own', text: 'When you have saved some gold, buy a cottage: look for the For Sale signs by three houses (by the square, on the castle road, by the water), or ask the Steward at the castle. A home gives you a bed (Well-Rested), storage, a garden, home crafting stations and a mailbox. A small weekly property tax goes to Treasurer Ilsabet Coyne (or set up Auto-Pay at the bank).', done: s => !!G.player.home, target: () => tutBuildingPos('lot_square'), next: true },
   { id: 'castle', title: 'Hearthvale Keep', text: 'North of town stands the royal castle. Help the Crown (favors, raids, the tournament) to earn Royal Standing and open more of it. Steward Mirabel Ashdown, just inside the gate, explains how.', done: s => s.steward, target: () => tutNpcPos(n => n.cid === 'steward'), next: true },
@@ -3618,7 +3618,7 @@ function tutRender() { let el = document.getElementById('tut'); const s = tutSta
   if (!s || (!s.active && !s.offerPending) || !G.started) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'tut'; el.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(460px,60vw);background:rgba(20,16,10,.9);border:1px solid #8a7a4a;border-radius:6px;padding:8px 12px;color:#eee;font:13px sans-serif;z-index:30;box-shadow:0 2px 10px rgba(0,0,0,.5)'; document.body.appendChild(el); }
   el.style.display = 'block';
-  if (s.offerPending) { el.innerHTML = '<b class="gold">New: a guided first day</b><div style="margin:4px 0">Want a short step-by-step tour of the basics (moving, talking, jobs, fighting, attack-move, the castle)?</div><button data-tut="start">Start the tour</button> <button data-tut="no">No thanks</button>'; }
+  if (s.offerPending) { el.innerHTML = '<b class="gold">New: a guided first day</b><div style="margin:4px 0">Want a short step-by-step tour of the basics (moving, talking, trades, fighting, attack-move, the castle)?</div><button data-tut="start">Start the tour</button> <button data-tut="no">No thanks</button>'; }
   else { const st = TUT_STEPS[s.step]; el.innerHTML = `<div class="small dim">Guided tour · step ${s.step + 1} of ${TUT_STEPS.length}</div><b class="gold">${s.doneT ? '✓ ' : ''}${esc(st.title)}</b><div style="margin:4px 0">${esc(st.text)}</div>${st.next ? '<button data-tut="next">Next</button> ' : ''}<button data-tut="skip">Skip tutorial</button>`; }
   el.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => { const k = b.dataset.tut; if (k === 'start') { s.offerPending = false; startTutorial(); } else if (k === 'no') { s.offerPending = false; s.active = false; tutRender(); log('No problem. The tour is in the menu (Esc) if you change your mind.', 'dim'); } else if (k === 'next') tutNext(); else if (k === 'skip') skipTutorial(); b.blur(); }); }
 // gentle pointer: an arrow near you toward the objective, and a pulsing ring on it (world coordinates)
@@ -3652,7 +3652,7 @@ const HOME_UPGRADES = {
   yard: { name: 'Porch & yard', price: 800, desc: 'Two more garden plots out back (needs a garden first).' },
 };
 const HOME_STATIONS = {
-  garden: { name: 'Garden plots', price: 250, desc: 'Grow crops at home (Farmer job).' },
+  garden: { name: 'Garden plots', price: 250, desc: 'Grow crops at home (Farmer trade).' },
   stove: { name: 'Cooking Hearth', price: 300, job: 'cook', desc: 'Cook at home.' },
   workbench: { name: 'Home Workbench', price: 400, job: 'carpenter', desc: 'Carpentry at home.' },
   alembic: { name: 'Alchemy Table', price: 500, job: 'alchemist', desc: 'Brew potions at home.' },
@@ -4074,7 +4074,7 @@ function newGame(name, race, color, slot) {
   P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; G.player = P; G.slot = slot;
   beginPlay();
   log(`Welcome to Hearthvale, ${P.name}. Talk to the Elder in the square (click them) for rumors.`, 'gold'); startTutorial(true);
-  log('Left-click to move/attack/interact. A + click to attack-move. I inventory, C character, J jobs, M map, Esc menu.', 'dim');
+  log('Left-click to move/attack/interact. A + click to attack-move. I inventory, C character, J trades, M map, Esc menu.', 'dim');
   saveGame(slot);
 }
 function changeMap(to) {
@@ -4305,7 +4305,7 @@ function showCreate() {
     <h3>Race</h3><div class="races">${races}</div>
     <h3>Tunic colour</h3><div>${colors.map(c => `<span class="sw ${createSel.color === c ? 'sel' : ''}" style="background:${c}" onclick="createSel.color='${c}';showCreate()"></span>`).join('')}</div>
     <h3>Save slot</h3><div>${[1, 2, 3].map(s => `<label><input type="radio" name="slot" value="${s}" ${s === free ? 'checked' : ''}> Slot ${s} ${saveInfo(s) ? '<span class="bad small">(will overwrite)</span>' : ''}</label>`).join(' ')}</div>
-    <div class="small dim">Class and jobs are not chosen here. You'll discover trainers by exploring, Fantasy-Life style.</div>
+    <div class="small dim">Class and trades are not chosen here. You'll discover trainers by exploring, Fantasy-Life style.</div>
     <button class="big" onclick="newGame(document.querySelector('#cname').value.trim(), createSel.race, createSel.color, +document.querySelector('input[name=slot]:checked').value)">Begin</button> <button onclick="showTitle()">Back</button></div>`;
 }
 function boot() {
@@ -4439,7 +4439,7 @@ function drawHover(h) {
   else if (h.kind === 'npc') { x = r.x; y = r.y - 36; name = r.name; sub = r.court ? `${r.title} · ${courtActivityText(r)}` : r.trainer ? (r.teaches.startsWith('class') ? CLASSES[r.teaches.split(':')[1]].name + ' trainer' : JOBS[r.teaches.split(':')[1]].name + ' teacher') : `${RACES[r.race].name} ${JOBS[r.job] ? JOBS[r.job].name : r.job} · ${npcActivityText(r)}`; col = r.trainer ? '#ffd24a' : '#bfe3ff'; }
   else if (h.kind === 'drop') return;
   else { const o = r; x = (o.x + (o.w || 1) / 2) * CFG.TILE; y = o.y * CFG.TILE - 8; name = o.type === 'door' ? (o.building.house ? 'House' : o.building.name) : o.name;
-    if (o.type === 'node') { const P = G.player; sub = !hasJob(o.job) ? `Needs ${JOBS[o.job].name} job` : jobRank(P, o.job) < o.rank ? `Needs ${JOBS[o.job].name} rank ${o.rank}` : o.charges <= 0 ? 'Depleted' : `${JOBS[o.job].name} · ${o.charges} left`; col = !hasJob(o.job) || jobRank(P, o.job) < o.rank ? '#f99' : '#9f9'; }
+    if (o.type === 'node') { const P = G.player; sub = !hasJob(o.job) ? `Needs ${JOBS[o.job].name} trade` : jobRank(P, o.job) < o.rank ? `Needs ${JOBS[o.job].name} rank ${o.rank}` : o.charges <= 0 ? 'Depleted' : `${JOBS[o.job].name} · ${o.charges} left`; col = !hasJob(o.job) || jobRank(P, o.job) < o.rank ? '#f99' : '#9f9'; }
     if (o.type === 'plot') sub = o.npc ? 'Town crops' : plotState(o) === 'empty' ? 'Empty — plant seeds' : plotState(o) === 'ready' ? 'Ready to harvest!' : `${CROPS[o.crop].name} ${Math.floor((G.time - o.plantedAt) / o.growDur * 100)}%`;
     if (o.type === 'station') sub = `${JOBS[o.job].name} station`; if (o.type === 'portal') sub = o.desc || ''; }
   ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; const w = Math.max(ctx.measureText(name).width, ctx.measureText(sub).width * 0.85) + 12;
