@@ -99,7 +99,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.5.0',
+  VERSION: '1.5.1',
   EVADE_STUCK_SEC: 5.5, BOSS_EVADE_STUCK_SEC: 3, EVADE_HEAL: 0.5, EVADE_MAX_SEC: 6, TOSS_STUCK_SEC: 2, // v1.5 anti-safe-spot
   ATTACK_MOVE_RADIUS: 170, // v1.5 attack-move: engage hostiles this close (px)
   PET_REST_SEC: 60, FALCON_RANGE: 16, COMP_WORK_MAX_HOURS: 48, // v1.4 companions
@@ -365,12 +365,12 @@ for (const [id, c] of Object.entries(CROPS)) {
 const EQUIP_BASES = {
   // v1.5 melee reach: short 34 (daggers, fists) · medium 44 (swords, axes, maces) · long 58 (spears, greatswords). Monsters use the same scale (MOB_REACH).
   sword:  { slot: 'weapon', name: 'Sword', melee: true, reach: 'medium', speed: 1.25, dmg: 1.0, range: 44, stat: 'str', type: 'physical' },
-  axe:    { slot: 'weapon', name: 'Greataxe', melee: true, reach: 'medium', speed: 0.95, dmg: 1.35, range: 44, stat: 'str', type: 'physical' },
+  axe:    { slot: 'weapon', name: 'Greataxe', melee: true, reach: 'medium', twoHand: true, speed: 0.95, dmg: 1.35, range: 44, stat: 'str', type: 'physical' },
   mace:   { slot: 'weapon', name: 'Mace', melee: true, reach: 'medium', speed: 1.1, dmg: 1.12, range: 44, stat: 'str', type: 'physical', implicit: { holyPct: 0.1 } },
   dagger: { slot: 'weapon', name: 'Dagger', melee: true, reach: 'short', speed: 1.7, dmg: 0.72, range: 34, stat: 'dex', type: 'physical', implicit: { crit: 0.05 } },
   spear:  { slot: 'weapon', name: 'Spear', melee: true, reach: 'long', speed: 1.05, dmg: 1.02, range: 58, stat: 'str', type: 'physical' },
   greatsword: { slot: 'weapon', name: 'Greatsword', melee: true, reach: 'long', twoHand: true, speed: 0.85, dmg: 1.4, range: 58, stat: 'str', type: 'physical' },
-  bow:    { slot: 'weapon', name: 'Bow', melee: false, speed: 1.15, dmg: 0.95, range: 380, stat: 'dex', type: 'physical', proj: 'arrow' },
+  bow:    { slot: 'weapon', name: 'Bow', melee: false, twoHand: true, speed: 1.15, dmg: 0.95, range: 380, stat: 'dex', type: 'physical', proj: 'arrow' },
   staff:  { slot: 'weapon', name: 'Staff', melee: false, speed: 0.9, dmg: 1.15, range: 340, stat: 'int', type: 'arcane', proj: 'orb' },
   wand:   { slot: 'weapon', name: 'Wand', melee: false, speed: 1.3, dmg: 0.8, range: 320, stat: 'int', type: 'holy', proj: 'spark' },
   shield: { slot: 'offhand', name: 'Shield', def: 1.3, implicit: { block: 0.08 } },
@@ -666,7 +666,7 @@ function itemTooltip(it, cmp) {
   }
   const col = itemColor(it), b = EQUIP_BASES[it.base];
   let h = `<div class="tt-name" style="color:${col}">${esc(it.name)}</div><div class="tt-sub">${it.crafted ? QUALITIES[it.quality].name + ' (crafted)' : RARITIES[it.rarity].name} ${b.name} · ${it.slot} · iLvl ${it.ilvl}</div>`;
-  if (it.dmg) h += `<div class="tt-big">${it.dmg[0]}-${it.dmg[1]} ${it.dtype} damage</div><div>${it.speed.toFixed(2)} attacks/sec · ${b.melee ? `melee · ${REACH_NAMES[b.reach || 'medium']}${b.twoHand ? ' · two-handed' : ''}` : 'ranged'}</div>`;
+  if (it.dmg) h += `<div class="tt-big">${it.dmg[0]}-${it.dmg[1]} ${it.dtype} damage</div><div>${it.speed.toFixed(2)} attacks/sec · ${b.melee ? `melee · ${REACH_NAMES[b.reach || 'medium']}` : 'ranged'}</div>${b.twoHand ? '<div class="gold">Two-Handed (no shield or off-hand)</div>' : ''}`;
   if (it.def) h += `<div class="tt-big">${it.def} Armor</div>`;
   for (const [k, v] of Object.entries(it.stats)) h += `<div class="tt-aff">${statLine(k, v)}</div>`;
   h += `<div class="${it.dur <= 0 ? 'tt-bad' : 'tt-dim'}">Durability ${Math.ceil(it.dur)}/${it.maxDur}${it.dur <= 0 ? ' (BROKEN - no stats until repaired)' : ''}</div>`;
@@ -3118,7 +3118,15 @@ const BUFF_NAMES = { war_cry: '📯 War Cry', tumble: '🌀 Tumble', divine: '�
 const SKILL_ICONS = { power_strike: '⚔', cleave: '🪓', war_cry: '📯', charge: '🐂', earthshatter: '💥', pierce_arrow: '➹', volley: '🏹', tumble: '🌀', arrow_rain: '☔', firebolt: '🔥', frost_nova: '❄', blink: '✧', meteor: '☄', smite: '✝', mend: '💚', sanctuary: '⛪', divine_wrath: '☀', shiv: '🗡', poison_blades: '🧪', shadowstep: '👤', death_mark: '☠' };
 function itemIcon(id) { const d = ITEMS[id]; return { bar: '▬', herb: '❦', fish: '><>', mat: '◆', seed: '∴', potion: d.use && d.use.buff && d.use.heal ? '🍞' : '⚱' }[d.icon] || '●'; }
 function equipIcon(b) { return { sword: '🗡', spear: '🔱', greatsword: '⚔', axe: '🪓', mace: '🔨', dagger: '🔪', bow: '🏹', staff: '🪄', wand: '✨', shield: '🛡', tome: '📕', ring: '💍', amulet: '📿' }[b] || { head: '⛑', chest: '👕', legs: '👖', hands: '🧤', feet: '👢' }[EQUIP_BASES[b].slot]; }
-function equipItem(i) { const P = G.player, it = P.inv[i]; if (!it || it.kind !== 'equip') return; if (P.level < it.req) return log(`Requires level ${it.req}.`, 'warn'); const old = P.equip[it.slot]; P.equip[it.slot] = it; P.inv[i] = old || null; recalc(P); sfx('equip'); UI.dirty = true; }
+// v1.5.1: two-handed weapons (bows, greatswords, greataxes) can't share hands with a shield or tome
+function isTwoHand(it) { return !!(it && EQUIP_BASES[it.base] && EQUIP_BASES[it.base].twoHand); }
+function stashItem(P, it) { if (invAddEquip(P.inv, it)) return 'bag'; const k = P.bank.items.indexOf(null); if (k >= 0) { P.bank.items[k] = it; return 'bank'; } return null; }
+function equipItem(i) { const P = G.player, it = P.inv[i]; if (!it || it.kind !== 'equip') return; if (P.level < it.req) return log(`Requires level ${it.req}.`, 'warn');
+  const old = P.equip[it.slot]; P.equip[it.slot] = it; P.inv[i] = old || null;
+  if (it.slot === 'weapon' && isTwoHand(it) && P.equip.offhand) { const off = P.equip.offhand; delete P.equip.offhand; const where = stashItem(P, off); if (!where) { P.equip.offhand = off; P.equip.weapon = old; P.inv[i] = it; return log(`Your bag and bank are full: no room for your ${off.name}.`, 'warn'); } log(`${it.name} needs both hands: ${off.name} moved to your ${where}.`, 'dim'); }
+  if (it.slot === 'offhand' && isTwoHand(P.equip.weapon)) { const w = P.equip.weapon; delete P.equip.weapon; const where = stashItem(P, w); if (!where) { P.equip.weapon = w; P.equip.offhand = old; P.inv[i] = it; if (!old) delete P.equip.offhand; return log(`Your bag and bank are full: no room for your ${w.name}.`, 'warn'); } log(`${w.name} is two-handed: moved to your ${where} so you can hold the ${it.name}.`, 'dim'); }
+  if (!P.equip.offhand) delete P.equip.offhand; recalc(P); sfx('equip'); UI.dirty = true; }
+function fixTwoHand(P, quiet) { if (!isTwoHand(P.equip.weapon) || !P.equip.offhand) return false; const off = P.equip.offhand; delete P.equip.offhand; const where = stashItem(P, off); if (!where) { P.equip.offhand = off; return false; } if (!quiet) log(`Two-handed weapons now need both hands: your ${off.name} was moved to your ${where}.`, 'gold'); recalc(P); return true; }
 function unequip(s) { const P = G.player; const it = P.equip[s]; if (!it) return; if (!invAddEquip(P.inv, it)) return log('Inventory full.', 'warn'); delete P.equip[s]; recalc(P); UI.dirty = true; }
 function spendStat(k) { const P = G.player; if (P.statPts <= 0) return; P.statPts--; P.alloc[k]++; recalc(P); UI.char(); }
 function switchClass(k) { const P = G.player; const m = curMap(); if (m.id !== 'world' || dist(P.x / CFG.TILE, P.y / CFG.TILE, m.town.x, m.town.y) > CFG.TOWN_RADIUS + 2) return log('You can only switch class while in Hearthvale (or at that class\'s trainer).', 'warn'); learnClass(k); UI.char(); }
@@ -3394,7 +3402,9 @@ UI.party = function () {
   pnl.querySelectorAll('[data-give]').forEach(el => { const it = P.inv[+el.dataset.give]; el._tt = () => itemTooltip(it, c && c.equip[it.slot]); el.onclick = () => compEquip(+el.dataset.give); });
 };
 function compEquip(i) { const P = G.player, c = P.companion, it = P.inv[i]; if (!c || !it || it.kind !== 'equip') return; if (it.req > c.level) return log(`${c.name} needs level ${it.req} for that.`, 'warn');
-  const old = c.equip[it.slot]; c.equip[it.slot] = it; P.inv[i] = old || null; if (G.comp) { const s = compStats(c); G.comp.maxHp = s.maxHp; } log(`${c.name} puts on ${it.name}.`, 'dim'); sfx('equip'); UI.party(); }
+  const old = c.equip[it.slot]; c.equip[it.slot] = it; P.inv[i] = old || null;
+  const clash = it.slot === 'weapon' && isTwoHand(it) ? 'offhand' : it.slot === 'offhand' && isTwoHand(c.equip.weapon) ? 'weapon' : null;
+  if (clash && c.equip[clash]) { const x = c.equip[clash]; delete c.equip[clash]; const where = stashItem(P, x); if (!where) { c.equip[clash] = x; c.equip[it.slot] = old; if (!old) delete c.equip[it.slot]; P.inv[i] = it; return log('Your bag and bank are full.', 'warn'); } log(`${c.name} hands you the ${x.name} (${it.name} ${clash === 'offhand' ? 'needs both hands' : 'needs a free hand'}).`, 'dim'); } if (G.comp) { const s = compStats(c); G.comp.maxHp = s.maxHp; } log(`${c.name} puts on ${it.name}.`, 'dim'); sfx('equip'); UI.party(); }
 function compUnequip(sl) { const P = G.player, c = P.companion; const it = c && c.equip[sl]; if (!it) return; if (!invAddEquip(P.inv, it)) return log('Your bag is full.', 'warn'); delete c.equip[sl]; sfx('equip'); UI.party(); }
 // ---------------- glue ----------------
 const _castSkillBase = castSkill;
@@ -3450,7 +3460,7 @@ function applySave(d, slot) {
   G.time = d.time || 0; unpackFog(d.fog, G.maps.world.fog); rebuildMapImage(G.maps.world);
   for (const s of d.plots || []) { const pl = G.maps.world.plots[s.idx]; if (pl && s.crop) { pl.crop = s.crop; pl.plantedAt = G.time - s.age; pl.growDur = s.growDur; } }
   G.tasks = d.tasks || []; G.taskDay = d.taskDay; G.buyback = d.buyback || []; G.slot = slot;
-  beginPlay(); log(`Welcome back, ${P.name}.`, 'gold'); if (d.migratedFrom) log(`Save updated from v${d.migratedFrom} to v${CFG.VERSION}. New: the Blightmarsh, Emberdeep Mine, world bosses, rare monsters, and townsfolk favors.`, 'gold');
+  beginPlay(); log(`Welcome back, ${P.name}.`, 'gold'); fixTwoHand(P); { const c = P.companion; if (c && isTwoHand(c.equip.weapon) && c.equip.offhand) { const x = c.equip.offhand; delete c.equip.offhand; const wh = stashItem(P, x); if (wh) log(`${c.name}'s ${x.name} was moved to your ${wh} (two-handed weapon).`, 'gold'); else c.equip.offhand = x; } } if (d.migratedFrom) log(`Save updated from v${d.migratedFrom} to v${CFG.VERSION}. New: the Blightmarsh, Emberdeep Mine, world bosses, rare monsters, and townsfolk favors.`, 'gold');
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
