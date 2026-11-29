@@ -103,7 +103,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.8.0',
+  VERSION: '1.8.1',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.02, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -280,7 +280,7 @@ const CLASSES = {
   adventurer: { name: 'Adventurer', color: '#bbb', main: 'str', skills: ['power_strike', null, null, null], desc: 'No class yet. Find a trainer out in the world.' },
   warrior: { name: 'Warrior', color: '#d9534f', main: 'str', skills: ['cleave', 'war_cry', 'charge', 'earthshatter'], trainer: 'barracks', desc: 'Front-line fighter. Big swings, toughness, crowd control.' },
   ranger:  { name: 'Ranger',  color: '#5cb85c', main: 'dex', skills: ['pierce_arrow', 'volley', 'tumble', 'arrow_rain'], trainer: 'ranger_outpost', desc: 'Bow master. Skillshots from range and great mobility.' },
-  mage:    { name: 'Mage',    color: '#5b8def', main: 'int', skills: ['firebolt', 'frost_nova', 'blink', 'meteor'], trainer: 'spire', desc: 'Fire and frost caster. Fragile but devastating.' },
+  mage:    { name: 'Mage',    color: '#5b8def', main: 'int', skills: ['firebolt', 'frost_nova', 'blink', 'meteor'], trainer: 'towerhall', desc: 'Fire and frost caster. Fragile but devastating.' },
   cleric:  { name: 'Cleric',  color: '#f0d264', main: 'int', skills: ['smite', 'mend', 'sanctuary', 'divine_wrath'], trainer: 'chapel', desc: 'Holy fighter-healer. Excellent against undead.' },
   rogue:   { name: 'Rogue',   color: '#9b59b6', main: 'dex', skills: ['shiv', 'poison_blades', 'shadowstep', 'death_mark'], trainer: 'den', desc: 'Fast, poisonous and slippery. Big crits.' },
 };
@@ -518,7 +518,7 @@ const RUMORS = [
   'The barracks captain trains Warriors and Guards, right here in town.',
   'The chapel priest teaches the Cleric\'s ways.',
   'A Ranger outpost hides deep in the Greenwood to the north-east.',
-  'An old Mage spire stands alone on a hill to the east, past Mirror Lake.',
+  'Magister Orrin teaches the Mage\'s arts in the Mage Tower at the castle. Students use the side stair from the outer bailey; no pass needed.',
   'Folk whisper of a smugglers\' den in the south-west woods. Rogues gather there.',
   'The Hollow Crypt in the north-east Greenwood holds an old warden who never rests.',
 ];
@@ -968,7 +968,7 @@ const POI_DEFS = {
   dock:          { name: 'Mirror Lake Dock', dx: 16, dy: 26, job: 'fisher', inTown: true },
   hunter_lodge:  { name: 'Hunters\' Camp', dx: -60, dy: 4, job: 'hunter' },
   ranger_outpost:{ name: 'Ranger Outpost', dx: 50, dy: -50, cls: 'ranger', trainer: 'Warden Thessaly', race: 'elf', hut: 'lodge' },
-  spire:         { name: 'Arcanist\'s Spire', dx: 72, dy: 14, cls: 'mage', trainer: 'Magister Orrin', race: 'human', hut: 'tower' },
+  // v1.8.1: the Arcanist's Spire is gone; Magister Orrin teaches Mages in the castle's Mage Tower (09i_magetower.js)
   den:           { name: 'Smugglers\' Den', dx: -52, dy: 50, cls: 'rogue', trainer: 'Vex', race: 'halfling', hut: 'shack' },
   crypt:         { name: 'Hollow Crypt', dx: 36, dy: -60, dungeon: true },
 };
@@ -2873,7 +2873,7 @@ Object.assign(NPC_LINES, {
   steward: ['Every coin, every candle, every sack of oats. I count them all.', 'The King sees you when the Steward says he should.', 'Favors for the household are noticed. Shirking is noticed more.', 'Do not track mud on my courtyard.'],
   constable: ['Captain Hale keeps the town. I keep Hale.', 'Raiders hit the sally ports more each month. Something is stirring them.', 'A guard who sleeps on duty sleeps in the cells.', 'Keep your blade clean and your word cleaner.'],
   treasurer: ['Royal Commissions do not grow on trees. Well. They grow on very expensive trees.', 'The marsh used to pay taxes. Now it pays in trouble.', 'A tithe of coin or labor. The Crown is not fussy which.'],
-  courtmage: ['Fire stops the treant\'s mending. Frost cracks the granite giant. I wrote it all down in the Library.', 'Magic is just patience with a flair for drama.', 'The Arcanist at the spire and I disagree on everything. It\'s lovely.'],
+  courtmage: ['Fire stops the treant\'s mending. Frost cracks the granite giant. I wrote it all down in the Library.', 'Magic is just patience with a flair for drama.', 'Magister Orrin teaches downstairs in my tower, and he and I disagree on everything. It\'s lovely.'],
   chaplain: ['The light favors those who serve. And those who wash, occasionally.', 'The royal blessing is free. My patience is not.', 'Pray for the King. He will not pray for himself.'],
   headcook: ['Out of my kitchen unless you\'re carrying flour!', 'The King likes his pie with too much pepper. Don\'t tell him I said so.', 'Feast night is Sunday. I haven\'t slept since Starday.'],
   marshal: ['Thornsday is tourney day. Bring a strong arm and a short memory.', 'A horse knows a coward. So does a crowd.', 'Eight hundred gold for a sound cob. Worth every coin on the King\'s roads.'],
@@ -4584,7 +4584,6 @@ for (const [t, J] of Object.entries(JOBS)) { const g = TRADE_HALL[t]; if (!g) co
 SHOPS.general.name = "Factor Penhall's Counter"; SHOPS.smith.name = "Smith Gorrun's Counter"; SHOPS.apothecary.name = "Apothecary Ylse's Counter";
 SHOPS.workshop.name = "Joiner Tamsin's Counter"; SHOPS.tailor.name = "Seamstress Odile's Counter";
 NPC_LINES.blacksmith[0] = 'Bring me ore and I\'ll... well, YOU forge it. The Delvers\' Hall forge is open to every smith.';
-{ const i = RUMORS.findIndex(r => r.includes('Mage spire')); if (i >= 0) RUMORS[i] = 'An old Mage spire stands alone on a hill to the east, past Willow Mere.'; }
 RUMORS.unshift('Every trade has one teacher, and they all work inside the six guild halls within the town walls. Walk in and ask.');
 if (typeof HOME_LOTS !== 'undefined' && HOME_LOTS.river) Object.assign(HOME_LOTS.river, { where: 'by Willow Mere, outside the east wall', dx: 43, dy: 15 });
 
@@ -4669,6 +4668,58 @@ const _uiInvQ = UI.inv; UI.inv = function () { const r = _uiInvQ.apply(this, arg
 // old or edited saves: keep the four slots tidy
 const _applySaveQ = applySave; applySave = function () { const r = _applySaveQ.apply(this, arguments); if (G.player) { G.player.quick = sanitizeQuick(G.player.quick); UI.dirty = true; } return r; };
 
+// ===== 09i_magetower.js =====
+// ============================================================
+// v1.8.1 MAGE TRAINER IN THE MAGE TOWER: Magister Orrin moved from the hilltop Arcanist's
+// Spire (removed) into the lower hall of the castle's Mage Tower. Students reach it by a side
+// stair in the inner-bailey wall, from the OUTER bailey (open to all), so no Inner Bailey Pass
+// is needed to learn Mage. The upper tower (Court Mage, lectern, shelves) still needs the pass.
+// ============================================================
+const ORRIN = { name: 'Magister Orrin', race: 'human', color: '#5b8def', hair: '#ccc', line: 'Fire and frost, apprentice. The Court Mage keeps the upper floors; the students\' hall down here is mine.' };
+const TOWER_STAIR = { x: 19, y: CASTLE.innerY + 1 }; // a door in the inner-bailey wall, opening south into the outer bailey
+INTERIOR_LAYOUTS.towerhall = [
+  '#############',
+  '#l...h.h...l#',
+  '#...........#',
+  '#.T...K...T.#',
+  '#....ooo....#',
+  '#^...ooo...x#',
+  '#...........#',
+  '#.....S.....#',
+  '######E######'];
+INTERIORS.towerhall = { name: 'Mage Tower: Students\' Hall', building: null, need: 0, enter: 'A round hall at the foot of the Mage Tower. Chalk circles glow faintly on the floor. Magister Orrin looks up.', staff: ORRIN };
+let TOWER_STAIR_B = null; // pseudo-building: where you come back out, and the class service Orrin offers
+function towerStairBuilding(m) { const x = m.cx + TOWER_STAIR.x, y = m.cy + TOWER_STAIR.y; return { id: 'c_tower_stair', name: 'Mage Tower (Students\' Stair)', x, y, w: 1, h: 1, door: 's', doorX: x, doorY: y, outX: x, outY: y + 1, services: ['class:mage'], postern: true }; }
+const _buildCastleMT = buildCastle; buildCastle = function (m, cx, cy) { const r = _buildCastleMT.apply(this, arguments); TOWER_STAIR_B = towerStairBuilding(m);
+  m.set(TOWER_STAIR_B.outX, TOWER_STAIR_B.outY, T.COBBLE); m.addObj({ type: 'decor', kind: 'towerstair', sortBias: 4, x: TOWER_STAIR_B.x, y: TOWER_STAIR_B.y, name: 'Mage Tower: Students\' Stair (Magister Orrin, Mage trainer)', solid: true });
+  return r; };
+function towerB() { return TOWER_STAIR_B || (G.maps.world && (TOWER_STAIR_B = towerStairBuilding(G.maps.world))); }
+INTERIOR_ACTIONS.towerstair = o => enterInterior('towerhall', towerB());
+const _staffMT = INTERIOR_ACTIONS.staff; INTERIOR_ACTIONS.staff = o => curMap().id === 'towerhall' ? UI.building(towerB(), ORRIN) : _staffMT(o);
+const _stairsMT = INTERIOR_ACTIONS.stairs; INTERIOR_ACTIONS.stairs = o => { if (curMap().id !== 'towerhall') return _stairsMT ? _stairsMT(o) : null;
+  if (royalPass() < 1) return log('The stair up belongs to the Court Mage. The upper tower needs an Inner Bailey Pass (see the Steward).', 'warn');
+  enterInterior('magetower', buildingById('c_tower')); };
+const _circleMT = INTERIOR_ACTIONS.circle; INTERIOR_ACTIONS.circle = o => curMap().id === 'towerhall' ? log('A practice circle. Scorch marks, frost rime, and one very surprised-looking chalk goblin.', 'dim') : _circleMT && _circleMT(o);
+// draw the stair door: an arched wooden door in the stone wall with a blue banner
+const _drawHomeDecorMT = drawHomeDecor; drawHomeDecor = function (o, px, py, now) { if (o.kind === 'towerstair') {
+  ctx.fillStyle = '#4a3420'; ctx.beginPath(); ctx.moveTo(px + 6, py + 32); ctx.lineTo(px + 6, py + 12); ctx.arc(px + 16, py + 12, 10, Math.PI, 0); ctx.lineTo(px + 26, py + 32); ctx.fill();
+  ctx.fillStyle = '#2a1c10'; ctx.fillRect(px + 15, py + 6, 2, 26); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 20, py + 20, 3, 3);
+  ctx.fillStyle = '#5b8def'; ctx.fillRect(px + 9, py - 14, 14, 18); ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', px + 16, py - 1);
+  const P = G.player; if (P && !P.classes.mage) { ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.fillText('!', px + 16, py - 18); } return true; }
+  return _drawHomeDecorMT(o, px, py, now); };
+// map hover: the stair door has a name too
+const _mapHoverMT = mapHoverText; mapHoverText = function (m, tx, ty, pad) { const t = _mapHoverMT(m, tx, ty, pad); if (t || !m || m.id !== 'world' || !TOWER_STAIR_B) return t;
+  return Math.abs(Math.floor(tx) - TOWER_STAIR_B.x) <= (pad || 0) && Math.abs(Math.floor(ty) - TOWER_STAIR_B.y) <= (pad || 0) + 1 ? 'Mage Tower (Students\' Stair): Magister Orrin, Mage trainer' : ''; };
+// the Court Mage's door menu mentions Orrin
+const _towerSvc = ROYAL_SERVICES.tower; ROYAL_SERVICES.tower = (b, btns) => _towerSvc(b, btns) + '<div class="small">Magister Orrin teaches new Mages in the students\' hall at the foot of the tower (side stair from the outer bailey, no pass needed).</div>';
+// save: anyone standing on the old spire hill is walked to the castle, and old rumors are updated
+const _applySaveMT = applySave; applySave = function (d, slot) { const r = _applySaveMT.apply(this, arguments); const P = G.player, w = G.maps.world;
+  if (d.migratedFrom181 && P && w) { delete P.discovered.spire; const oldR = 'An old Mage spire'; P.leads = (P.leads || []).map(l => l.startsWith(oldR) ? RUMORS.find(x => x.startsWith('Magister Orrin')) : l);
+    const sx = d.player && d.player.x !== undefined ? d.player.x : P.x, sy = d.player && d.player.y !== undefined ? d.player.y : P.y, tx = sx / CFG.TILE - w.cx, ty = sy / CFG.TILE - w.cy, moved = Math.hypot(tx - 72, ty - 14) < 7;
+    if (moved) { const b = towerB(); P.x = (b.outX + 0.5) * CFG.TILE; P.y = (b.outY + 1.5) * CFG.TILE; }
+    log(`New in v1.8.1: Magister Orrin, the Mage trainer, now teaches in the Mage Tower at the castle. Take the side stair from the outer bailey (no pass needed). The old hilltop spire is gone.${moved ? ' (You were at the old spire, so you were walked over to the tower.)' : ''}`, 'gold'); }
+  return r; };
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
@@ -4702,6 +4753,7 @@ function migrateSave(d) {
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
+  if (older(v, '1.8.1')) { d.migratedFrom181 = v; }
   if (older(v, '1.8.0')) { d.migratedFrom18 = v; p.quick = sanitizeQuick(p.quick); }
   if (older(v, '1.7.1')) { d.migratedFrom171 = v; p.marks = p.marks || []; }
   if (older(v, '1.7.0')) { d.migratedFrom17 = v; p.guild = p.guild || null; p.gev = p.gev || []; }
@@ -5084,7 +5136,7 @@ function render() {
   const list = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = m.tiles[m.idx(x, y)]; if (t === T.TREE || t === T.ROCK || t === T.PALISADE || t === T.SWALL || t === T.FENCE) list.push({ y: (y + 1) * TS, f: drawDeco, x, ty: y, t }); }
   for (const b of m.buildings) if (b.x + b.w >= x0 && b.x <= x1 && b.y + b.h >= y0 && b.y <= y1) list.push({ y: (b.y + b.h) * TS - 1, f: drawBuilding, b });
-  for (const o of m.objects) if (o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1 && o.type !== 'door') list.push({ y: (o.y + 1) * TS - 2, f: drawObj, o });
+  for (const o of m.objects) if (o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1 && o.type !== 'door') list.push({ y: (o.y + 1) * TS - 2 + (o.sortBias || 0), f: drawObj, o });
   for (const dr of m.drops) list.push({ y: dr.y - 20, f: drawDrop, dr });
   for (const mo of m.monsters) if (Math.abs(mo.x - P.x) < W && Math.abs(mo.y - P.y) < H) list.push({ y: mo.y, f: drawMonster, mo });
   for (const n of mapNpcs(m)) if (!n.hidden && Math.abs(n.x - P.x) < W && Math.abs(n.y - P.y) < H) list.push({ y: n.y, f: drawNpc, n });
