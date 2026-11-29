@@ -99,7 +99,9 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.4.0',
+  VERSION: '1.5.0',
+  EVADE_STUCK_SEC: 5.5, BOSS_EVADE_STUCK_SEC: 3, EVADE_HEAL: 0.5, EVADE_MAX_SEC: 6, TOSS_STUCK_SEC: 2, // v1.5 anti-safe-spot
+  ATTACK_MOVE_RADIUS: 170, // v1.5 attack-move: engage hostiles this close (px)
   PET_REST_SEC: 60, FALCON_RANGE: 16, COMP_WORK_MAX_HOURS: 48, // v1.4 companions
   TILE: 32,                 // pixels per tile
   WORLD_W: 240, WORLD_H: 240,
@@ -361,10 +363,13 @@ for (const [id, c] of Object.entries(CROPS)) {
 // ---- equipment bases ----
 // weapons: speed = attacks/sec, range in px. armor weight multiplies defense.
 const EQUIP_BASES = {
-  sword:  { slot: 'weapon', name: 'Sword', melee: true, speed: 1.25, dmg: 1.0, range: 52, stat: 'str', type: 'physical' },
-  axe:    { slot: 'weapon', name: 'Greataxe', melee: true, speed: 0.95, dmg: 1.35, range: 56, stat: 'str', type: 'physical' },
-  mace:   { slot: 'weapon', name: 'Mace', melee: true, speed: 1.1, dmg: 1.12, range: 50, stat: 'str', type: 'physical', implicit: { holyPct: 0.1 } },
-  dagger: { slot: 'weapon', name: 'Dagger', melee: true, speed: 1.7, dmg: 0.72, range: 46, stat: 'dex', type: 'physical', implicit: { crit: 0.05 } },
+  // v1.5 melee reach: short 34 (daggers, fists) · medium 44 (swords, axes, maces) · long 58 (spears, greatswords). Monsters use the same scale (MOB_REACH).
+  sword:  { slot: 'weapon', name: 'Sword', melee: true, reach: 'medium', speed: 1.25, dmg: 1.0, range: 44, stat: 'str', type: 'physical' },
+  axe:    { slot: 'weapon', name: 'Greataxe', melee: true, reach: 'medium', speed: 0.95, dmg: 1.35, range: 44, stat: 'str', type: 'physical' },
+  mace:   { slot: 'weapon', name: 'Mace', melee: true, reach: 'medium', speed: 1.1, dmg: 1.12, range: 44, stat: 'str', type: 'physical', implicit: { holyPct: 0.1 } },
+  dagger: { slot: 'weapon', name: 'Dagger', melee: true, reach: 'short', speed: 1.7, dmg: 0.72, range: 34, stat: 'dex', type: 'physical', implicit: { crit: 0.05 } },
+  spear:  { slot: 'weapon', name: 'Spear', melee: true, reach: 'long', speed: 1.05, dmg: 1.02, range: 58, stat: 'str', type: 'physical' },
+  greatsword: { slot: 'weapon', name: 'Greatsword', melee: true, reach: 'long', twoHand: true, speed: 0.85, dmg: 1.4, range: 58, stat: 'str', type: 'physical' },
   bow:    { slot: 'weapon', name: 'Bow', melee: false, speed: 1.15, dmg: 0.95, range: 380, stat: 'dex', type: 'physical', proj: 'arrow' },
   staff:  { slot: 'weapon', name: 'Staff', melee: false, speed: 0.9, dmg: 1.15, range: 340, stat: 'int', type: 'arcane', proj: 'orb' },
   wand:   { slot: 'weapon', name: 'Wand', melee: false, speed: 1.3, dmg: 0.8, range: 320, stat: 'int', type: 'holy', proj: 'spark' },
@@ -506,7 +511,7 @@ const RUMORS = [
 // ---- shops ----
 const SHOPS = {
   general: { name: 'Market Hall', stock: ['potion_hp1', 'potion_mp1', 'bread', 'seed_wheat', 'seed_flax', 'seed_carrot', 'seed_pumpkin', 'seed_moonmelon'], gear: [] },
-  smith: { name: 'Smithy', stock: ['bar_copper'], gear: [['sword', 3], ['axe', 3], ['dagger', 3], ['shield', 3], ['plate_chest', 3]], repair: true },
+  smith: { name: 'Smithy', stock: ['bar_copper'], gear: [['sword', 3], ['axe', 3], ['dagger', 3], ['spear', 3], ['shield', 3], ['plate_chest', 3]], repair: true },
   apothecary: { name: 'Apothecary', stock: ['potion_hp1', 'potion_hp2', 'potion_mp1', 'potion_mp2', 'oil_fire', 'herb_meadowleaf'], gear: [['wand', 3], ['staff', 3]] },
   chapel: { name: 'Chapel', stock: ['holy_water', 'potion_hp1'], gear: [['mace', 3], ['tome', 3]] },
   tailor: { name: 'Tailor', stock: ['linen'], gear: [['cloth_chest', 3], ['leather_chest', 3], ['leather_feet', 3]] },
@@ -538,7 +543,7 @@ TIERS.forEach((t, i) => {
   defRecipe({ job: 'tailor', station: 'loom', rank: t.rank, inputs: leatherIn, out: { item: LEATHER_IDS[i], qty: 1 }, xp: 5 * xpT, time: 0.8 });
   // equipment: [base, main qty, rank offset]
   const bar = 'bar_' + t.ore, plank = 'plank_' + t.wood;
-  [['dagger', 3, 0], ['sword', 4, 1], ['mace', 4, 2], ['axe', 5, 3], ['shield', 4, 2], ['plate_hands', 2, 1], ['plate_feet', 3, 2], ['plate_head', 3, 3], ['plate_legs', 5, 4], ['plate_chest', 6, 5], ['ring', 2, 6], ['amulet', 3, 7]]
+  [['dagger', 3, 0], ['sword', 4, 1], ['mace', 4, 2], ['spear', 4, 2], ['axe', 5, 3], ['greatsword', 6, 4], ['shield', 4, 2], ['plate_hands', 2, 1], ['plate_feet', 3, 2], ['plate_head', 3, 3], ['plate_legs', 5, 4], ['plate_chest', 6, 5], ['ring', 2, 6], ['amulet', 3, 7]]
     .forEach(([b, q, o]) => {
       const inputs = [[bar, q], [SEC.smith[i], b === 'ring' || b === 'amulet' ? 3 : 2]];
       if (EQUIP_BASES[b].slot === 'weapon' || b === 'shield') inputs.push([plank, 1]);
@@ -661,7 +666,7 @@ function itemTooltip(it, cmp) {
   }
   const col = itemColor(it), b = EQUIP_BASES[it.base];
   let h = `<div class="tt-name" style="color:${col}">${esc(it.name)}</div><div class="tt-sub">${it.crafted ? QUALITIES[it.quality].name + ' (crafted)' : RARITIES[it.rarity].name} ${b.name} · ${it.slot} · iLvl ${it.ilvl}</div>`;
-  if (it.dmg) h += `<div class="tt-big">${it.dmg[0]}-${it.dmg[1]} ${it.dtype} damage</div><div>${it.speed.toFixed(2)} attacks/sec · ${b.melee ? 'melee' : 'ranged'}</div>`;
+  if (it.dmg) h += `<div class="tt-big">${it.dmg[0]}-${it.dmg[1]} ${it.dtype} damage</div><div>${it.speed.toFixed(2)} attacks/sec · ${b.melee ? `melee · ${REACH_NAMES[b.reach || 'medium']}${b.twoHand ? ' · two-handed' : ''}` : 'ranged'}</div>`;
   if (it.def) h += `<div class="tt-big">${it.def} Armor</div>`;
   for (const [k, v] of Object.entries(it.stats)) h += `<div class="tt-aff">${statLine(k, v)}</div>`;
   h += `<div class="${it.dur <= 0 ? 'tt-bad' : 'tt-dim'}">Durability ${Math.ceil(it.dur)}/${it.maxDur}${it.dur <= 0 ? ' (BROKEN - no stats until repaired)' : ''}</div>`;
@@ -829,7 +834,7 @@ function craftEquipOut(r, q) {
 }
 // gear that suits each class (boss drops pick from here)
 const CLASS_GEAR = {
-  warrior: ['sword', 'axe', 'mace', 'shield', 'plate_head', 'plate_chest', 'plate_legs', 'plate_hands', 'plate_feet', 'ring', 'amulet'],
+  warrior: ['sword', 'axe', 'mace', 'spear', 'greatsword', 'shield', 'plate_head', 'plate_chest', 'plate_legs', 'plate_hands', 'plate_feet', 'ring', 'amulet'],
   ranger: ['bow', 'leather_head', 'leather_chest', 'leather_legs', 'leather_hands', 'leather_feet', 'ring', 'amulet'],
   mage: ['staff', 'wand', 'tome', 'cloth_head', 'cloth_chest', 'cloth_legs', 'cloth_hands', 'cloth_feet', 'ring', 'amulet'],
   cleric: ['mace', 'wand', 'tome', 'shield', 'cloth_chest', 'plate_chest', 'cloth_head', 'plate_head', 'ring', 'amulet'],
@@ -1491,7 +1496,7 @@ function recalc(P) {
   P.goldFind = gearStat(P, 'gold');
   const w = P.equip.weapon && P.equip.weapon.dur > 0 ? P.equip.weapon : null;
   const b = w ? EQUIP_BASES[w.base] : null;
-  P.wpn = w ? { dmg: w.dmg, speed: w.speed, melee: b.melee, range: b.range, type: w.dtype, stat: b.stat, proj: b.proj } : { dmg: [2, 4], speed: 1.4, melee: true, range: 44, type: 'physical', stat: 'str' };
+  P.wpn = w ? { dmg: w.dmg, speed: w.speed, melee: b.melee, range: b.range, type: w.dtype, stat: b.stat, proj: b.proj } : { dmg: [2, 4], speed: 1.4, melee: true, range: 34, type: 'physical', stat: 'str' };
   P.hp = Math.min(P.hp, P.maxHp); P.mana = Math.min(P.mana, P.maxMana);
 }
 function typeBonus(P, type) { const k = { fire: 'firePct', frost: 'frostPct', holy: 'holyPct', physical: 'physPct' }[type]; return k ? gearStat(P, k) : 0; }
@@ -1599,6 +1604,8 @@ function playerStrike(mo, mult, type, opts = {}) {
 }
 function hitMonster(mo, amount, type, o = {}) {
   if (mo.dead) return;
+  if (mo.evadeT > 0) { if (!o.small) addText(mo.x, mo.y - mo.size - 10, 'Evade', '#c8c8ff', 12); return; }
+  mo.hitAgo = 0;
   if (mo.shielded) { if (!o.small) addText(mo.x, mo.y - mo.size - 10, 'Shielded!', '#c89bff', 12); mo.lastHitBy = 'player'; return; }
   const R = mo.resist || mo.def.resist; const res = (R && R[type]) || 0;
   let a = amount * (1 - res); if (mo.dazed > 0) a *= 2;
@@ -1668,27 +1675,58 @@ function moveEnt(m, e, dx, dy, r = 10) {
   if (dy && free(e.x, e.y + dy)) { e.y += dy; moved = true; }
   return moved;
 }
+// v1.5 pathing: go straight when the way is clear, follow an A* path around trees/rocks/water/buildings when not,
+// and keep score of real progress (how far the mover actually got) so wedged monsters can be detected.
+const REACH_NAMES = { short: 'short reach', medium: 'medium reach', long: 'long reach' };
+const MOB_REACH_PX = { short: 34, medium: 44, long: 58 };
+const MOB_REACH = { rat: 'short', slime: 'short', spider: 'short', harpy: 'short', treant: 'long', golem: 'long', troll: 'long', lurker: 'long', drake: 'long' };
+const MOB_THROWERS = new Set(['goblin', 'bandit', 'troll', 'hollow']);
+function mobReachClass(mo) { return mo.def.boss ? 'long' : MOB_REACH[mo.key] || (mo.size >= 17 ? 'long' : 'medium'); }
+function mobReach(mo) { return MOB_REACH_PX[mobReachClass(mo)] + mo.size * 0.6; }
+function losClear(m, x0, y0, x1, y1, r = 8) {
+  const d = dist(x0, y0, x1, y1), n = Math.ceil(d / 12); if (!n) return true; const nx = -(y1 - y0) / d * r, ny = (x1 - x0) / d * r;
+  for (let i = 1; i < n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f; if (m.solidPx(x, y) || m.solidPx(x + nx, y + ny) || m.solidPx(x - nx, y - ny)) return false; }
+  return true;
+}
 function steer(m, e, tx, ty, spd, dt, r) {
-  // follow an A* path if direct movement is blocked
-  const d = dist(e.x, e.y, tx, ty); if (d < 2) return true;
+  const d = dist(e.x, e.y, tx, ty); if (d < 2) { e.noProg = 0; return true; }
+  if (e.repathT > 0) e.repathT -= dt;
+  e.losT = (e.losT || 0) - dt; if (e.losT <= 0) { e.losT = 0.25 + Math.random() * 0.1; e.los = losClear(m, e.x, e.y, tx, ty, r); }
+  if (e.los) e.path = null;
+  else { const end = e.path && e.path.length ? e.path[e.path.length - 1] : null; const far = !end || dist(end[0], end[1], tx / CFG.TILE, ty / CFG.TILE) > 2;
+    if (far && !(e.repathT > 0)) { e.path = findPath(m, e.x / CFG.TILE, e.y / CFG.TILE, tx / CFG.TILE, ty / CFG.TILE, 3000) || null; e.noPath = !e.path; e.repathT = e.path ? 0.7 : 1.5; } }
   if (e.path && e.path.length) {
     const [px, py] = e.path[0]; const wx = (px + 0.5) * CFG.TILE, wy = (py + 0.5) * CFG.TILE;
-    if (dist(e.x, e.y, wx, wy) < 6) { e.path.shift(); return false; }
-    const a = Math.atan2(wy - e.y, wx - e.x); moveEnt(m, e, Math.cos(a) * spd * dt, Math.sin(a) * spd * dt, r); return false;
-  }
-  const a = Math.atan2(ty - e.y, tx - e.x); const step = Math.min(d, spd * dt);
-  const ok = moveEnt(m, e, Math.cos(a) * step, Math.sin(a) * step, r);
-  e.stuck = ok ? 0 : (e.stuck || 0) + dt;
-  if (e.stuck > 0.25 && (!e.repathT || e.repathT <= 0)) { e.path = findPath(m, e.x / CFG.TILE, e.y / CFG.TILE, tx / CFG.TILE, ty / CFG.TILE, 2500) || null; e.repathT = 1; e.stuck = 0; }
-  if (e.repathT > 0) e.repathT -= dt;
+    if (dist(e.x, e.y, wx, wy) < 6) e.path.shift();
+    else { const a = Math.atan2(wy - e.y, wx - e.x), st = Math.min(spd * dt, dist(e.x, e.y, wx, wy)); moveEnt(m, e, Math.cos(a) * st, Math.sin(a) * st, r); }
+  } else { const a = Math.atan2(ty - e.y, tx - e.x); const step = Math.min(d, spd * dt); moveEnt(m, e, Math.cos(a) * step, Math.sin(a) * step, r); }
+  // progress: net distance actually travelled every half second while trying to move (a kited monster that keeps running is NOT stuck)
+  e.progT = (e.progT || 0) + dt; if (e.progX === undefined) { e.progX = e.x; e.progY = e.y; }
+  if (e.progT >= 0.5) { const mv = dist(e.x, e.y, e.progX, e.progY); if (spd > 15 && mv < Math.min(spd * e.progT * 0.3, d * 0.5)) { e.noProg = (e.noProg || 0) + e.progT; if (!(e.repathT > 0.3)) { e.los = false; e.losT = 0.5; e.path = null; e.repathT = 0; } } else e.noProg = 0; e.progT = 0; e.progX = e.x; e.progY = e.y; }
   return false;
+}
+// a wedged monster that keeps getting hit: throwers toss something, everyone else eventually evades (runs home, immune on the way, heals half)
+function monsterStuck(m, mo, t, td) {
+  const np = mo.noProg || 0; if (np < CFG.TOSS_STUCK_SEC) return;
+  const R = mo.def.ranged;
+  if ((R || MOB_THROWERS.has(mo.key)) && td < (R ? R.range * 1.15 : 260)) {
+    if (mo.atkCd <= 0) { mo.atkCd = R ? 1.6 : 2.2; mo.atkAnim = 0.2; mo.facing = Math.atan2(t.y - mo.y, t.x - mo.x);
+      spawnProj({ owner: 'monster', src: mo, lob: true, x: mo.x, y: mo.y, ang: mo.facing + randf(-0.04, 0.04), speed: 300, range: td + 30, dmg: mo.dmg * (R ? 0.9 : 0.6), type: (R && R.type) || 'physical', color: R ? R.color : '#9a8060', r: 5, targetNpc: mo.target !== 'player' ? t : null });
+      if (!R && !mo.tossSaid) { mo.tossSaid = 1; addText(mo.x, mo.y - mo.size - 12, 'throws a rock!', '#d8c8a0', 11); } }
+    return; }
+  if (np >= CFG.EVADE_STUCK_SEC && (mo.hitAgo || 99) < 3) monsterEvade(m, mo);
+  else if (np >= 10) { mo.state = mo.raid ? 'raid' : 'return'; mo.target = null; mo.path = null; mo.noProg = 0; }
+}
+function monsterEvade(m, mo) {
+  mo.state = 'return'; mo.target = null; mo.path = null; mo.noProg = 0; mo.evadeT = CFG.EVADE_MAX_SEC; mo.hp = Math.min(mo.maxHp, mo.hp + mo.maxHp * CFG.EVADE_HEAL); mo.poison = null; mo.slowT = 0;
+  addText(mo.x, mo.y - mo.size - 12, 'Evade!', '#c8c8ff', 13); if (G.player.attackTarget === mo) G.player.attackTarget = null;
 }
 function inTown(m, x, y, pad = 0) { return m.id === 'world' && !!m.town && (dist(x / CFG.TILE, y / CFG.TILE, m.town.x, m.town.y) < CFG.TOWN_RADIUS + pad || inCastle(m, x, y, Math.min(pad, 4))); }
 function targetPos(mo) { if (mo.target === 'player') return G.player; return mo.target; }
 function updateMonster(m, mo, dt) {
   const P = G.player;
   if (mo.dead) { mo.deathT += dt; return; }
-  if (mo.hitFlash > 0) mo.hitFlash -= dt;
+  if (mo.hitFlash > 0) mo.hitFlash -= dt; mo.hitAgo = (mo.hitAgo === undefined ? 99 : mo.hitAgo) + dt;
   if (mo.poison) { mo.poison.t -= dt; mo.poisonAcc = (mo.poisonAcc || 0) + mo.poison.dps * dt; if (mo.poisonAcc >= 1) { const a = Math.floor(mo.poisonAcc); mo.poisonAcc -= a; mo.hp -= a; if (Math.random() < 0.15) addText(mo.x, mo.y - mo.size - 6, a, DMG_COLORS.poison, 10); if (mo.hp <= 0) { killMonster(mo); return; } } if (mo.poison.t <= 0) mo.poison = null; }
   if (mo.def.regen && mo.hp < mo.maxHp) mo.hp = Math.min(mo.maxHp, mo.hp + mo.maxHp * mo.def.regen * dt);
   if (mo.def.boss && mo.stunT > 0) mo.stunT = 0;
@@ -1722,8 +1760,9 @@ function updateMonster(m, mo, dt) {
     if (!t || (mo.target === 'player' && (G.dead || P.stealth || P.map !== m.id)) || (mo.target !== 'player' && (t.hidden || t.ko || (t.map && t.map !== m.id)))) { mo.state = mo.raid ? 'raid' : 'return'; mo.target = null; return; }
     const td = dist(mo.x, mo.y, t.x, t.y);
     if (!mo.raid && dist(mo.x, mo.y, mo.spawnX, mo.spawnY) > 520 && td > 120) { mo.state = 'return'; mo.target = null; return; }
-    const R = mo.def.ranged; const reach = R ? R.range : mo.size + 16 + 8;
-    if (td <= reach) {
+    const R = mo.def.ranged; const reach = R ? R.range : mobReach(mo);
+    if (R && td <= reach) { mo.losT2 = (mo.losT2 || 0) - dt; if (mo.losT2 <= 0) { mo.losT2 = 0.3; mo.losShot = losClear(m, mo.x, mo.y, t.x, t.y, 3); } }
+    if (td <= reach && (!R || mo.losShot !== false)) { mo.noProg = 0;
       mo.facing = Math.atan2(t.y - mo.y, t.x - mo.x);
       if (mo.atkCd <= 0) {
         mo.atkCd = 1.25 * (mo.enraged ? 0.7 : 1) * (mo.mods && mo.mods.swift ? 0.7 : 1); mo.atkAnim = 0.2;
@@ -1732,12 +1771,13 @@ function updateMonster(m, mo, dt) {
         else hurtNpc(t, mo.dmg, mo);
       }
       if (R && td < R.range * 0.45) { const a = Math.atan2(mo.y - t.y, mo.x - t.x); moveEnt(m, mo, Math.cos(a) * spd * 0.6 * dt, Math.sin(a) * spd * 0.6 * dt, mo.size * 0.6); }
-    } else steer(m, mo, t.x, t.y, spd, dt, mo.size * 0.6);
+    } else { steer(m, mo, t.x, t.y, spd, dt, mo.size * 0.6); monsterStuck(m, mo, t, td); }
     return;
   }
   if (mo.state === 'return') {
-    mo.hp = Math.min(mo.maxHp, mo.hp + mo.maxHp * 0.2 * dt);
-    if (steer(m, mo, mo.spawnX, mo.spawnY, spd * 1.2, dt, mo.size * 0.6) || dist(mo.x, mo.y, mo.spawnX, mo.spawnY) < 20) { mo.state = 'idle'; mo.path = null; }
+    const ev = mo.evadeT > 0; mo.hp = Math.min(mo.maxHp, mo.hp + mo.maxHp * (ev ? 0.06 : 0.2) * dt);
+    if (steer(m, mo, mo.spawnX, mo.spawnY, spd * (ev ? 1.5 : 1.2), dt, mo.size * 0.6) || dist(mo.x, mo.y, mo.spawnX, mo.spawnY) < 20) { mo.state = 'idle'; mo.path = null; mo.evadeT = 0; mo.noProg = 0; }
+    if (ev) { mo.evadeT -= dt; if (mo.evadeT <= 0) { mo.evadeT = 0; if (dist(mo.x, mo.y, mo.spawnX, mo.spawnY) > 64) { mo.x = mo.spawnX; mo.y = mo.spawnY; mo.state = 'idle'; mo.path = null; } } return; }
     if (!P.stealth && pd < aggroR * 0.5 && !mo.def.passive && !inTown(m, P.x, P.y, 1) && !inTown(m, mo.x, mo.y, 3)) { mo.state = 'chase'; mo.target = 'player'; }
   }
 }
@@ -1822,7 +1862,7 @@ function updateProjectiles(m, dt) {
   const P = G.player;
   for (const p of m.projectiles) {
     const sx = p.vx * dt, sy = p.vy * dt; p.x += sx; p.y += sy; p.left -= Math.hypot(sx, sy);
-    if (p.left <= 0 || projBlocked(m, p.x, p.y)) { p.done = true; if (p.splash) projSplash(m, p); continue; }
+    if (p.left <= 0 || (!p.lob && projBlocked(m, p.x, p.y))) { p.done = true; if (p.splash) projSplash(m, p); continue; }
     if (p.owner === 'player') {
       for (const mo of m.monsters) { if (mo.dead || p.hit.has(mo)) continue; if (dist(mo.x, mo.y, p.x, p.y) < mo.size + p.r) {
         p.hit.add(mo); if (p.basic) playerStrike(mo, 1, p.type, {}); else playerStrike(mo, p.mult, p.type, p.opts || {});
@@ -1877,12 +1917,15 @@ function resetBoss(m, mo) {
 function updateBoss(m, mo, dt, spd, pd) {
   const ai = BOSS_AI[mo.def.ai] || BOSS_AI.warden;
   if (mo.dazed > 0) mo.dazed -= dt;
+  if (mo.evadeT > 0) { mo.evadeT -= dt; if (steer(m, mo, mo.homeX, mo.homeY, spd * 1.5, dt, 14) || dist(mo.x, mo.y, mo.homeX, mo.homeY) < 16) mo.evadeT = 0; if (mo.evadeT <= 0) { mo.evadeT = 0; mo.x = mo.homeX; mo.y = mo.homeY; mo.path = null; } return; }
   if (!bossInArena(m, mo)) { if (mo.state !== 'idle') resetBoss(m, mo); if (dist(mo.x, mo.y, mo.homeX, mo.homeY) > 8) steer(m, mo, mo.homeX, mo.homeY, spd, dt, 14); if (ai.idle) ai.idle(m, mo, dt); return; }
   if (mo.state === 'idle') { mo.state = 'chase'; if (ai.aggro) ai.aggro(m, mo); }
   tickCasts(m, mo, dt);
   const frac = mo.hp / mo.maxHp;
   if (!mo.enraged && frac < 0.22) { mo.enraged = true; bossSay(mo, ai.enrageLine || '*becomes enraged!*'); }
   ai.update(m, mo, dt, spd, pd, frac);
+  // v1.5: bosses reset hard if wedged while being hit (full heal, immune while walking home)
+  if ((mo.noProg || 0) >= CFG.BOSS_EVADE_STUCK_SEC && (mo.hitAgo || 99) < 3) { resetBoss(m, mo); mo.noProg = 0; mo.evadeT = 5; mo.state = 'chase'; addText(mo.x, mo.y - mo.size - 14, 'Evade! (reset)', '#c8c8ff', 14); if (G.player.attackTarget === mo) G.player.attackTarget = null; }
 }
 // telegraphed area attacks: a red circle fills up, then hits whoever is still inside
 function bossCast(m, mo, o) { mo.casts.push(o); addEffect({ kind: 'telegraph', x: o.x, y: o.y, r: o.r, t: o.t, dur: o.t, color: o.color || '#ff3030' }); }
@@ -1894,8 +1937,8 @@ function tickCasts(m, mo, dt) {
   mo.casts = mo.casts.filter(c => !c.done);
 }
 function bossMelee(m, mo, dt, spd, pd, type = 'physical') {
-  const P = G.player; const reach = mo.size + 26;
-  if (pd <= reach) { mo.facing = Math.atan2(P.y - mo.y, P.x - mo.x); if (mo.atkCd <= 0) { mo.atkCd = 1.6 * (mo.enraged ? 0.7 : 1); mo.atkAnim = 0.25; damagePlayer(mo.dmg * randf(0.9, 1.1), type, mo); } }
+  const P = G.player; const reach = mobReach(mo);
+  if (pd <= reach) { mo.noProg = 0; mo.facing = Math.atan2(P.y - mo.y, P.x - mo.x); if (mo.atkCd <= 0) { mo.atkCd = 1.6 * (mo.enraged ? 0.7 : 1); mo.atkAnim = 0.25; damagePlayer(mo.dmg * randf(0.9, 1.1), type, mo); } }
   else steer(m, mo, P.x, P.y, spd, dt, 14);
 }
 function bossSummon(m, mo, key, n, line) {
@@ -3068,13 +3111,13 @@ const UI = {
       el.querySelector('.sn').textContent = S ? S.name : ''; el.classList.toggle('locked', !S || s.locked); el.classList.toggle('ult', i === 3);
       el.querySelector('.si').textContent = S ? SKILL_ICONS[s.id] || '✦' : ''; el._tt = () => S ? `<div class="tt-name">${'QWER'[i]}: ${S.name}${S.ult ? ' <span class="gold">(Ultimate)</span>' : ''}</div><div class="tt-sub">${S.mana} mana · ${S.cd}s cooldown</div><div class="tt-desc">${S.desc}</div>${s.locked ? `<div class="tt-bad">Unlocks at ${CLASSES[P.cls].name} rank ${s.need}</div>` : ''}` : `<div class="tt-name">${'QWER'[i]}: empty</div><div class="tt-desc">Learn a class from a trainer to fill this slot.</div>`; }
     for (let i = 0; i < 4; i++) { const q = P.quick[i]; const el = $('#qk' + i); el.querySelector('.qi').textContent = q ? itemIcon(q) : ''; el.querySelector('.qi').style.color = q ? ITEMS[q].color : ''; el._tt = () => q ? itemTooltip({ id: q, qty: invCount(P.inv, q) }) + '<div class="tt-dim">Press ' + (i + 1) + ' to use. Change in Inventory (I).</div>' : 'Empty quick slot'; }
-    $('#buffs').innerHTML = P.buffs.map(b => `<span class="buff" title="${b.id}">${BUFF_NAMES[b.id] || b.id} ${Math.ceil(b.t)}s</span>`).join('') + (P.poison ? '<span class="buff bad">Poisoned</span>' : '') + (P.stealth ? '<span class="buff">Hidden</span>' : '') + (P.mounted ? '<span class="buff">🐎 Mounted</span>' : '') + (G.comp ? `<span class="buff">🤝 ${esc(G.comp.name.split(' ').pop())} ${Math.round(G.comp.hp / G.comp.maxHp * 100)}%</span>` : '') + (G.pet && G.pet.ko ? `<span class="buff bad">${esc(G.pet.name)} resting</span>` : '');
+    $('#buffs').innerHTML = P.buffs.map(b => `<span class="buff" title="${b.id}">${BUFF_NAMES[b.id] || b.id} ${Math.ceil(b.t)}s</span>`).join('') + (P.poison ? '<span class="buff bad">Poisoned</span>' : '') + (P.stealth ? '<span class="buff">Hidden</span>' : '') + (G.amArmed ? '<span class="buff">⚔ Attack-move: click a spot</span>' : P.attackMove ? '<span class="buff">⚔ Attack-moving</span>' : '') + (P.mounted ? '<span class="buff">🐎 Mounted</span>' : '') + (G.comp ? `<span class="buff">🤝 ${esc(G.comp.name.split(' ').pop())} ${Math.round(G.comp.hp / G.comp.maxHp * 100)}%</span>` : '') + (G.pet && G.pet.ko ? `<span class="buff bad">${esc(G.pet.name)} resting</span>` : '');
   },
 };
 const BUFF_NAMES = { war_cry: '📯 War Cry', tumble: '🌀 Tumble', divine: '✨ Divine', poison_blades: '🧪 Poison Blades', mend: '💚 Mending', oil_fire: '🔥 Fire Oil', oil_frost: '❄ Frost Oil', blessed: '✝ Blessed', might: '💪 Might', mind: '🧠 Mind', fed: '🍖 Well Fed', feast: '👑 Feast-Fortified', royal_bless: '✨ Royal Blessing', arcane: '🔮 Arcane Insight' };
 const SKILL_ICONS = { power_strike: '⚔', cleave: '🪓', war_cry: '📯', charge: '🐂', earthshatter: '💥', pierce_arrow: '➹', volley: '🏹', tumble: '🌀', arrow_rain: '☔', firebolt: '🔥', frost_nova: '❄', blink: '✧', meteor: '☄', smite: '✝', mend: '💚', sanctuary: '⛪', divine_wrath: '☀', shiv: '🗡', poison_blades: '🧪', shadowstep: '👤', death_mark: '☠' };
 function itemIcon(id) { const d = ITEMS[id]; return { bar: '▬', herb: '❦', fish: '><>', mat: '◆', seed: '∴', potion: d.use && d.use.buff && d.use.heal ? '🍞' : '⚱' }[d.icon] || '●'; }
-function equipIcon(b) { return { sword: '🗡', axe: '🪓', mace: '🔨', dagger: '🔪', bow: '🏹', staff: '🪄', wand: '✨', shield: '🛡', tome: '📕', ring: '💍', amulet: '📿' }[b] || { head: '⛑', chest: '👕', legs: '👖', hands: '🧤', feet: '👢' }[EQUIP_BASES[b].slot]; }
+function equipIcon(b) { return { sword: '🗡', spear: '🔱', greatsword: '⚔', axe: '🪓', mace: '🔨', dagger: '🔪', bow: '🏹', staff: '🪄', wand: '✨', shield: '🛡', tome: '📕', ring: '💍', amulet: '📿' }[b] || { head: '⛑', chest: '👕', legs: '👖', hands: '🧤', feet: '👢' }[EQUIP_BASES[b].slot]; }
 function equipItem(i) { const P = G.player, it = P.inv[i]; if (!it || it.kind !== 'equip') return; if (P.level < it.req) return log(`Requires level ${it.req}.`, 'warn'); const old = P.equip[it.slot]; P.equip[it.slot] = it; P.inv[i] = old || null; recalc(P); sfx('equip'); UI.dirty = true; }
 function unequip(s) { const P = G.player; const it = P.equip[s]; if (!it) return; if (!invAddEquip(P.inv, it)) return log('Inventory full.', 'warn'); delete P.equip[s]; recalc(P); UI.dirty = true; }
 function spendStat(k) { const P = G.player; if (P.statPts <= 0) return; P.statPts--; P.alloc[k]++; recalc(P); UI.char(); }
@@ -3113,6 +3156,7 @@ const HELP_HTML = `<table class="help">
 <tr><td>I · C · J · M</td><td>Inventory · Character · Jobs & Journal · Map</td></tr>
 <tr><td>Esc</td><td>Menu: save, load, export/import, controls</td></tr>
 <tr><td>L or Enter</td><td>Open/close the chat log (filters: loot, XP, combat, chatter)</td></tr>
+<tr><td>A, then left-click</td><td>Attack-move: walk to that spot and fight anything hostile on the way (any normal click cancels)</td></tr>
 <tr><td>K</td><td>Party panel: your horse, pet and companion (gear, orders, jobs)</td></tr>
 <tr><td>H</td><td>Mount / dismount your horse (outdoors only; attacking gets you off)</td></tr>
 <tr><td>Z · X · V</td><td>Companion orders: follow · stay · attack my target</td></tr>
@@ -3245,7 +3289,7 @@ function compCanRecruit(n) { const P = G.player; return !!(n && !n.trainer && !n
 function compStats(c) { const st = {}; let def = 0; for (const sl of SLOTS) { const it = c.equip[sl]; if (!it) continue; if (it.def) def += it.def; for (const [k, v] of Object.entries(it.stats || {})) st[k] = (st[k] || 0) + v; }
   const w = c.equip.weapon, b = w ? EQUIP_BASES[w.base] : null; const main = Math.max(st.str || 0, st.dex || 0, st.int || 0);
   return { maxHp: Math.round(70 + c.level * 20 + (st.vit || 0) * 9 + (st.hp || 0)), armor: Math.round(def + c.level * 1.5 + (st.vit || 0) * 0.5), dmg: w ? w.dmg : [3 + c.level, 5 + Math.round(c.level * 1.6)], power: 1 + c.level * 0.03 + main * 0.02,
-    speed: w ? w.speed : 1.2, type: w ? w.dtype : 'physical', range: b ? (b.melee ? b.range : Math.min(b.range, 240)) : 44, melee: b ? b.melee : true, crit: 0.05 + (st.crit || 0) }; }
+    speed: w ? w.speed : 1.2, type: w ? w.dtype : 'physical', range: b ? (b.melee ? b.range : Math.min(b.range, 240)) : 34, melee: b ? b.melee : true, crit: 0.05 + (st.crit || 0) }; }
 function recruitCompanion(n) { const P = G.player;
   const doIt = () => { if (P.companion) dismissCompanion(true);
     P.companion = { npcId: n.id, name: n.name, race: n.race, color: n.color, hair: n.hair, title: n.court ? n.title : (JOBS[n.job] ? JOBS[n.job].name : n.job), level: Math.max(1, P.level - 2), xp: 0, equip: {}, order: 'follow', downUntil: 0, work: null };
@@ -3283,7 +3327,7 @@ function updateComp(dt) {
   const spd = Math.max(150, P.speed * mountMult(P, m)) * 1.05, home = b.stayAt;
   // pick a target
   let foe = null;
-  if (c.order === 'attack') { foe = b.focus && !b.focus.dead && m.monsters.includes(b.focus) ? b.focus : null; if (!foe) { c.order = 'follow'; b.focus = null; } }
+  if (c.order === 'attack') { foe = b.focus && !b.focus.dead && !(b.focus.evadeT > 0) && m.monsters.includes(b.focus) ? b.focus : null; if (!foe) { c.order = 'follow'; b.focus = null; } }
   if (!foe) { const R0 = c.order === 'stay' ? 4 * CFG.TILE : 7 * CFG.TILE, cx = home ? home[0] : P.x, cy = home ? home[1] : P.y; let fd = R0;
     if (c.order === 'follow' && P.attackTarget && !P.attackTarget.dead && dist(P.attackTarget.x, P.attackTarget.y, P.x, P.y) < R0) foe = P.attackTarget;
     else for (const mo of m.monsters) { if (mo.dead || mo.def.passive) continue; const threat = mo.state === 'chase' && (mo.target === 'player' || mo.target === b || mo.target === G.pet); const d = dist(mo.x, mo.y, cx, cy); if ((threat || d < 2.5 * CFG.TILE && mo.state === 'chase') && d < fd) { fd = d; foe = mo; } } }
@@ -3366,7 +3410,7 @@ function packFog(f) { let s = ''; for (let i = 0; i < f.length; i += 8) { let b 
 function unpackFog(str, f) { const s = atob(str); for (let i = 0; i < s.length; i++) { const b = s.charCodeAt(i); for (let k = 0; k < 8; k++) if (i * 8 + k < f.length) f[i * 8 + k] = (b >> k) & 1; } }
 function serialize() {
   const P = G.player; const w = G.maps.world;
-  const p = JSON.parse(JSON.stringify(P, (k, v) => (k === 'path' || k === 'channel' || k === 'attackTarget' || k === 'interact' || k === 'dash' || k === 'st' || k === 'wpn') ? undefined : v));
+  const p = JSON.parse(JSON.stringify(P, (k, v) => (k === 'path' || k === 'attackMove' || k === 'chasePath' || k === 'channel' || k === 'attackTarget' || k === 'interact' || k === 'dash' || k === 'st' || k === 'wpn') ? undefined : v));
   if (P.map !== 'world' && INTERIORS[P.map]) { const r = P.retPos || w.spawn; p.map = 'world'; p.x = r.x * (P.retPos ? 1 : CFG.TILE); p.y = r.y * (P.retPos ? 1 : CFG.TILE); }
   else if (P.map !== 'world') { const c = w.pois[P.map] || w.pois.crypt; p.map = 'world'; p.x = (c.x + 0.5) * CFG.TILE; p.y = (c.y + 2.5) * CFG.TILE; }
   return { v: CFG.VERSION, savedAt: Date.now(), player: p, time: G.time, fog: packFog(w.fog),
@@ -3391,6 +3435,7 @@ function migrateSave(d) {
     d.migratedFrom = v;
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
+  if (older(v, '1.5.0')) { d.migratedFrom15 = v; delete p.attackMove; }
   if (older(v, '1.4.0')) { d.migratedFrom14 = v; p.horses = p.horses || []; p.pets = p.pets || []; p.companion = p.companion || null; p.mounted = false; }
   d.v = CFG.VERSION; return d;
 }
@@ -3406,6 +3451,7 @@ function applySave(d, slot) {
   for (const s of d.plots || []) { const pl = G.maps.world.plots[s.idx]; if (pl && s.crop) { pl.crop = s.crop; pl.plantedAt = G.time - s.age; pl.growDur = s.growDur; } }
   G.tasks = d.tasks || []; G.taskDay = d.taskDay; G.buyback = d.buyback || []; G.slot = slot;
   beginPlay(); log(`Welcome back, ${P.name}.`, 'gold'); if (d.migratedFrom) log(`Save updated from v${d.migratedFrom} to v${CFG.VERSION}. New: the Blightmarsh, Emberdeep Mine, world bosses, rare monsters, and townsfolk favors.`, 'gold');
+  if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
 }
@@ -3441,7 +3487,7 @@ function newGame(name, race, color, slot) {
   P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; G.player = P; G.slot = slot;
   beginPlay();
   log(`Welcome to Hearthvale, ${P.name}. Talk to the Elder in the square (click them) for rumors.`, 'gold');
-  log('Left-click to move/attack/interact. I inventory, C character, J jobs, M map, Esc menu.', 'dim');
+  log('Left-click to move/attack/interact. A + click to attack-move. I inventory, C character, J jobs, M map, Esc menu.', 'dim');
   saveGame(slot);
 }
 function changeMap(to) {
@@ -3476,6 +3522,8 @@ function onMouseDown(e) {
   if (!G.started || G.paused || G.dead) return; if (e.button !== 0) return;
   G.mouse.down = true; G.mouse.downT = 0; const P = G.player;
   const t = entityUnderMouse(); P.channel = null;
+  if (G.amArmed && (!t || t.kind !== 'monster')) { addEffect({ kind: 'click', x: G.mouse.wx, y: G.mouse.wy, t: 0.45, r: 14, color: '#ff6a5a' }); startAttackMove(G.mouse.wx, G.mouse.wy); return; }
+  G.amArmed = false; cv.style.cursor = ''; P.attackMove = null;
   if (t && t.kind === 'monster') { if (P.mounted) dismount('You hop off your horse to fight.'); P.attackTarget = t.ref; P.interact = null; P.path = null; P.holdMove = false; return; }
   P.attackTarget = null;
   if (t) { P.interact = t; P.holdMove = false; const tx = t.kind === 'obj' ? t.ref.x : Math.floor(t.ref.x / CFG.TILE), ty = t.kind === 'obj' ? t.ref.y : Math.floor(t.ref.y / CFG.TILE); P.path = findPath(curMap(), Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), tx, ty, 6000); return; }
@@ -3487,12 +3535,14 @@ function onKey(e) {
   const k = e.key.toLowerCase();
   if (!G.started) return;
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { if (k === 'escape') e.target.blur(); return; }
+  if (k === 'escape' && G.amArmed) { G.amArmed = false; cv.style.cursor = ''; e.preventDefault(); return; }
   if (k === 'escape') { if (UI.open === 'choice') UI.cancelChoice(); else if (UI.open) UI.close(); else UI.menu(); e.preventDefault(); return; }
   if (UI._choices && /^[1-9]$/.test(k)) { UI.pickChoice(+k - 1); e.preventDefault(); return; }
   if (k === 'l' || k === 'enter') { UI.toggleChat(); e.preventDefault(); return; }
   if (G.dead) return;
   if (k === 'k') return UI.toggle('party'); if (k === 'i') return UI.toggle('inv'); if (k === 'c') return UI.toggle('char'); if (k === 'j') return UI.toggle('jobs'); if (k === 'm') return UI.toggle('map');
   if (G.paused) return;
+  if (k === 'a') { G.amArmed = true; cv.style.cursor = 'crosshair'; UI.dirty = true; return; }
   if (k === 'h') { toggleMount(); return; } const oi = 'zxv'.indexOf(k); if (oi >= 0 && k.length === 1) { setOrder(['follow', 'stay', 'attack'][oi]); return; }
   const qi = 'qwer'.indexOf(k); if (qi >= 0 && k.length === 1) { castSkill(G.player, qi, G.mouse.wx, G.mouse.wy); e.preventDefault(); return; }
   const ni = '1234'.indexOf(k); if (ni >= 0 && k.length === 1) { const id = G.player.quick[ni]; if (id) useConsumable(G.player, id); return; }
@@ -3579,16 +3629,19 @@ function updatePlayerMove(dt) {
   let spd = P.speed * mountMult(P, m); const tl = TILE_DEF[m.tile(Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE))]; if (tl.slow) spd *= tl.slow;
   if (P.chill > 0) spd *= 0.6; if (P.rootT > 0) spd = 0.01;
   P.atkCd = (P.atkCd || 0) - dt; P.moving = false;
+  if (P.attackMove && !P.attackTarget) { const foe = attackMoveFoe(P, m); if (foe) { P.attackTarget = foe; P.attackMove.engaged = true; P.path = null; } }
   if (P.attackTarget) {
-    const mo = P.attackTarget; if (mo.dead) { P.attackTarget = null; return; } if (P.mounted) dismount('You hop off your horse to fight.');
+    const mo = P.attackTarget; if (mo.dead || mo.evadeT > 0 || !m.monsters.includes(mo)) { P.attackTarget = null; if (P.attackMove) attackMoveRepath(P, m); return; } if (P.mounted) dismount('You hop off your horse to fight.');
     const d = dist(mo.x, mo.y, P.x, P.y); const reach = P.wpn.melee ? P.wpn.range + mo.size * 0.6 : P.wpn.range;
     if (d <= reach) { P.facing = Math.atan2(mo.y - P.y, mo.x - P.x); P.path = null;
       if (P.atkCd <= 0) { P.atkCd = 1 / (P.wpn.speed * P.aspd); P.atkAnim = 0.18; if (P.stealth) P.stealth = 0;
         if (P.wpn.melee) { playerStrike(mo, 1, P.wpn.type, {}); sfx('hit'); }
         else { spawnProj({ owner: 'player', basic: true, x: P.x, y: P.y, ang: P.facing, speed: 600, range: reach + 60, type: P.wpn.type, color: DMG_COLORS[P.wpn.type], r: 4 }); sfx('shoot'); } }
-    } else walkToward(mo.x, mo.y, spd, dt);
+    } else chaseToward(P, m, mo, spd, dt);
     return;
   }
+  if (P.attackMove) { const am = P.attackMove; if (P.path && P.path.length) followPath(spd, dt); else if (walkToward(am.x, am.y, spd, dt)) { P.attackMove = null; return; }
+    if (dist(P.x, P.y, am.x, am.y) < 8) P.attackMove = null; return; }
   if (P.interact) { const [x, y, r] = interactRange(P.interact); if (P.interact.kind !== 'obj' && P.interact.ref.hidden) { P.interact = null; return; } if (dist(P.x, P.y, x, y) <= r) { doInteract(P.interact); return; }
     if (P.path && P.path.length) followPath(spd, dt); else walkToward(x, y, spd, dt); return; }
   if (P.path && P.path.length) followPath(spd, dt);
@@ -3596,6 +3649,17 @@ function updatePlayerMove(dt) {
   // auto pickup
   for (const dr of m.drops.slice()) if (dr.t > 0.4 && dist(dr.x, dr.y, P.x, P.y) < 24) pickupDrop(dr, false);
 }
+// v1.5 attack-move (press A, then left-click a spot): walk there, fighting anything hostile on the way
+function attackMoveFoe(P, m) { const R = P.wpn.melee ? CFG.ATTACK_MOVE_RADIUS : Math.max(CFG.ATTACK_MOVE_RADIUS, Math.min(P.wpn.range, 300)); let best = null, bd = R;
+  for (const mo of m.monsters) { if (mo.dead || (mo.def.passive && mo.state !== 'chase') || mo.evadeT > 0) continue; const d = dist(mo.x, mo.y, P.x, P.y) - (mo.state === 'chase' && mo.target === 'player' ? 40 : 0); if (d < bd) { bd = d; best = mo; } }
+  return best; }
+function attackMoveRepath(P, m) { const am = P.attackMove; P.path = findPath(m, Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), Math.floor(am.x / CFG.TILE), Math.floor(am.y / CFG.TILE), 6000); if (P.path && P.path.length) P.path[P.path.length - 1] = Object.assign(P.path[P.path.length - 1], { exact: [am.x, am.y] }); }
+function startAttackMove(wx, wy) { const P = G.player, m = curMap(); P.attackTarget = null; P.interact = null; P.moveGoal = null; P.holdMove = false; P.channel = null; P.attackMove = { x: wx, y: wy, t: 0 }; attackMoveRepath(P, m); if (!P.path) { P.path = null; } G.amArmed = false; cv.style.cursor = ''; }
+// chase a monster; go around obstacles instead of walking into a tree
+function chaseToward(P, m, mo, spd, dt) { P.chaseT = (P.chaseT || 0) - dt;
+  if (P.chaseT <= 0) { P.chaseT = 0.4; P.chaseLos = losClear(m, P.x, P.y, mo.x, mo.y, 8); P.chasePath = P.chaseLos ? null : findPath(m, Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), Math.floor(mo.x / CFG.TILE), Math.floor(mo.y / CFG.TILE), 3000); }
+  if (P.chasePath && P.chasePath.length) { const [tx, ty] = P.chasePath[0]; const wx = (tx + 0.5) * CFG.TILE, wy = (ty + 0.5) * CFG.TILE; if (dist(P.x, P.y, wx, wy) < 6) P.chasePath.shift(); else walkToward(wx, wy, spd, dt); }
+  else walkToward(mo.x, mo.y, spd, dt); }
 function followPath(spd, dt) {
   const P = G.player, m = curMap(); const n = P.path[0]; const [wx, wy] = n.exact || tileCenter(n[0], n[1]);
   const d = dist(P.x, P.y, wx, wy); P.moving = true;
@@ -3730,6 +3794,8 @@ function render() {
   if (G.pet && !G.pet.hidden && G.pet.map === m.id) list.push({ y: G.pet.kind === 'falcon' ? P.y + 400 : G.pet.y, f: drawPet });
   if (G.comp && G.comp.map === m.id) list.push({ y: G.comp.y, f: drawComp });
   if (G.falconMarks && G.falconMarks.length && G.pet && G.pet.kind === 'falcon') drawFalconMarks(now);
+  if (P.attackMove) { const am = P.attackMove, pu = 0.6 + Math.sin(now * 6) * 0.3; ctx.strokeStyle = `rgba(255,100,80,${pu})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(am.x, am.y, 11, 0, 7); ctx.moveTo(am.x - 6, am.y - 6); ctx.lineTo(am.x + 6, am.y + 6); ctx.moveTo(am.x + 6, am.y - 6); ctx.lineTo(am.x - 6, am.y + 6); ctx.stroke(); ctx.lineWidth = 1; }
+  if (G.amArmed) { ctx.strokeStyle = 'rgba(255,100,80,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(G.mouse.wx, G.mouse.wy, 14, 0, 7); ctx.stroke(); ctx.lineWidth = 1; }
   list.sort((a, b) => a.y - b.y);
   const hov = G.started && !G.paused ? entityUnderMouse() : null; G.hover = hov;
   for (const it of list) it.f(it, now);
