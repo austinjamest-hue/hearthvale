@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.11.0',
+  VERSION: '1.11.1',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -257,24 +257,24 @@ const RACES = {
 const SKILLS = {
   power_strike: { name: 'Power Strike', kind: 'melee', mana: 6, cd: 3, mult: 1.6, arc: 1.4, range: 60, type: 'physical', desc: 'A heavy swing toward the cursor.' },
   // Warrior
-  cleave:     { name: 'Cleave', kind: 'melee', mana: 8, cd: 2.5, mult: 1.5, arc: 2.2, range: 70, type: 'physical', desc: 'Wide swing toward the cursor hitting all enemies in front.' },
+  cleave:     { name: 'Cleave', kind: 'melee', mana: 8, cd: 2.5, mult: 1.7, arc: 2.2, range: 70, type: 'physical', desc: 'Wide swing toward the cursor hitting all enemies in front.' },
   war_cry:    { name: 'War Cry', kind: 'buff', mana: 15, cd: 18, buff: { id: 'war_cry', dur: 8, dmgMult: 0.25, defMult: 0.25 }, taunt: 200, desc: '+25% damage and armor for 8s. Pulls nearby enemies onto you.' },
-  charge:     { name: 'Charge', kind: 'dash', mana: 12, cd: 9, dist: 230, mult: 1.2, stun: 1.0, type: 'physical', desc: 'Rush toward the cursor, hitting and stunning enemies in your way.' },
+  charge:     { name: 'Charge', kind: 'dash', mana: 12, cd: 9, dist: 230, mult: 1.7, stun: 1.0, type: 'physical', desc: 'Rush toward the cursor, hitting and stunning enemies in your way.' },
   earthshatter:{ name: 'Earthshatter', kind: 'nova', ult: true, mana: 40, cd: 60, mult: 4.0, radius: 150, stun: 2.0, type: 'physical', desc: 'ULTIMATE. Slam the ground: huge damage and a 2s stun around you.' },
   // Ranger
-  pierce_arrow:{ name: 'Piercing Arrow', kind: 'proj', mana: 7, cd: 2.5, mult: 1.6, speed: 620, range: 520, pierce: true, type: 'physical', desc: 'Skillshot. An arrow that passes through every enemy in a line.' },
+  pierce_arrow: { name: 'Piercing Arrow', kind: 'proj', mana: 7, cd: 2.5, mult: 1.9, speed: 620, range: 520, pierce: true, type: 'physical', desc: 'Skillshot. An arrow that passes through every enemy in a line.' },
   volley:     { name: 'Volley', kind: 'cone', mana: 14, cd: 7, mult: 0.9, count: 7, spread: 0.7, speed: 560, range: 420, type: 'physical', desc: 'Fire a fan of 7 arrows toward the cursor.' },
   tumble:     { name: 'Tumble', kind: 'dash', mana: 8, cd: 7, dist: 150, mult: 0, buff: { id: 'tumble', dur: 3, dmgMult: 0.4 }, desc: 'Roll toward the cursor. Your next 3s of attacks deal +40% damage.' },
   arrow_rain: { name: 'Rain of Arrows', kind: 'ground', ult: true, mana: 40, cd: 55, mult: 0.85, radius: 130, ticks: 6, tickTime: 0.5, range: 520, slow: 0.4, type: 'physical', desc: 'ULTIMATE. Arrows pour on the target area for 3s, slowing enemies.' },
   // Mage
   firebolt:   { name: 'Firebolt', kind: 'proj', mana: 8, cd: 1.8, mult: 1.7, speed: 520, range: 520, splash: 50, type: 'fire', desc: 'Skillshot. A bolt of fire that bursts on impact.' },
-  frost_nova: { name: 'Frost Nova', kind: 'nova', mana: 16, cd: 10, mult: 1.1, radius: 130, slow: 0.6, slowDur: 3, type: 'frost', desc: 'Blast of cold around you. Slows enemies by 60% for 3s.' },
+  frost_nova: { name: 'Frost Nova', kind: 'nova', mana: 16, cd: 10, mult: 1.5, radius: 130, slow: 0.6, slowDur: 3, type: 'frost', desc: 'Blast of cold around you. Slows enemies by 60% for 3s.' },
   blink:      { name: 'Blink', kind: 'blink', mana: 12, cd: 8, dist: 220, desc: 'Teleport to the cursor (short range).' },
   meteor:     { name: 'Meteor', kind: 'ground', ult: true, mana: 50, cd: 60, mult: 6.0, radius: 120, delay: 1.2, range: 560, type: 'fire', desc: 'ULTIMATE. Call a meteor onto the target area after a short delay.' },
   // Cleric
-  smite:      { name: 'Smite', kind: 'proj', mana: 7, cd: 2, mult: 1.6, speed: 560, range: 480, type: 'holy', desc: 'Skillshot. A lance of holy light. Undead hate it.' },
-  mend:       { name: 'Mending Light', kind: 'heal', mana: 18, cd: 9, heal: 1.0, hot: 0.33, desc: 'A burst of healing light, plus a short linger of warmth. Scales with Intellect, your level and Cleric rank — not with weapon damage.' },
-  sanctuary:  { name: 'Sanctuary', kind: 'ground', mana: 20, cd: 14, mult: 0.45, radius: 110, ticks: 8, tickTime: 0.5, range: 400, healTick: 0.05, type: 'holy', desc: 'Consecrate the target area: holy damage to enemies, healing you while you stand in it. Damage and healing scale with Intellect, your level and Cleric rank — not with weapon damage.' },
+  smite:      { name: 'Smite', kind: 'proj', mana: 7, cd: 2, mult: 1.75, speed: 560, range: 480, type: 'holy', desc: 'Skillshot. A lance of holy light. Undead hate it.' },
+  mend:       { name: 'Mending Light', kind: 'heal', mana: 18, cd: 9, heal: 1.0, hot: 0.33, desc: 'A burst of healing light, plus a short linger of warmth. Scales with Intellect, your level, mastery tier and Cleric rank — not with weapon damage.' },
+  sanctuary:  { name: 'Sanctuary', kind: 'ground', mana: 20, cd: 14, mult: 0.45, radius: 110, ticks: 8, tickTime: 0.5, range: 400, healTick: 0.05, type: 'holy', desc: 'Consecrate the target area: holy damage to enemies, healing you while you stand in it. Damage and healing scale with Intellect, your level, mastery tier and Cleric rank — not with weapon damage.' },
   divine_wrath:{ name: 'Divine Wrath', kind: 'nova', ult: true, mana: 45, cd: 60, mult: 3.6, radius: 170, type: 'holy', buff: { id: 'divine', dur: 6, dmgTaken: -0.4 }, desc: 'ULTIMATE. Holy nova around you, then take 40% less damage for 6s.' },
   // Rogue
   shiv:       { name: 'Shiv', kind: 'melee', mana: 6, cd: 1.6, mult: 1.3, arc: 1.2, range: 60, critBonus: 0.3, poison: 0.5, type: 'physical', desc: 'Quick stab toward the cursor. +30% crit chance and poisons the target.' },
@@ -392,10 +392,10 @@ const EQUIP_BASES = {
   crossbow: { slot: 'weapon', name: 'Crossbow', melee: false, twoHand: true, speed: 0.7, dmg: 1.6, range: 330, stat: 'dex', type: 'physical', proj: 'bolt' },
   greatsword: { slot: 'weapon', name: 'Greatsword', melee: true, reach: 'long', twoHand: true, speed: 0.85, dmg: 1.4, range: 58, stat: 'str', type: 'physical' },
   bow:    { slot: 'weapon', name: 'Bow', melee: false, twoHand: true, speed: 1.15, dmg: 0.95, range: 380, stat: 'dex', type: 'physical', proj: 'arrow' },
-  staff:  { slot: 'weapon', name: 'Staff', melee: false, speed: 0.9, dmg: 1.15, range: 340, stat: 'int', type: 'arcane', proj: 'orb', implicit: { spellDmg: 2, spellPct: 0.05 } },
-  wand:   { slot: 'weapon', name: 'Wand', melee: false, speed: 1.3, dmg: 0.8, range: 320, stat: 'int', type: 'holy', proj: 'spark', implicit: { spellDmg: 1.2, spellPct: 0.03 } },
+  staff:  { slot: 'weapon', name: 'Staff', melee: false, speed: 0.9, dmg: 1.15, range: 340, stat: 'int', type: 'arcane', proj: 'orb', implicit: { spellDmg: 3, spellPct: 0.10 } },
+  wand:   { slot: 'weapon', name: 'Wand', melee: false, speed: 1.3, dmg: 0.8, range: 320, stat: 'int', type: 'holy', proj: 'spark', implicit: { spellDmg: 2, spellPct: 0.07 } },
   shield: { slot: 'offhand', name: 'Shield', def: 1.3, implicit: { block: 0.08 } },
-  tome:   { slot: 'offhand', name: 'Tome', def: 0.3, implicit: { mana: 1, spellDmg: 1, spellPct: 0.04 } },
+  tome:   { slot: 'offhand', name: 'Tome', def: 0.3, implicit: { mana: 1, spellDmg: 1.5, spellPct: 0.06 } },
   plate_head: { slot: 'head', weight: 'plate', name: 'Helm' }, plate_chest: { slot: 'chest', weight: 'plate', name: 'Breastplate' }, plate_legs: { slot: 'legs', weight: 'plate', name: 'Greaves' }, plate_hands: { slot: 'hands', weight: 'plate', name: 'Gauntlets' }, plate_feet: { slot: 'feet', weight: 'plate', name: 'Sabatons' },
   leather_head: { slot: 'head', weight: 'leather', name: 'Cap' }, leather_chest: { slot: 'chest', weight: 'leather', name: 'Jerkin' }, leather_legs: { slot: 'legs', weight: 'leather', name: 'Leggings' }, leather_hands: { slot: 'hands', weight: 'leather', name: 'Gloves' }, leather_feet: { slot: 'feet', weight: 'leather', name: 'Boots' },
   cloth_head: { slot: 'head', weight: 'cloth', name: 'Hood' }, cloth_chest: { slot: 'chest', weight: 'cloth', name: 'Robe' }, cloth_legs: { slot: 'legs', weight: 'cloth', name: 'Trousers' }, cloth_hands: { slot: 'hands', weight: 'cloth', name: 'Wraps' }, cloth_feet: { slot: 'feet', weight: 'cloth', name: 'Slippers' },
@@ -1690,13 +1690,26 @@ function recalc(P) {
 function typeBonus(P, type) { const k = { fire: 'firePct', frost: 'frostPct', holy: 'holyPct', physical: 'physPct' }[type]; return k ? gearStat(P, k) : 0; }
 function classMainStat(P) { return P.st[CLASSES[P.cls].main] || 0; }
 function classRankOf(P) { const c = P.classes[P.cls]; return (c && c.rank) || 1; }
-// v1.11: class skills scale from main stat + level + class rank. Weapons do not enter this.
+// v1.11.1: class skills scale from the class main stat, an expected-power curve for your level (NOT your weapon),
+// a mastery tier that steps up at levels 10/20/30/40/50, and a small class-rank bonus. Weapons only drive basic attacks.
 // Staves, wands and tomes add flat spell damage and % spell power to non-physical skills and to heals.
+const SKILL_W0 = 7;                       // expected "weapon-equivalent" power at low level (matches the starter sword)
+const SKILL_W_PER_LEVEL = 2;              // grows 2 per level past 5, like gear does (a typical weapon is ~5 + 2 x item level)
+const SKILL_TIERS = [                     // [min level, multiplier, name]
+  [1, 1.00, 'Novice'], [10, 1.05, 'Adept'], [20, 1.10, 'Expert'], [30, 1.16, 'Master'], [40, 1.22, 'Grandmaster'], [50, 1.28, 'Paragon'],
+];
+function skillTierIndex(level) { let k = 0; for (let i = 0; i < SKILL_TIERS.length; i++) if (level >= SKILL_TIERS[i][0]) k = i; return k; }
+function skillTierMult(level) { return SKILL_TIERS[skillTierIndex(level)][1]; }
+function skillTierName(level) { return SKILL_TIERS[skillTierIndex(level)][2]; }
+function skillBasePower(level) { return Math.max(SKILL_W0, 5 + SKILL_W_PER_LEVEL * (level - 2)); }  // tracks gear (5 + 2 x item level) a couple of levels behind
+function skillRankMult(P) { return 1 + 0.008 * (classRankOf(P) - 1); }
+function skillStatMult(P) { return 1 + 0.025 * classMainStat(P); }
 function skillPotency(P) {
-  return 3 + 0.55 * P.level + 0.45 * classRankOf(P) + 0.18 * classMainStat(P);
+  return skillBasePower(P.level) * skillStatMult(P) * skillTierMult(P.level) * skillRankMult(P);
 }
 function skillHealPotency(P) {
-  return 12 + 2.8 * P.level + 2 * classRankOf(P) + 1.15 * classMainStat(P);
+  // heals keep their own gentler curve (so they stay a sensible share of max life) but share the mastery tiers at half strength
+  return (16 + 2.0 * P.level + 1.5 * classRankOf(P) + 0.9 * classMainStat(P)) * (1 + (skillTierMult(P.level) - 1) * 0.5);
 }
 function isSpellType(type) { return !!type && type !== 'physical'; }
 function applySpellGear(P, amount, spell) {
@@ -1729,9 +1742,13 @@ function skillHitPreview(P, S) {
   if (!S || !S.mult) return 0;
   return skillHitBase(P, S.mult, S.type) * (1 + typeBonus(P, S.type));
 }
-function skillScaleBlurb(P) {
+function skillScaleBlurb(P, healOnly) {
   const main = STAT_NAMES[CLASSES[P.cls].main], cname = CLASSES[P.cls].name;
-  return 'Scales with ' + main + ', your level and ' + cname + ' rank. Your weapon\'s damage does not apply.';
+  if (healOnly) return 'Healing power ' + skillHealPotency(P).toFixed(1) + ' from your level, ' + main + ', ' + cname + ' rank ' + classRankOf(P) + ' and ' + skillTierName(P.level) + ' mastery (+' + Math.round((skillTierMult(P.level) - 1) * 50) + '%). Mastery tiers rise at levels 10, 20, 30, 40 and 50.';
+  const tier = skillTierName(P.level), tm = Math.round((skillTierMult(P.level) - 1) * 100), rk = Math.round((skillRankMult(P) - 1) * 100);
+  return 'Skill power ' + skillPotency(P).toFixed(1) + ' = level ' + P.level + ' base ' + skillBasePower(P.level) + ' × ' + main + ' bonus ×' + skillStatMult(P).toFixed(2)
+    + ' × ' + tier + ' mastery' + (tm ? ' +' + tm + '%' : '') + ' × ' + cname + ' rank ' + classRankOf(P) + (rk ? ' +' + rk + '%' : '')
+    + '; the skill then multiplies that. Mastery tiers rise at levels 10, 20, 30, 40 and 50. Your weapon\'s damage does not apply.';
 }
 function skillTooltipExtra(P, S) {
   if (!S) return '';
@@ -1749,7 +1766,7 @@ function skillTooltipExtra(P, S) {
   if (S.healTick) bits.push('While you stand in it, you heal <b>' + Math.round(skillHealAmount(P, S.healTick)) + '</b> per wave.');
   if ((S.mult && S.kind !== 'buff' && S.mult > 0) || S.heal || S.healTick) {
     const spell = isSpellType(S.type) || S.heal || S.healTick;
-    bits.push('<div class="tt-dim">' + skillScaleBlurb(P) + (spell ? ' Staves, wands and tomes can add Spell Damage and Spell Power.' : '') + '</div>');
+    bits.push('<div class="tt-dim">' + skillScaleBlurb(P, !(S.mult && S.kind !== 'buff' && S.mult > 0)) + (spell ? ' Staves, wands and tomes can add Spell Damage and Spell Power.' : '') + '</div>');
     const typB = typeBonus(P, S.type), buff = buffVal(P, 'dmgMult');
     const extra = [];
     if (typB) extra.push('+' + Math.round(typB * 100) + '% ' + S.type);
@@ -1777,6 +1794,7 @@ function gainXp(P, n) {
   while (P.xp >= xpToNext(P.level) && P.level < CFG.MAX_LEVEL) {
     P.xp -= xpToNext(P.level); P.level++; P.statPts += CFG.STAT_POINTS_PER_LEVEL; recalc(P); P.hp = P.maxHp; P.mana = P.maxMana;
     addText(P.x, P.y - 40, 'LEVEL UP!', '#ffd24a', 20); log(`You reached level ${P.level}! (+${CFG.STAT_POINTS_PER_LEVEL} stat points, press C)`, 'gold'); sfx('level');
+    if (SKILL_TIERS.some(tr => tr[0] === P.level && tr[0] > 1)) log(`${skillTierName(P.level)} mastery! Your class skills now deal +${Math.round((skillTierMult(P.level) - 1) * 100)}% damage (and heal more).`, 'gold');
   }
   // class xp
   const c = P.classes[P.cls];
@@ -3481,7 +3499,7 @@ const HELP_HTML = `<table class="help">
 <tr><td>A, then left-click</td><td>Attack-move: walk to that spot and fight anything hostile on the way (any normal click cancels)</td></tr>
 <tr><td>S</td><td>Stop moving: cancel your current walk, attack-move and queued interaction</td></tr>
 <tr><td>Left-click person / object</td><td>Talk, gather, craft, open, use. Walk-in buildings (castle rooms, guild halls, your home) open when you click the door.</td></tr>
-<tr><td>Q W E R</td><td>Class skills, aimed at the cursor (R = ultimate, unlocks at class rank 8). Damage and healing scale with your class's main stat, your level and your class rank — not with your weapon's damage. Hover a skill for live numbers. Staves, wands and tomes add Spell Damage and Spell Power for spells and heals. Buffs, crits and +% Fire / Frost / Holy still apply after. Basic attacks still use the weapon.</td></tr>
+<tr><td>Q W E R</td><td>Class skills, aimed at the cursor (R = ultimate, unlocks at class rank 8). Damage and healing scale with your class's main stat, your level, a mastery tier that steps up at levels 10/20/30/40/50, and your class rank — so skills keep out-damaging basic attacks as you grow. Your weapon's damage does not feed skills. Hover a skill for live numbers. Staves, wands and tomes add Spell Damage and Spell Power for spells and heals. Buffs, crits and +% Fire / Frost / Holy still apply after. Basic attacks still use the weapon.</td></tr>
 <tr><td>1 2 3 4</td><td>Quick slots: potions, food, oils. Drag any consumable from your bag (I) onto a slot to change it, drag one slot onto another to swap, right-click a slot to clear it</td></tr>
 <tr><td>I · C · J · K · M</td><td>Bag · Character · Trades &amp; Journal · Party · Map</td></tr>
 <tr><td>Hover an item · hold Shift</td><td>See the item. Hold Shift to compare it side by side with what you (and your companion) wear: green is better, red is worse.</td></tr>
@@ -3509,7 +3527,7 @@ function statTooltip(P, k) {
   const v = P.st[k], C = CLASSES[P.cls], dmgStat = P.st[P.wpn.stat] >= P.st[C.main] ? P.wpn.stat : C.main;
   const pct = x => (x * 100).toFixed(1) + '%'; const mine = dmgStat === k;
   const dmgLine = `Basic attacks: +2.5% damage per point if it is your damage stat (the higher of your weapon's stat and your class's main stat)${mine ? `: <b class="gold">yes, +${pct(v * 0.025)} on left-click attacks</b>` : ': <span class="tt-dim">not right now</span>'}.`;
-  const skillLine = k === C.main ? `<div>Class skills (damage and healing) scale with ${STAT_NAMES[k]} (your class main stat), plus your level and class rank — not with your weapon's damage.</div>` : '';
+  const skillLine = k === C.main ? `<div>Class skills (damage and healing) scale with ${STAT_NAMES[k]} (your class main stat), plus your level, mastery tier (levels 10/20/30/40/50) and class rank — not with your weapon's damage.</div>` : '';
   const t = {
     str: `<div class="tt-name">Strength: ${v}</div><div class="tt-desc">Power for swords, greataxes and maces, and the main stat of Warriors.</div><div>${dmgLine}</div>${skillLine}`,
     dex: `<div class="tt-name">Dexterity: ${v}</div><div class="tt-desc">Precision for daggers and bows, and the main stat of Rangers and Rogues.</div><div>${dmgLine}</div>${skillLine}<div>+0.2% crit chance per point: <b>+${pct(v * 0.002)}</b> (total ${pct(P.crit)})</div><div>+0.2% attack speed per point: <b>+${pct(v * 0.002)}</b></div>`,
@@ -5043,6 +5061,7 @@ function migrateSave(d) {
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
+  if (older(v, '1.11.1')) { d.migratedFrom1111 = v; }
   if (older(v, '1.11.0')) { d.migratedFrom111 = v; }
   if (older(v, '1.10.0')) { d.migratedFrom110 = v; }
   if (older(v, '1.9.0')) { d.migratedFrom19 = v; }
@@ -5056,18 +5075,20 @@ function migrateSave(d) {
 }
 
 // v1.11: older staves, wands and tomes in a save get the new spell-power implicit if they lack it.
-function grantSpellImplicit(it) {
+function grantSpellImplicitBase(it, force) {
   if (!it || it.kind !== 'equip') return;
   const b = typeof EQUIP_BASES !== 'undefined' && EQUIP_BASES[it.base]; if (!b || !b.implicit) return;
-  if (it.stats && (it.stats.spellDmg || it.stats.spellPct)) return;
+  if (!force && it.stats && (it.stats.spellDmg || it.stats.spellPct)) return;
   if (b.implicit.spellDmg == null && b.implicit.spellPct == null) return;
   it.stats = it.stats || {};
   const ilvl = it.ilvl || 1;
   if (b.implicit.spellDmg) it.stats.spellDmg = Math.round(b.implicit.spellDmg * (1 + ilvl * 0.55));
   if (b.implicit.spellPct) it.stats.spellPct = +(b.implicit.spellPct * (1 + ilvl * 0.02)).toFixed(3);
 }
-function grantSpellImplicitsOnPlayer(P) {
+function grantSpellImplicit(it) { return grantSpellImplicitBase(it, false); }
+function grantSpellImplicitsOnPlayer(P, force) {
   if (!P) return;
+  const grantSpellImplicit = (it) => grantSpellImplicitBase(it, force);
   for (const sl of SLOTS) grantSpellImplicit(P.equip && P.equip[sl]);
   for (const it of (P.inv || [])) grantSpellImplicit(it);
   if (P.bank && P.bank.items) for (const it of P.bank.items) grantSpellImplicit(it);
@@ -5081,17 +5102,18 @@ function applySave(d, slot) {
   if (d.migratedFrom16 && !P.tut) P.tut = { offered: true, offerPending: true, active: false }; // existing saves: offer the tour once, don't force it
   P.bank.items = (P.bank.items || []).concat(new Array(Math.max(0, CFG.BANK_SLOTS - (P.bank.items || []).length)).fill(null));
   while (P.inv.length < CFG.INV_SLOTS) P.inv.push(null);
-  G.player = P; grantSpellImplicitsOnPlayer(P); P.map = 'world'; recalc(P); royal();
+  G.player = P; grantSpellImplicitsOnPlayer(P, !!d.migratedFrom1111); P.map = 'world'; recalc(P); royal();
   { const w = G.maps.world; if (inCastle(w, P.x, P.y, 3) || w.solidPx(P.x, P.y)) { P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; d.movedOut = true; } }
   G.time = d.time || 0; unpackFog(d.fog, G.maps.world.fog); rebuildMapImage(G.maps.world);
   for (const s of d.plots || []) { const pl = G.maps.world.plots[s.idx]; if (pl && s.crop) { pl.crop = s.crop; pl.plantedAt = G.time - s.age; pl.growDur = s.growDur; } }
-  G.tasks = d.tasks || []; G.taskDay = d.taskDay; G.buyback = d.buyback || []; G.slot = slot; for (const it of G.buyback) grantSpellImplicit(it);
+  G.tasks = d.tasks || []; G.taskDay = d.taskDay; G.buyback = d.buyback || []; G.slot = slot; for (const it of G.buyback) grantSpellImplicitBase(it, !!d.migratedFrom1111);
   beginPlay(); log(`Welcome back, ${P.name}.`, 'gold'); fixTwoHand(P); { const c = P.companion; if (c && isTwoHand(c.equip.weapon) && c.equip.offhand) { const x = c.equip.offhand; delete c.equip.offhand; const wh = stashItem(P, x); if (wh) log(`${c.name}'s ${x.name} was moved to your ${wh} (two-handed weapon).`, 'gold'); else c.equip.offhand = x; } } if (d.migratedFrom) log(`Save updated from v${d.migratedFrom} to v${CFG.VERSION}. New: the Blightmarsh, Emberdeep Mine, world bosses, rare monsters, and townsfolk favors.`, 'gold');
   if (d.migratedFrom171) log(`New in v1.7.1: hold Shift over gear to compare side by side, zoom and drag the map (M), add your own map markers (right-click the map), and click the minimap or map to walk there.`, 'gold');
   if (d.migratedFrom17) log(`New in v1.7: guilds! Six guild halls stand around town (free to join once you know a trade): paid contracts, reputation ranks up to Guildmaster, trade secrets, and random world events marked on your map.`, 'gold');
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
+  if (d.migratedFrom1111) log('New in v1.11.1: class skills stay ahead of basic attacks at every level. Skill power now follows an expected-power curve for your level, with mastery tiers that step up at levels 10, 20, 30, 40 and 50. Frost Nova and Charge hit harder; staves, wands and tomes have a stronger spell bonus. Your weapon still does not feed skills.', 'gold');
   if (d.migratedFrom111) log('New in v1.11: class skills (damage and healing) now scale with your class main stat, your level and your class rank — not with your weapon\'s damage. Basic attacks still use the weapon. Staves, wands and tomes add Spell Damage and Spell Power for spells and heals.', 'gold');
 }
 function loadGame(slot) { const s = localStorage.getItem(SAVE_KEY(slot)); if (!s) return; try { applySave(JSON.parse(s), slot); UI.close(); } catch (e) { alert('Could not load save: ' + e.message); console.error(e); } }
