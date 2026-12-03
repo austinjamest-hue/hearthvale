@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.10.0',
+  VERSION: '1.11.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -273,8 +273,8 @@ const SKILLS = {
   meteor:     { name: 'Meteor', kind: 'ground', ult: true, mana: 50, cd: 60, mult: 6.0, radius: 120, delay: 1.2, range: 560, type: 'fire', desc: 'ULTIMATE. Call a meteor onto the target area after a short delay.' },
   // Cleric
   smite:      { name: 'Smite', kind: 'proj', mana: 7, cd: 2, mult: 1.6, speed: 560, range: 480, type: 'holy', desc: 'Skillshot. A lance of holy light. Undead hate it.' },
-  mend:       { name: 'Mending Light', kind: 'heal', mana: 18, cd: 9, heal: 0.30, hot: 0.10, desc: 'Heal 30% of max HP now and 10% more over 5s.' },
-  sanctuary:  { name: 'Sanctuary', kind: 'ground', mana: 20, cd: 14, mult: 0.45, radius: 110, ticks: 8, tickTime: 0.5, range: 400, healTick: 0.015, type: 'holy', desc: 'Consecrate the target area: holy damage to enemies, healing you while you stand in it.' },
+  mend:       { name: 'Mending Light', kind: 'heal', mana: 18, cd: 9, heal: 1.0, hot: 0.33, desc: 'A burst of healing light, plus a short linger of warmth. Scales with Intellect, your level and Cleric rank — not with weapon damage.' },
+  sanctuary:  { name: 'Sanctuary', kind: 'ground', mana: 20, cd: 14, mult: 0.45, radius: 110, ticks: 8, tickTime: 0.5, range: 400, healTick: 0.05, type: 'holy', desc: 'Consecrate the target area: holy damage to enemies, healing you while you stand in it. Damage and healing scale with Intellect, your level and Cleric rank — not with weapon damage.' },
   divine_wrath:{ name: 'Divine Wrath', kind: 'nova', ult: true, mana: 45, cd: 60, mult: 3.6, radius: 170, type: 'holy', buff: { id: 'divine', dur: 6, dmgTaken: -0.4 }, desc: 'ULTIMATE. Holy nova around you, then take 40% less damage for 6s.' },
   // Rogue
   shiv:       { name: 'Shiv', kind: 'melee', mana: 6, cd: 1.6, mult: 1.3, arc: 1.2, range: 60, critBonus: 0.3, poison: 0.5, type: 'physical', desc: 'Quick stab toward the cursor. +30% crit chance and poisons the target.' },
@@ -392,10 +392,10 @@ const EQUIP_BASES = {
   crossbow: { slot: 'weapon', name: 'Crossbow', melee: false, twoHand: true, speed: 0.7, dmg: 1.6, range: 330, stat: 'dex', type: 'physical', proj: 'bolt' },
   greatsword: { slot: 'weapon', name: 'Greatsword', melee: true, reach: 'long', twoHand: true, speed: 0.85, dmg: 1.4, range: 58, stat: 'str', type: 'physical' },
   bow:    { slot: 'weapon', name: 'Bow', melee: false, twoHand: true, speed: 1.15, dmg: 0.95, range: 380, stat: 'dex', type: 'physical', proj: 'arrow' },
-  staff:  { slot: 'weapon', name: 'Staff', melee: false, speed: 0.9, dmg: 1.15, range: 340, stat: 'int', type: 'arcane', proj: 'orb' },
-  wand:   { slot: 'weapon', name: 'Wand', melee: false, speed: 1.3, dmg: 0.8, range: 320, stat: 'int', type: 'holy', proj: 'spark' },
+  staff:  { slot: 'weapon', name: 'Staff', melee: false, speed: 0.9, dmg: 1.15, range: 340, stat: 'int', type: 'arcane', proj: 'orb', implicit: { spellDmg: 2, spellPct: 0.05 } },
+  wand:   { slot: 'weapon', name: 'Wand', melee: false, speed: 1.3, dmg: 0.8, range: 320, stat: 'int', type: 'holy', proj: 'spark', implicit: { spellDmg: 1.2, spellPct: 0.03 } },
   shield: { slot: 'offhand', name: 'Shield', def: 1.3, implicit: { block: 0.08 } },
-  tome:   { slot: 'offhand', name: 'Tome', def: 0.3, implicit: { mana: 1 } },
+  tome:   { slot: 'offhand', name: 'Tome', def: 0.3, implicit: { mana: 1, spellDmg: 1, spellPct: 0.04 } },
   plate_head: { slot: 'head', weight: 'plate', name: 'Helm' }, plate_chest: { slot: 'chest', weight: 'plate', name: 'Breastplate' }, plate_legs: { slot: 'legs', weight: 'plate', name: 'Greaves' }, plate_hands: { slot: 'hands', weight: 'plate', name: 'Gauntlets' }, plate_feet: { slot: 'feet', weight: 'plate', name: 'Sabatons' },
   leather_head: { slot: 'head', weight: 'leather', name: 'Cap' }, leather_chest: { slot: 'chest', weight: 'leather', name: 'Jerkin' }, leather_legs: { slot: 'legs', weight: 'leather', name: 'Leggings' }, leather_hands: { slot: 'hands', weight: 'leather', name: 'Gloves' }, leather_feet: { slot: 'feet', weight: 'leather', name: 'Boots' },
   cloth_head: { slot: 'head', weight: 'cloth', name: 'Hood' }, cloth_chest: { slot: 'chest', weight: 'cloth', name: 'Robe' }, cloth_legs: { slot: 'legs', weight: 'cloth', name: 'Trousers' }, cloth_hands: { slot: 'hands', weight: 'cloth', name: 'Wraps' }, cloth_feet: { slot: 'feet', weight: 'cloth', name: 'Slippers' },
@@ -439,8 +439,11 @@ const AFFIXES = {
   jobxp:{ name: 'Diligence', fmt: v => '+' + Math.round(v * 100) + '% Trade XP', roll: l => +(0.03 + l * 0.002).toFixed(3) },
   block:{ name: 'Bulwark', fmt: v => '+' + Math.round(v * 100) + '% Block Chance', roll: l => +(0.02 + Math.min(0.06, l * 0.001)).toFixed(3) },
   mana_regen: { name: 'Clarity', fmt: v => '+' + v + ' Mana per sec', roll: l => +(0.3 + l * 0.05).toFixed(1) },
+  spellDmg: { name: 'Potency', fmt: v => '+' + v + ' Spell Damage', roll: l => Math.ceil(2 + l * 0.4) },
+  spellPct: { name: 'Sorcery', fmt: v => '+' + Math.round(v * 100) + '% Spell Power', roll: l => +(0.03 + l * 0.002).toFixed(3) },
 };
-const AFFIX_POOL = Object.keys(AFFIXES);
+const AFFIX_POOL = Object.keys(AFFIXES).filter(k => k !== 'spellDmg' && k !== 'spellPct');
+
 const LEGENDARY_NAMES = ['Dawnbreaker', 'Whisperwind', 'Grimward', 'Emberheart', 'Frostvein', 'the Hearthguard', 'Oathkeeper', 'Starfall', 'the Lost King', 'Thornveil', 'Moonshade', 'Ironroot'];
 
 // ---- monsters (stats multiply level-based base values) ----
@@ -634,6 +637,8 @@ function genEquip(base, ilvl, opts = {}) {
   for (const [k, v] of Object.entries(imp)) {
     if (STATS.includes(k)) it.stats[k] = (it.stats[k] || 0) + Math.max(1, Math.round(v * (1 + ilvl * 0.5)));
     else if (k === 'mana') it.stats.mana = (it.stats.mana || 0) + Math.round(3 + ilvl * 1.2);
+    else if (k === 'spellDmg') it.stats.spellDmg = (it.stats.spellDmg || 0) + Math.round(v * (1 + ilvl * 0.55));
+    else if (k === 'spellPct') it.stats.spellPct = +((it.stats.spellPct || 0) + v * (1 + ilvl * 0.02)).toFixed(3);
     else it.stats[k] = (it.stats[k] || 0) + v;
   }
   let nAff = R.affixes + (b.jewel ? 1 : 0);
@@ -1683,7 +1688,35 @@ function recalc(P) {
   P.hp = Math.min(P.hp, P.maxHp); P.mana = Math.min(P.mana, P.maxMana);
 }
 function typeBonus(P, type) { const k = { fire: 'firePct', frost: 'frostPct', holy: 'holyPct', physical: 'physPct' }[type]; return k ? gearStat(P, k) : 0; }
-// one weapon-scaled hit value (before mitigation)
+function classMainStat(P) { return P.st[CLASSES[P.cls].main] || 0; }
+function classRankOf(P) { const c = P.classes[P.cls]; return (c && c.rank) || 1; }
+// v1.11: class skills scale from main stat + level + class rank. Weapons do not enter this.
+// Staves, wands and tomes add flat spell damage and % spell power to non-physical skills and to heals.
+function skillPotency(P) {
+  return 3 + 0.55 * P.level + 0.45 * classRankOf(P) + 0.18 * classMainStat(P);
+}
+function skillHealPotency(P) {
+  return 12 + 2.8 * P.level + 2 * classRankOf(P) + 1.15 * classMainStat(P);
+}
+function isSpellType(type) { return !!type && type !== 'physical'; }
+function applySpellGear(P, amount, spell) {
+  if (!spell) return amount;
+  amount += gearStat(P, 'spellDmg');
+  amount *= 1 + gearStat(P, 'spellPct');
+  return amount;
+}
+function skillHitBase(P, mult, type) {
+  let d = skillPotency(P) * mult;
+  d = applySpellGear(P, d, isSpellType(type));
+  d *= 1 + buffVal(P, 'dmgMult');
+  return d;
+}
+function skillHealAmount(P, coeff) {
+  // Add implement bonuses to the full heal, then scale by the skill's share (so a HoT tick
+  // does not get the whole +Spell Damage a second time).
+  return applySpellGear(P, skillHealPotency(P), true) * coeff;
+}
+// one weapon-scaled BASIC-attack hit (before mitigation). Skills do not use this.
 function playerHitBase(P, mult) {
   const main = CLASSES[P.cls].main; const statV = Math.max(P.st[P.wpn.stat], P.st[main]);
   let d = randf(P.wpn.dmg[0], P.wpn.dmg[1]) * (1 + statV * 0.025) * mult;
@@ -1691,6 +1724,52 @@ function playerHitBase(P, mult) {
   if (P.wpn.melee) d *= 1 + racePerk(P, 'meleeMult');
   return d;
 }
+function skillHitPreview(P, S) {
+  // typical hit, after spell gear / +% type / current damage buffs, before crit and mitigation
+  if (!S || !S.mult) return 0;
+  return skillHitBase(P, S.mult, S.type) * (1 + typeBonus(P, S.type));
+}
+function skillScaleBlurb(P) {
+  const main = STAT_NAMES[CLASSES[P.cls].main], cname = CLASSES[P.cls].name;
+  return 'Scales with ' + main + ', your level and ' + cname + ' rank. Your weapon\'s damage does not apply.';
+}
+function skillTooltipExtra(P, S) {
+  if (!S) return '';
+  const bits = [];
+  if (S.mult && S.kind !== 'buff' && S.mult > 0) {
+    const n = Math.max(1, Math.round(skillHitPreview(P, S)));
+    const typ = S.type || 'physical';
+    if (S.kind === 'cone' && S.count) bits.push('Each shot: <b>' + n + '</b> ' + typ + ' damage (' + S.count + ' shots).');
+    else if (S.ticks) bits.push('Each wave: <b>' + n + '</b> ' + typ + ' damage (' + S.ticks + ' waves, about ' + (n * S.ticks) + ' if they all hit).');
+    else if (S.kind === 'mark') bits.push('Strike: <b>' + n + '</b> ' + typ + ' damage (doubled if the target is below half life).');
+    else bits.push('Damage: <b>' + n + '</b> ' + typ + '.');
+    if (S.splash) bits.push('The burst also hits nearby enemies for ' + Math.max(1, Math.round(n * 0.6)) + '.');
+  }
+  if (S.heal) bits.push('Heals <b>' + Math.round(skillHealAmount(P, S.heal)) + '</b> life now' + (S.hot ? ' and <b>' + Math.round(skillHealAmount(P, S.hot)) + '</b> more over 5s' : '') + '.');
+  if (S.healTick) bits.push('While you stand in it, you heal <b>' + Math.round(skillHealAmount(P, S.healTick)) + '</b> per wave.');
+  if ((S.mult && S.kind !== 'buff' && S.mult > 0) || S.heal || S.healTick) {
+    const spell = isSpellType(S.type) || S.heal || S.healTick;
+    bits.push('<div class="tt-dim">' + skillScaleBlurb(P) + (spell ? ' Staves, wands and tomes can add Spell Damage and Spell Power.' : '') + '</div>');
+    const typB = typeBonus(P, S.type), buff = buffVal(P, 'dmgMult');
+    const extra = [];
+    if (typB) extra.push('+' + Math.round(typB * 100) + '% ' + S.type);
+    if (buff) extra.push('+' + Math.round(buff * 100) + '% from buffs');
+    const sd = gearStat(P, 'spellDmg'), sp = gearStat(P, 'spellPct');
+    if (spell && (sd || sp)) extra.push((sd ? '+' + sd + ' spell damage' : '') + (sd && sp ? ', ' : '') + (sp ? '+' + Math.round(sp * 100) + '% spell power' : '') + ' from your gear');
+    if (extra.length) bits.push('<div class="tt-dim">Includes ' + extra.join('; ') + '. Crits still apply after.</div>');
+    else bits.push('<div class="tt-dim">Crits, damage-type bonuses and damage buffs still apply after.</div>');
+  }
+  return bits.join('<br>');
+}
+function skillTooltipHtml(P, id, slotInfo) {
+  const S = SKILLS[id]; if (!S) return '';
+  let h = '<div class="tt-name">' + S.name + (S.ult ? ' <span class="gold">(Ultimate)</span>' : '') + '</div>';
+  h += '<div class="tt-sub">' + S.mana + ' mana · ' + S.cd + 's cooldown</div>';
+  h += '<div class="tt-desc">' + S.desc + '</div>' + skillTooltipExtra(P, S);
+  if (slotInfo && slotInfo.locked) h += '<div class="tt-bad">Unlocks at ' + CLASSES[P.cls].name + ' rank ' + slotInfo.need + '</div>';
+  return h;
+}
+
 function gainXp(P, n) {
   if (P.level >= CFG.MAX_LEVEL) return;
   n = Math.round(n * (1 + racePerk(P, 'xpMult')));
@@ -1745,19 +1824,19 @@ function castSkill(P, i, aimX, aimY) {
   const opts = { crit: S.critBonus || 0, slow: S.slow, slowDur: S.slowDur || 2, stun: S.stun, poison: S.poison };
   switch (S.kind) {
     case 'melee': {
-      for (const mo of hits(P.x, P.y, S.range)) { let a = Math.atan2(mo.y - P.y, mo.x - P.x) - ang; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < S.arc / 2 + 0.2 || dist(mo.x, mo.y, P.x, P.y) < mo.size + 14) playerStrike(mo, S.mult, S.type, opts); }
+      for (const mo of hits(P.x, P.y, S.range)) { let a = Math.atan2(mo.y - P.y, mo.x - P.x) - ang; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < S.arc / 2 + 0.2 || dist(mo.x, mo.y, P.x, P.y) < mo.size + 14) playerStrike(mo, S.mult, S.type, Object.assign({ skill: true }, opts)); }
       addEffect({ kind: 'arc', x: P.x, y: P.y, r: S.range, a: ang, arc: S.arc, t: 0.18, color: '#fff' }); sfx('swing'); break; }
-    case 'proj': spawnProj({ owner: 'player', x: P.x, y: P.y, ang, speed: S.speed, range: S.range, mult: S.mult, type: S.type, pierce: S.pierce, splash: S.splash, opts, color: DMG_COLORS[S.type], r: 6, skill: true }); sfx(S.type === 'fire' ? 'spell_fire' : 'shoot'); break;
-    case 'cone': for (let k = 0; k < S.count; k++) { const a = ang + (k / (S.count - 1) - 0.5) * S.spread; spawnProj({ owner: 'player', x: P.x, y: P.y, ang: a, speed: S.speed, range: S.range, mult: S.mult, type: S.type, opts, color: '#eee', r: 4 }); } sfx('shoot'); break;
+    case 'proj': spawnProj({ owner: 'player', x: P.x, y: P.y, ang, speed: S.speed, range: S.range, mult: S.mult, type: S.type, pierce: S.pierce, splash: S.splash, opts: Object.assign({ skill: true }, opts), color: DMG_COLORS[S.type], r: 6, skill: true }); sfx(S.type === 'fire' ? 'spell_fire' : 'shoot'); break;
+    case 'cone': for (let k = 0; k < S.count; k++) { const a = ang + (k / (S.count - 1) - 0.5) * S.spread; spawnProj({ owner: 'player', x: P.x, y: P.y, ang: a, speed: S.speed, range: S.range, mult: S.mult, type: S.type, opts: Object.assign({ skill: true }, opts), color: '#eee', r: 4, skill: true }); } sfx('shoot'); break;
     case 'ground': {
       const d = Math.min(S.range, dist(P.x, P.y, aimX, aimY)); const gx = P.x + Math.cos(ang) * d, gy = P.y + Math.sin(ang) * d;
-      if (S.delay) { addEffect({ kind: 'telegraph', x: gx, y: gy, r: S.radius, t: S.delay, dur: S.delay, color: '#ff8a3d', friendly: true, onEnd: () => { for (const mo of hits(gx, gy, S.radius)) playerStrike(mo, S.mult, S.type, opts); addEffect({ kind: 'boom', x: gx, y: gy, r: S.radius, t: 0.5, color: '#ff8a3d' }); G.shake = 6; sfx(S.type === 'fire' ? 'spell_fire' : 'boom'); } }); }
-      else addEffect({ kind: 'zone', x: gx, y: gy, r: S.radius, t: S.ticks * S.tickTime, tick: S.tickTime, tt: 0, color: DMG_COLORS[S.type], onTick: () => { for (const mo of hits(gx, gy, S.radius)) playerStrike(mo, S.mult, S.type, opts); if (S.healTick && dist(P.x, P.y, gx, gy) < S.radius) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * S.healTick); } });
+      if (S.delay) { addEffect({ kind: 'telegraph', x: gx, y: gy, r: S.radius, t: S.delay, dur: S.delay, color: '#ff8a3d', friendly: true, onEnd: () => { for (const mo of hits(gx, gy, S.radius)) playerStrike(mo, S.mult, S.type, Object.assign({ skill: true }, opts)); addEffect({ kind: 'boom', x: gx, y: gy, r: S.radius, t: 0.5, color: '#ff8a3d' }); G.shake = 6; sfx(S.type === 'fire' ? 'spell_fire' : 'boom'); } }); }
+      else addEffect({ kind: 'zone', x: gx, y: gy, r: S.radius, t: S.ticks * S.tickTime, tick: S.tickTime, tt: 0, color: DMG_COLORS[S.type], onTick: () => { for (const mo of hits(gx, gy, S.radius)) playerStrike(mo, S.mult, S.type, Object.assign({ skill: true }, opts)); if (S.healTick && dist(P.x, P.y, gx, gy) < S.radius) P.hp = Math.min(P.maxHp, P.hp + skillHealAmount(P, S.healTick)); } });
       if (!S.delay) sfx(S.type === 'fire' ? 'spell_fire' : S.healTick ? 'spell_heal' : 'cast'); break; }
-    case 'nova': for (const mo of hits(P.x, P.y, S.radius)) playerStrike(mo, S.mult, S.type, opts); addEffect({ kind: 'boom', x: P.x, y: P.y, r: S.radius, t: 0.45, color: DMG_COLORS[S.type] }); if (S.buff) addBuff(P, S.buff); if (S.ult) G.shake = 7; sfx(S.type === 'fire' ? 'spell_fire' : 'boom'); break;
+    case 'nova': for (const mo of hits(P.x, P.y, S.radius)) playerStrike(mo, S.mult, S.type, Object.assign({ skill: true }, opts)); addEffect({ kind: 'boom', x: P.x, y: P.y, r: S.radius, t: 0.45, color: DMG_COLORS[S.type] }); if (S.buff) addBuff(P, S.buff); if (S.ult) G.shake = 7; sfx(S.type === 'fire' ? 'spell_fire' : 'boom'); break;
     case 'buff': addBuff(P, S.buff); if (S.taunt) for (const mo of hits(P.x, P.y, S.taunt)) { mo.target = 'player'; mo.state = 'chase'; } addEffect({ kind: 'ring', x: P.x, y: P.y, r: 60, t: 0.4, color: '#ffd24a' }); sfx('buff'); break;
-    case 'heal': { const h = P.maxHp * S.heal; P.hp = Math.min(P.maxHp, P.hp + h); addText(P.x, P.y - 30, '+' + Math.round(h), '#5f5', 15); addBuff(P, { id: 'mend', dur: 5, regen: P.maxHp * S.hot / 5 }); addEffect({ kind: 'ring', x: P.x, y: P.y, r: 50, t: 0.5, color: '#9f9' }); sfx('spell_heal'); break; }
-    case 'dash': { const d = Math.min(S.dist, Math.max(40, dist(P.x, P.y, aimX, aimY))); P.dash = { vx: Math.cos(ang) * 900, vy: Math.sin(ang) * 900, t: d / 900, mult: S.mult, type: S.type || 'physical', stun: S.stun, hit: new Set() }; if (S.buff) addBuff(P, S.buff); sfx('dash'); break; }
+    case 'heal': { const h = skillHealAmount(P, S.heal); P.hp = Math.min(P.maxHp, P.hp + h); addText(P.x, P.y - 30, '+' + Math.round(h), '#5f5', 15); addBuff(P, { id: 'mend', dur: 5, regen: skillHealAmount(P, S.hot) / 5 }); addEffect({ kind: 'ring', x: P.x, y: P.y, r: 50, t: 0.5, color: '#9f9' }); sfx('spell_heal'); break; }
+    case 'dash': { const d = Math.min(S.dist, Math.max(40, dist(P.x, P.y, aimX, aimY))); P.dash = { vx: Math.cos(ang) * 900, vy: Math.sin(ang) * 900, t: d / 900, mult: S.mult, type: S.type || 'physical', stun: S.stun, hit: new Set(), skill: true }; if (S.buff) addBuff(P, S.buff); sfx('dash'); break; }
     case 'blink': { const d = Math.min(S.dist, dist(P.x, P.y, aimX, aimY)); let tx = P.x + Math.cos(ang) * d, ty = P.y + Math.sin(ang) * d;
       for (let k = 0; k < 30 && m.solidPx(tx, ty); k++) { tx -= Math.cos(ang) * 8; ty -= Math.sin(ang) * 8; }
       addEffect({ kind: 'ring', x: P.x, y: P.y, r: 26, t: 0.3, color: '#c89bff' }); P.x = tx; P.y = ty; addEffect({ kind: 'ring', x: P.x, y: P.y, r: 26, t: 0.3, color: '#c89bff' });
@@ -1765,14 +1844,14 @@ function castSkill(P, i, aimX, aimY) {
     case 'mark': { let best = null, bd = 1e9; for (const mo of m.monsters) { if (mo.dead) continue; const dp = dist(mo.x, mo.y, P.x, P.y); if (dp > S.range) continue; const da = dist(mo.x, mo.y, aimX, aimY); if (da < bd) { bd = da; best = mo; } }
       if (!best) { P.mana += S.mana; P.cds[i] = 0; log('No enemy in range.', 'warn'); break; }
       const a2 = Math.atan2(P.y - best.y, P.x - best.x); let tx = best.x + Math.cos(a2) * (best.size + 14), ty = best.y + Math.sin(a2) * (best.size + 14); if (!m.solidPx(tx, ty)) { P.x = tx; P.y = ty; }
-      playerStrike(best, S.mult * (best.hp < best.maxHp * 0.5 ? 2 : 1), S.type, { crit: 0.25 }); addEffect({ kind: 'boom', x: best.x, y: best.y, r: 40, t: 0.4, color: '#c040ff' }); sfx('boom'); break; }
+      playerStrike(best, S.mult * (best.hp < best.maxHp * 0.5 ? 2 : 1), S.type, { crit: 0.25, skill: true }); addEffect({ kind: 'boom', x: best.x, y: best.y, r: 40, t: 0.4, color: '#c040ff' }); sfx('boom'); break; }
   }
   UI.dirty = true;
 }
 // a player's weapon-based strike on a monster, including oils/poison buffs
 function playerStrike(mo, mult, type, opts = {}) {
   const P = G.player; if (mo.dead) return;
-  let base = playerHitBase(P, mult);
+  let base = opts.skill ? skillHitBase(P, mult, type) : playerHitBase(P, mult);
   if (mo.def.type === 'beast') base *= 1 + jobRank(P, 'hunter') * 0.01;
   if (P.buffs.some(b => b.id === 'tumble')) base *= 1.4;
   const crit = chance(P.crit + (opts.crit || 0));
@@ -2057,7 +2136,7 @@ function updateProjectiles(m, dt) {
   }
   m.projectiles = m.projectiles.filter(p => !p.done);
 }
-function projSplash(m, p, skip) { for (const mo of m.monsters) if (!mo.dead && mo !== skip && dist(mo.x, mo.y, p.x, p.y) < p.splash + mo.size) playerStrike(mo, p.mult * 0.6, p.type, {}); addEffect({ kind: 'boom', x: p.x, y: p.y, r: p.splash, t: 0.3, color: p.color }); }
+function projSplash(m, p, skip) { const o = Object.assign({}, p.opts || {}, p.skill ? { skill: true } : {}); for (const mo of m.monsters) if (!mo.dead && mo !== skip && dist(mo.x, mo.y, p.x, p.y) < p.splash + mo.size) playerStrike(mo, p.mult * 0.6, p.type, o); addEffect({ kind: 'boom', x: p.x, y: p.y, r: p.splash, t: 0.3, color: p.color }); }
 // ---- effects & floating text ----
 function addEffect(e) { curMap().effects.push(Object.assign({ age: 0 }, e)); }
 function updateEffects(m, dt) {
@@ -3109,7 +3188,7 @@ const UI = {
   char() {
     const P = G.player, c = P.classes[P.cls], C = CLASSES[P.cls];
     const statRow = k => `<tr data-tt="${esc(statTooltip(P, k))}"><td>${STAT_NAMES[k]} <span class="dim small">ⓘ</span></td><td><b>${P.st[k]}</b></td><td>${P.statPts > 0 ? `<button onclick="spendStat('${k}')">+</button>` : ''}</td></tr>`;
-    const skills = C.skills.map((id, i) => { if (!id) return `<div class="sk dim">${'QWER'[i]}: —</div>`; const S = SKILLS[id]; const lock = c.rank < SKILL_UNLOCK_RANK[i]; return `<div class="sk ${lock ? 'dim' : ''}"><b>${'QWER'[i]}: ${S.name}</b> ${lock ? '(rank ' + SKILL_UNLOCK_RANK[i] + ')' : ''} <span class="dim">${S.mana} mana · ${S.cd}s</span><br><span class="small">${S.desc}</span></div>`; }).join('');
+    const skills = C.skills.map((id, i) => { if (!id) return `<div class="sk dim">${'QWER'[i]}: —</div>`; const S = SKILLS[id]; const lock = c.rank < SKILL_UNLOCK_RANK[i]; return `<div class="sk ${lock ? 'dim' : ''}"><b>${'QWER'[i]}: ${S.name}</b> ${lock ? '(rank ' + SKILL_UNLOCK_RANK[i] + ')' : ''} <span class="dim">${S.mana} mana · ${S.cd}s</span><br><span class="small">${S.desc}</span><div class="small">${skillTooltipExtra(P, S)}</div></div>`; }).join('');
     const learned = Object.keys(P.classes).filter(k => k !== 'adventurer' || true).map(k => `<button ${k === P.cls ? 'disabled' : ''} onclick="switchClass('${k}')">${CLASSES[k].name} ${P.classes[k].rank}</button>`).join(' ');
     const wdps = ((P.wpn.dmg[0] + P.wpn.dmg[1]) / 2 * P.wpn.speed * P.aspd * (1 + Math.max(P.st[P.wpn.stat], P.st[C.main]) * 0.025) * (1 + P.crit * 0.75)).toFixed(1);
     this.show('char', 'Character', `<div class="cols"><div>
@@ -3118,7 +3197,7 @@ const UI = {
       <div class="bar"><i style="width:${P.xp / xpToNext(P.level) * 100}%"></i><span>XP ${fmt(P.xp)} / ${fmt(xpToNext(P.level))}</span></div>
       <div class="bar cls"><i style="width:${c.rank >= CFG.CLASS_RANK_MAX ? 100 : c.xp / classXpToNext(c.rank) * 100}%"></i><span>Class rank ${c.rank} · ${fmt(c.xp)} / ${fmt(classXpToNext(c.rank))}</span></div>
       <table class="st">${STATS.map(statRow).join('')}</table>${P.statPts ? `<div class="gold">${P.statPts} unspent stat points</div>` : ''}
-      <table class="st small"><tr><td>Life</td><td>${Math.ceil(P.hp)}/${P.maxHp}</td></tr><tr><td>Mana</td><td>${Math.ceil(P.mana)}/${P.maxMana}</td></tr><tr><td>Armor</td><td>${P.armor}</td></tr><tr><td>Weapon DPS (est.)</td><td>${wdps} ${P.wpn.type}</td></tr><tr><td>Crit chance</td><td>${(P.crit * 100).toFixed(1)}%</td></tr><tr><td>Attack speed</td><td>${(P.wpn.speed * P.aspd).toFixed(2)}/s</td></tr><tr><td>Life regen</td><td>${P.regen.toFixed(1)}/s</td></tr><tr><td>Move speed</td><td>${Math.round(P.speed)}</td></tr><tr><td>Deaths · Kills</td><td>${P.deaths} · ${P.totalKills}</td></tr></table>
+      <table class="st small"><tr><td>Life</td><td>${Math.ceil(P.hp)}/${P.maxHp}</td></tr><tr><td>Mana</td><td>${Math.ceil(P.mana)}/${P.maxMana}</td></tr><tr><td>Armor</td><td>${P.armor}</td></tr><tr><td>Weapon DPS (est.)</td><td>${wdps} ${P.wpn.type}</td></tr>${(gearStat(P,'spellDmg')||gearStat(P,'spellPct')) ? `<tr><td>Spell power</td><td>${gearStat(P,'spellDmg') ? '+'+gearStat(P,'spellDmg')+' dmg' : ''}${gearStat(P,'spellDmg')&&gearStat(P,'spellPct') ? ', ' : ''}${gearStat(P,'spellPct') ? '+'+Math.round(gearStat(P,'spellPct')*100)+'%' : ''}</td></tr>` : ''}<tr><td>Crit chance</td><td>${(P.crit * 100).toFixed(1)}%</td></tr><tr><td>Attack speed</td><td>${(P.wpn.speed * P.aspd).toFixed(2)}/s</td></tr><tr><td>Life regen</td><td>${P.regen.toFixed(1)}/s</td></tr><tr><td>Move speed</td><td>${Math.round(P.speed)}</td></tr><tr><td>Deaths · Kills</td><td>${P.deaths} · ${P.totalKills}</td></tr></table>
       <h3>Worn gear</h3><div class="eqgrid">${SLOTS.map(s => `<div class="eqs"><div class="eql">${s}</div>${this.slotHtml(P.equip[s] || null, s, 'eq')}</div>`).join('')}</div>
       <div class="dim small">Hover a piece to see what it does. Click or right-click to unequip it into your bag, or drag it onto a free bag slot (open I). If your bag is full you will get a message and the item stays on.</div>
       </div><div><h3>Skills (Q W E R)</h3>${skills}<h3>Classes learned</h3>${learned}<div class="dim small">You can switch class while in Hearthvale. Find other class trainers out in the world.</div></div></div>`, true);
@@ -3335,7 +3414,7 @@ const UI = {
     $('#zone').innerHTML = `${esc(inK ? 'Hearthvale Keep' : z ? z.name : m.name)} <span class="dim">${(z && z.id === 'town') || (m.interior && !INTERIORS[m.id].arena) ? 'safe' : m.interior ? 'tournament' : 'Lv ~' + lv}</span><br>${WEEKDAYS[weekday()]}, day ${Math.floor(G.time / CFG.DAY_LENGTH_SEC) + 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${isNight() ? '🌙' : '☀'}`;
     for (let i = 0; i < 4; i++) { const el = $('#sk' + i); const s = skillInSlot(P, i); const S = s ? SKILLS[s.id] : null;
       el.querySelector('.sn').textContent = S ? S.name : ''; el.classList.toggle('locked', !S || s.locked); el.classList.toggle('ult', i === 3);
-      el.querySelector('.si').textContent = S ? SKILL_ICONS[s.id] || '✦' : ''; el._tt = () => S ? `<div class="tt-name">${'QWER'[i]}: ${S.name}${S.ult ? ' <span class="gold">(Ultimate)</span>' : ''}</div><div class="tt-sub">${S.mana} mana · ${S.cd}s cooldown</div><div class="tt-desc">${S.desc}</div>${s.locked ? `<div class="tt-bad">Unlocks at ${CLASSES[P.cls].name} rank ${s.need}</div>` : ''}` : `<div class="tt-name">${'QWER'[i]}: empty</div><div class="tt-desc">Learn a class from a trainer to fill this slot.</div>`; }
+      el.querySelector('.si').textContent = S ? SKILL_ICONS[s.id] || '✦' : ''; el._tt = () => S ? skillTooltipHtml(P, s.id, s).replace('<div class="tt-name">', `<div class="tt-name">${'QWER'[i]}: `) : `<div class="tt-name">${'QWER'[i]}: empty</div><div class="tt-desc">Learn a class from a trainer to fill this slot.</div>`; }
     for (let i = 0; i < 4; i++) { const q = P.quick[i]; const el = $('#qk' + i); el.querySelector('.qi').textContent = q ? itemIcon(q) : ''; el.querySelector('.qi').style.color = q ? ITEMS[q].color : ''; el._tt = () => q ? itemTooltip({ id: q, qty: invCount(P.inv, q) }) + '<div class="tt-dim">Press ' + (i + 1) + ' (or click) to use. Drag a potion or food from your bag (I) onto a slot to change it, drag between slots to swap, right-click to clear.</div>' : '<div class="tt-name">Empty quick slot ' + (i + 1) + '</div><div class="tt-dim">Drag a potion, food or other consumable from your bag (I) here.</div>'; }
     $('#buffs').innerHTML = P.buffs.map(b => `<span class="buff" title="${b.id}">${BUFF_NAMES[b.id] || b.id} ${Math.ceil(b.t)}s</span>`).join('') + (P.poison ? '<span class="buff bad">Poisoned</span>' : '') + (P.stealth ? '<span class="buff">Hidden</span>' : '') + (G.amArmed ? '<span class="buff">⚔ Attack-move: click a spot</span>' : P.attackMove ? '<span class="buff">⚔ Attack-moving</span>' : '') + (P.mounted ? '<span class="buff">🐎 Mounted</span>' : '') + (G.comp ? `<span class="buff">🤝 ${esc(G.comp.name.split(' ').pop())} ${Math.round(G.comp.hp / G.comp.maxHp * 100)}%</span>` : '') + (G.pet && G.pet.ko ? `<span class="buff bad">${esc(G.pet.name)} resting</span>` : '');
   },
@@ -3402,7 +3481,7 @@ const HELP_HTML = `<table class="help">
 <tr><td>A, then left-click</td><td>Attack-move: walk to that spot and fight anything hostile on the way (any normal click cancels)</td></tr>
 <tr><td>S</td><td>Stop moving: cancel your current walk, attack-move and queued interaction</td></tr>
 <tr><td>Left-click person / object</td><td>Talk, gather, craft, open, use. Walk-in buildings (castle rooms, guild halls, your home) open when you click the door.</td></tr>
-<tr><td>Q W E R</td><td>Class skills, aimed at the cursor (R = ultimate, unlocks at class rank 8)</td></tr>
+<tr><td>Q W E R</td><td>Class skills, aimed at the cursor (R = ultimate, unlocks at class rank 8). Damage and healing scale with your class's main stat, your level and your class rank — not with your weapon's damage. Hover a skill for live numbers. Staves, wands and tomes add Spell Damage and Spell Power for spells and heals. Buffs, crits and +% Fire / Frost / Holy still apply after. Basic attacks still use the weapon.</td></tr>
 <tr><td>1 2 3 4</td><td>Quick slots: potions, food, oils. Drag any consumable from your bag (I) onto a slot to change it, drag one slot onto another to swap, right-click a slot to clear it</td></tr>
 <tr><td>I · C · J · K · M</td><td>Bag · Character · Trades &amp; Journal · Party · Map</td></tr>
 <tr><td>Hover an item · hold Shift</td><td>See the item. Hold Shift to compare it side by side with what you (and your companion) wear: green is better, red is worse.</td></tr>
@@ -3429,11 +3508,12 @@ function craftPreview(r) { const lo = craftEquipOut(r, 0), hi = craftEquipOut(r,
 function statTooltip(P, k) {
   const v = P.st[k], C = CLASSES[P.cls], dmgStat = P.st[P.wpn.stat] >= P.st[C.main] ? P.wpn.stat : C.main;
   const pct = x => (x * 100).toFixed(1) + '%'; const mine = dmgStat === k;
-  const dmgLine = `Damage +2.5% per point if it is your damage stat (the higher of your weapon's stat and your class's main stat)${mine ? `: <b class="gold">yes, +${pct(v * 0.025)} damage now</b>` : ': <span class="tt-dim">not right now</span>'}.`;
+  const dmgLine = `Basic attacks: +2.5% damage per point if it is your damage stat (the higher of your weapon's stat and your class's main stat)${mine ? `: <b class="gold">yes, +${pct(v * 0.025)} on left-click attacks</b>` : ': <span class="tt-dim">not right now</span>'}.`;
+  const skillLine = k === C.main ? `<div>Class skills (damage and healing) scale with ${STAT_NAMES[k]} (your class main stat), plus your level and class rank — not with your weapon's damage.</div>` : '';
   const t = {
-    str: `<div class="tt-name">Strength: ${v}</div><div class="tt-desc">Power for swords, greataxes and maces, and the main stat of Warriors.</div><div>${dmgLine}</div>`,
-    dex: `<div class="tt-name">Dexterity: ${v}</div><div class="tt-desc">Precision for daggers and bows, and the main stat of Rangers and Rogues.</div><div>${dmgLine}</div><div>+0.2% crit chance per point: <b>+${pct(v * 0.002)}</b> (total ${pct(P.crit)})</div><div>+0.2% attack speed per point: <b>+${pct(v * 0.002)}</b></div>`,
-    int: `<div class="tt-name">Intellect: ${v}</div><div class="tt-desc">Power for staves and wands, and the main stat of Mages and Clerics.</div><div>${dmgLine}</div><div>+5 max mana per point: <b>+${Math.round(v * 5 * (1 + racePerk(P, 'manaMult')))}</b> (total ${P.maxMana})</div><div>+0.08 mana/sec per point: <b>+${(v * 0.08).toFixed(1)}/s</b></div>`,
+    str: `<div class="tt-name">Strength: ${v}</div><div class="tt-desc">Power for swords, greataxes and maces, and the main stat of Warriors.</div><div>${dmgLine}</div>${skillLine}`,
+    dex: `<div class="tt-name">Dexterity: ${v}</div><div class="tt-desc">Precision for daggers and bows, and the main stat of Rangers and Rogues.</div><div>${dmgLine}</div>${skillLine}<div>+0.2% crit chance per point: <b>+${pct(v * 0.002)}</b> (total ${pct(P.crit)})</div><div>+0.2% attack speed per point: <b>+${pct(v * 0.002)}</b></div>`,
+    int: `<div class="tt-name">Intellect: ${v}</div><div class="tt-desc">Power for staves and wands, and the main stat of Mages and Clerics. Staves, wands and tomes also add Spell Damage and Spell Power to spells and heals.</div><div>${dmgLine}</div>${skillLine}<div>+5 max mana per point: <b>+${Math.round(v * 5 * (1 + racePerk(P, 'manaMult')))}</b> (total ${P.maxMana})</div><div>+0.08 mana/sec per point: <b>+${(v * 0.08).toFixed(1)}/s</b></div>`,
     vit: `<div class="tt-name">Vitality: ${v}</div><div class="tt-desc">Toughness. Good for every class.</div><div>+9 max life per point: <b>+${v * 9}</b> (total ${P.maxHp})</div><div>+0.5 armor per point: <b>+${Math.round(v * 0.5)}</b> (total ${P.armor})</div><div>+0.05 life/sec per point: <b>+${(v * 0.05).toFixed(1)}/s</b></div>`,
   }[k];
   const src = `<div class="tt-dim">Base ${RACES[P.race].base[k]} (race) + ${P.alloc[k]} (points spent) + gear/buffs</div>`;
@@ -4963,6 +5043,7 @@ function migrateSave(d) {
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
+  if (older(v, '1.11.0')) { d.migratedFrom111 = v; }
   if (older(v, '1.10.0')) { d.migratedFrom110 = v; }
   if (older(v, '1.9.0')) { d.migratedFrom19 = v; }
   if (older(v, '1.8.1')) { d.migratedFrom181 = v; }
@@ -4973,6 +5054,26 @@ function migrateSave(d) {
   if (older(v, '1.4.0')) { d.migratedFrom14 = v; p.horses = p.horses || []; p.pets = p.pets || []; p.companion = p.companion || null; p.mounted = false; }
   d.v = CFG.VERSION; return d;
 }
+
+// v1.11: older staves, wands and tomes in a save get the new spell-power implicit if they lack it.
+function grantSpellImplicit(it) {
+  if (!it || it.kind !== 'equip') return;
+  const b = typeof EQUIP_BASES !== 'undefined' && EQUIP_BASES[it.base]; if (!b || !b.implicit) return;
+  if (it.stats && (it.stats.spellDmg || it.stats.spellPct)) return;
+  if (b.implicit.spellDmg == null && b.implicit.spellPct == null) return;
+  it.stats = it.stats || {};
+  const ilvl = it.ilvl || 1;
+  if (b.implicit.spellDmg) it.stats.spellDmg = Math.round(b.implicit.spellDmg * (1 + ilvl * 0.55));
+  if (b.implicit.spellPct) it.stats.spellPct = +(b.implicit.spellPct * (1 + ilvl * 0.02)).toFixed(3);
+}
+function grantSpellImplicitsOnPlayer(P) {
+  if (!P) return;
+  for (const sl of SLOTS) grantSpellImplicit(P.equip && P.equip[sl]);
+  for (const it of (P.inv || [])) grantSpellImplicit(it);
+  if (P.bank && P.bank.items) for (const it of P.bank.items) grantSpellImplicit(it);
+  if (P.companion && P.companion.equip) for (const sl of SLOTS) grantSpellImplicit(P.companion.equip[sl]);
+  if (P.home && P.home.chest) for (const it of P.home.chest) grantSpellImplicit(it);
+}
 function applySave(d, slot) {
   d = migrateSave(d);
   startWorld();
@@ -4980,17 +5081,18 @@ function applySave(d, slot) {
   if (d.migratedFrom16 && !P.tut) P.tut = { offered: true, offerPending: true, active: false }; // existing saves: offer the tour once, don't force it
   P.bank.items = (P.bank.items || []).concat(new Array(Math.max(0, CFG.BANK_SLOTS - (P.bank.items || []).length)).fill(null));
   while (P.inv.length < CFG.INV_SLOTS) P.inv.push(null);
-  G.player = P; P.map = 'world'; recalc(P); royal();
+  G.player = P; grantSpellImplicitsOnPlayer(P); P.map = 'world'; recalc(P); royal();
   { const w = G.maps.world; if (inCastle(w, P.x, P.y, 3) || w.solidPx(P.x, P.y)) { P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; d.movedOut = true; } }
   G.time = d.time || 0; unpackFog(d.fog, G.maps.world.fog); rebuildMapImage(G.maps.world);
   for (const s of d.plots || []) { const pl = G.maps.world.plots[s.idx]; if (pl && s.crop) { pl.crop = s.crop; pl.plantedAt = G.time - s.age; pl.growDur = s.growDur; } }
-  G.tasks = d.tasks || []; G.taskDay = d.taskDay; G.buyback = d.buyback || []; G.slot = slot;
+  G.tasks = d.tasks || []; G.taskDay = d.taskDay; G.buyback = d.buyback || []; G.slot = slot; for (const it of G.buyback) grantSpellImplicit(it);
   beginPlay(); log(`Welcome back, ${P.name}.`, 'gold'); fixTwoHand(P); { const c = P.companion; if (c && isTwoHand(c.equip.weapon) && c.equip.offhand) { const x = c.equip.offhand; delete c.equip.offhand; const wh = stashItem(P, x); if (wh) log(`${c.name}'s ${x.name} was moved to your ${wh} (two-handed weapon).`, 'gold'); else c.equip.offhand = x; } } if (d.migratedFrom) log(`Save updated from v${d.migratedFrom} to v${CFG.VERSION}. New: the Blightmarsh, Emberdeep Mine, world bosses, rare monsters, and townsfolk favors.`, 'gold');
   if (d.migratedFrom171) log(`New in v1.7.1: hold Shift over gear to compare side by side, zoom and drag the map (M), add your own map markers (right-click the map), and click the minimap or map to walk there.`, 'gold');
   if (d.migratedFrom17) log(`New in v1.7: guilds! Six guild halls stand around town (free to join once you know a trade): paid contracts, reputation ranks up to Guildmaster, trade secrets, and random world events marked on your map.`, 'gold');
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
+  if (d.migratedFrom111) log('New in v1.11: class skills (damage and healing) now scale with your class main stat, your level and your class rank — not with your weapon\'s damage. Basic attacks still use the weapon. Staves, wands and tomes add Spell Damage and Spell Power for spells and heals.', 'gold');
 }
 function loadGame(slot) { const s = localStorage.getItem(SAVE_KEY(slot)); if (!s) return; try { applySave(JSON.parse(s), slot); UI.close(); } catch (e) { alert('Could not load save: ' + e.message); console.error(e); } }
 function exportSaveText() { return 'HV1:' + btoa(unescape(encodeURIComponent(JSON.stringify(serialize())))); }
@@ -5185,7 +5287,7 @@ function checkDiscover() {
 function updatePlayerMove(dt) {
   const P = G.player, m = curMap();
   if (P.dash) { const d = P.dash; d.t -= dt; moveEnt(m, P, d.vx * dt, d.vy * dt, 9);
-    if (d.mult) for (const mo of m.monsters) if (!mo.dead && !d.hit.has(mo) && dist(mo.x, mo.y, P.x, P.y) < mo.size + 16) { d.hit.add(mo); playerStrike(mo, d.mult, d.type, { stun: d.stun }); }
+    if (d.mult) for (const mo of m.monsters) if (!mo.dead && !d.hit.has(mo) && dist(mo.x, mo.y, P.x, P.y) < mo.size + 16) { d.hit.add(mo); playerStrike(mo, d.mult, d.type, { stun: d.stun, skill: !!d.skill }); }
     if (d.t <= 0) P.dash = null; return; }
   if (P.channel) { P.channel.t += dt; if (P.channel.t >= P.channel.dur) { const c = P.channel; if (c.kind === 'gather') finishGather(c); else finishCraft(c); } return; }
   // held mouse: keep walking toward cursor
@@ -5728,6 +5830,19 @@ const AUDIO_SFX = {
   error:      { id: 'sfx_error', gain: 0.50 },
   step_grass: { id: 'sfx_step_grass', n: 3, gain: 0.50 },
   step_stone: { id: 'sfx_step_stone', n: 3, gain: 0.50 },
+  // v1.11: leftover beep kinds remapped onto existing clips (no new assets)
+  blink:      { id: 'sfx_spell_fire', gain: 0.40, rate: 1.55 },
+  buff:       { id: 'sfx_spell_heal', gain: 0.40, rate: 1.15 },
+  dash:       { id: 'sfx_sword_hit', n: 2, gain: 0.40, rate: 1.25 },
+  drink:      { id: 'sfx_ui_click', gain: 0.35, vary: false },
+  craft:      { id: 'sfx_ui_click', gain: 0.45 },
+  pick:       { id: 'sfx_ui_click', gain: 0.30, vary: false },
+  equip:      { id: 'sfx_ui_click', gain: 0.40, vary: false },
+  boom:       { id: 'sfx_sword_hit', n: 2, gain: 0.65, rate: 0.85 },
+  cast:       { id: 'sfx_spell_heal', gain: 0.35, rate: 0.9 },
+  die:        { id: 'sfx_sword_hit', n: 2, gain: 0.45, rate: 0.7 },
+  kill:       { id: 'sfx_sword_hit', n: 2, gain: 0.50, rate: 0.9 },
+  bell:       { id: 'sfx_levelup', gain: 0.35, rate: 1.1 },
 };
 const AUDIO_LAYERS = ['amb_birds', 'amb_wind', 'amb_water', 'amb_crowd', 'amb_fire'];
 const AUDIO_CH_MAX = { step_grass: 1, step_stone: 1, ui_hover: 1, ui_click: 2, hit: 2, swing: 2, error: 1, coin: 1 };
@@ -6026,11 +6141,12 @@ function pickVariant(id, n) {
   return id + '_' + i;
 }
 
-function playBuf(id, gain, vary) {
+function playBuf(id, gain, vary, rate) {
   if (!A.ctx || !A.buffers[id]) { decodeId(id); return; }
   try {
     const src = A.ctx.createBufferSource(); src.buffer = A.buffers[id];
-    if (vary !== false) src.playbackRate.value = 0.93 + Math.random() * 0.14;
+    const base = rate || 1;
+    src.playbackRate.value = vary === false ? base : base * (0.93 + Math.random() * 0.14);
     const g = A.ctx.createGain();
     const v = gain * (vary === false ? 1 : 0.85 + Math.random() * 0.15);
     g.gain.value = v;
@@ -6054,7 +6170,7 @@ function sfx(kind) {
     A.lastAt[kind] = performance.now();
     const id = pickVariant(spec.id, spec.n);
     if (!A.ctx) return; // no gesture yet — stay silent, never throw
-    playBuf(id, spec.gain, spec.vary);
+    playBuf(id, spec.gain, spec.vary, spec.rate);
   } catch (e) {}
 }
 
