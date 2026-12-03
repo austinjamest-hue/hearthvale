@@ -103,10 +103,10 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.8.1',
+  VERSION: '1.9.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
-  HOME_TAX_RATE: 0.02, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
+  HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
   BANK_INTEREST: 0.005, BANK_INTEREST_CAP: 25, MAIL_CHANCE: 0.5, VISIT_CHANCE: 0.4,
   HOME_RAID_CHANCE: 0.4, HOME_DAMAGE_PER_SEC: 1.0, HOME_DAMAGE_NIGHT_CAP: 30, HOME_REPAIR_PER_PCT: 3, HOME_PATROL_CHANCE: 0.25,
   GUILD_STIPEND: 150, GUILD_GM_STANDING: 3, GEV_FIRST_DAYS: 0.75, GEV_GAP_MIN: 1.2, GEV_GAP_MAX: 2.2, GEV_MAX: 2, // v1.7 guilds & world events
@@ -280,7 +280,7 @@ const CLASSES = {
   adventurer: { name: 'Adventurer', color: '#bbb', main: 'str', skills: ['power_strike', null, null, null], desc: 'No class yet. Find a trainer out in the world.' },
   warrior: { name: 'Warrior', color: '#d9534f', main: 'str', skills: ['cleave', 'war_cry', 'charge', 'earthshatter'], trainer: 'barracks', desc: 'Front-line fighter. Big swings, toughness, crowd control.' },
   ranger:  { name: 'Ranger',  color: '#5cb85c', main: 'dex', skills: ['pierce_arrow', 'volley', 'tumble', 'arrow_rain'], trainer: 'ranger_outpost', desc: 'Bow master. Skillshots from range and great mobility.' },
-  mage:    { name: 'Mage',    color: '#5b8def', main: 'int', skills: ['firebolt', 'frost_nova', 'blink', 'meteor'], trainer: 'towerhall', desc: 'Fire and frost caster. Fragile but devastating.' },
+  mage:    { name: 'Mage',    color: '#5b8def', main: 'int', skills: ['firebolt', 'frost_nova', 'blink', 'meteor'], trainer: 'c_tower', desc: 'Fire and frost caster. Fragile but devastating.' },
   cleric:  { name: 'Cleric',  color: '#f0d264', main: 'int', skills: ['smite', 'mend', 'sanctuary', 'divine_wrath'], trainer: 'chapel', desc: 'Holy fighter-healer. Excellent against undead.' },
   rogue:   { name: 'Rogue',   color: '#9b59b6', main: 'dex', skills: ['shiv', 'poison_blades', 'shadowstep', 'death_mark'], trainer: 'den', desc: 'Fast, poisonous and slippery. Big crits.' },
 };
@@ -518,7 +518,7 @@ const RUMORS = [
   'The barracks captain trains Warriors and Guards, right here in town.',
   'The chapel priest teaches the Cleric\'s ways.',
   'A Ranger outpost hides deep in the Greenwood to the north-east.',
-  'Magister Orrin teaches the Mage\'s arts in the Mage Tower at the castle. Students use the side stair from the outer bailey; no pass needed.',
+  'Magister Orrin teaches the Mage\'s arts in the Mage Tower at the castle, up with the Court Mage. You will need an Inner Bailey Pass from the Steward first.',
   'Folk whisper of a smugglers\' den in the south-west woods. Rogues gather there.',
   'The Hollow Crypt in the north-east Greenwood holds an old warden who never rests.',
 ];
@@ -688,7 +688,8 @@ function itemTooltip(it, cmp) {
   h += `<div class="${G.player && G.player.level < it.req ? 'tt-bad' : 'tt-dim'}">Requires level ${it.req}</div>`;
   if (cmp && cmp !== it) h += compareHtml(it, cmp);
   else if (!cmp && it.slot && G.player && !Object.values(G.player.equip).includes(it)) h += `<div class="tt-dim">Nothing equipped in this slot.</div>`;
-  h += `<div class="tt-dim">Sells for ${Math.max(1, Math.round(it.value * CFG.SELL_RATE))}g · Right-click to equip</div>`;
+  const worn = G.player && SLOTS.some(s => G.player.equip[s] === it);
+  h += `<div class="tt-dim">Sells for ${Math.max(1, Math.round(it.value * CFG.SELL_RATE))}g · ${worn ? "Click or right-click to unequip" : "Right-click to equip"}</div>`;
   return h;
 }
 
@@ -1000,9 +1001,9 @@ const TOWN_BUILDINGS = [
   { id: 'h3', house: true, x: 12, y: 11, w: 4, h: 3, door: 'n' }, { id: 'h4', house: true, x: -6, y: 8, w: 4, h: 3, door: 'n' },
   { id: 'h5', house: true, x: 2, y: 15, w: 4, h: 3, door: 'n' }, { id: 'h6', house: true, x: -10, y: -18, w: 4, h: 3, door: 's' },
   { id: 'h7', house: true, x: 10, y: -17, w: 4, h: 3, door: 's' }, { id: 'h8', house: true, x: -17, y: 11, w: 4, h: 3, door: 'n' },
-  { id: 'h9', house: true, x: -30, y: 4, w: 4, h: 3, door: 'n' }, { id: 'h10', house: true, x: -30, y: 16, w: 4, h: 3, door: 'n' },
+  { id: 'h9', house: true, x: -30, y: 4, w: 4, h: 3, door: 'n' }, { id: 'h10', house: true, x: 20, y: -10, w: 4, h: 3, door: 's' },
   { id: 'h11', house: true, x: -12, y: 22, w: 4, h: 3, door: 'n' }, { id: 'h12', house: true, x: 4, y: 24, w: 4, h: 3, door: 'n' },
-  { id: 'h13', house: true, x: -28, y: 30, w: 4, h: 3, door: 'n' },
+  { id: 'h13', house: true, x: 31, y: -8, w: 4, h: 3, door: 'n' },
 ];
 const HUT_SIZE = { hut: [4, 3], cottage: [4, 3], shack: [3, 3], lodge: [5, 4], tower: [3, 3] };
 
@@ -1165,6 +1166,8 @@ function buildTown(m, cx, cy) {
   }
   for (const b0 of TOWN_BUILDINGS) placeBuilding(m, Object.assign({}, b0), cx, cy);
   m.town = { x: cx, y: cy };
+  // v1.9: a well on the north-east green, so that corner is not just empty grass
+  if (!m.solidAt(cx + 26, cy - 7) && !m.objAt(cx + 26, cy - 7)) m.addObj({ type: 'well', x: cx + 26, y: cy - 7, name: 'North-East Well', solid: true });
   m.addObj({ type: 'board', x: cx + 3, y: cy - 3, name: 'Trade Board', solid: true });
   m.addObj({ type: 'well', x: cx - 3, y: cy + 3, name: 'Town Well', solid: true });
   m.spawn = { x: cx + 0.5, y: cy + 2.5 };
@@ -3068,7 +3071,7 @@ const UI = {
   },
   bindGrid(root, kind, arr, onClick, onRight) {
     root.querySelectorAll(`.slot[data-k="${kind}"]`).forEach(el => {
-      const i = +el.dataset.i; const it = arr[i];
+      const raw = el.dataset.i; const i = /^-?\d+$/.test(raw) ? +raw : raw; const it = kind === 'eq' ? arr[i] : arr[i];
       if (it) el._tt = () => itemTooltip(it, it.kind === 'equip' && kind !== 'eq' ? G.player.equip[it.slot] : null);
       el.onclick = e => { onClick && onClick(i, it, e); };
       el.oncontextmenu = e => { e.preventDefault(); onRight && onRight(i, it, e); };
@@ -3090,11 +3093,12 @@ const UI = {
       this.inv();
     }, (i, it) => { if (!it) return; if (it.kind === 'equip') equipItem(i); else useConsumable(P, it.id); this.inv(); });
     this.bindGrid(root, 'eq', P.equip, (s) => { unequip(s); this.inv(); }, (s) => { unequip(s); this.inv(); });
+    bindEquipBag(root, () => this.inv());
   },
   sortInv() { const P = G.player; const items = P.inv.filter(Boolean); const st = items.filter(i => i.kind !== 'equip'), eq = items.filter(i => i.kind === 'equip');
     const merged = []; for (const s of st) { const ex = merged.find(m => m.id === s.id && m.qty < ITEMS[s.id].stack); if (ex) { const a = Math.min(s.qty, ITEMS[s.id].stack - ex.qty); ex.qty += a; s.qty -= a; if (s.qty) merged.push(s); } else merged.push(s); }
     merged.sort((a, b) => (ITEMS[a.id].type > ITEMS[b.id].type ? 1 : -1) || a.id.localeCompare(b.id)); eq.sort((a, b) => b.ilvl - a.ilvl);
-    const all = eq.concat(merged); P.inv = new Array(CFG.INV_SLOTS).fill(null); all.forEach((x, i) => P.inv[i] = x); this.inv(); },
+    const all = eq.concat(merged); P.inv = new Array(CFG.INV_SLOTS).fill(null); all.forEach((x, i) => P.inv[i] = x); if (this.open === 'shop') this.shop(this._shop); else if (this.open === 'char') this.char(); else this.inv(); },
   // ----- character -----
   char() {
     const P = G.player, c = P.classes[P.cls], C = CLASSES[P.cls];
@@ -3109,7 +3113,12 @@ const UI = {
       <div class="bar cls"><i style="width:${c.rank >= CFG.CLASS_RANK_MAX ? 100 : c.xp / classXpToNext(c.rank) * 100}%"></i><span>Class rank ${c.rank} · ${fmt(c.xp)} / ${fmt(classXpToNext(c.rank))}</span></div>
       <table class="st">${STATS.map(statRow).join('')}</table>${P.statPts ? `<div class="gold">${P.statPts} unspent stat points</div>` : ''}
       <table class="st small"><tr><td>Life</td><td>${Math.ceil(P.hp)}/${P.maxHp}</td></tr><tr><td>Mana</td><td>${Math.ceil(P.mana)}/${P.maxMana}</td></tr><tr><td>Armor</td><td>${P.armor}</td></tr><tr><td>Weapon DPS (est.)</td><td>${wdps} ${P.wpn.type}</td></tr><tr><td>Crit chance</td><td>${(P.crit * 100).toFixed(1)}%</td></tr><tr><td>Attack speed</td><td>${(P.wpn.speed * P.aspd).toFixed(2)}/s</td></tr><tr><td>Life regen</td><td>${P.regen.toFixed(1)}/s</td></tr><tr><td>Move speed</td><td>${Math.round(P.speed)}</td></tr><tr><td>Deaths · Kills</td><td>${P.deaths} · ${P.totalKills}</td></tr></table>
+      <h3>Worn gear</h3><div class="eqgrid">${SLOTS.map(s => `<div class="eqs"><div class="eql">${s}</div>${this.slotHtml(P.equip[s] || null, s, 'eq')}</div>`).join('')}</div>
+      <div class="dim small">Hover a piece to see what it does. Click or right-click to unequip it into your bag, or drag it onto a free bag slot (open I). If your bag is full you will get a message and the item stays on.</div>
       </div><div><h3>Skills (Q W E R)</h3>${skills}<h3>Classes learned</h3>${learned}<div class="dim small">You can switch class while in Hearthvale. Find other class trainers out in the world.</div></div></div>`, true);
+    const root = $('#panel');
+    this.bindGrid(root, 'eq', P.equip, (s) => { unequip(s); this.char(); }, (s) => { unequip(s); this.char(); });
+    bindEquipBag(root, () => this.char());
   },
   // ----- jobs -----
   jobs() {
@@ -3224,7 +3233,7 @@ const UI = {
     const gear = shopGear(id).map((it, i) => `<div class="shoprow" data-tt="1" data-gi="${i}"><span class="ic" style="color:${itemColor(it)}">${equipIcon(it.base)}</span> <span style="color:${itemColor(it)}">${esc(it.name)}</span> <span class="gold">${buyPrice(it.price)}g</span> <button data-bg="${i}">Buy</button></div>`).join('');
     const bb = (G.buyback || []).map((b, i) => `<div class="shoprow small" data-tt="1" data-bb="${i}">${esc(itemName(b.it))}${b.it.qty > 1 ? ' x' + b.it.qty : ''} <button data-bbb="${i}">Buy back ${b.price}g</button></div>`).join('');
     const grid = P.inv.map((it, i) => this.slotHtml(it, i, 'sell')).join('');
-    this.show('shop', S.name, `<div class="cols"><div><h3>For sale</h3>${stock}${gear ? '<h3>Equipment (today)</h3>' + gear : ''}${bb ? '<h3>Buy back</h3>' + bb : ''}</div><div><h3>Your bag — click to sell</h3><div class="grid">${grid}</div><div>Gold: <b class="gold">${fmt(P.gold)}</b> ${hasJob('merchant') ? '<span class="small dim">(Merchant bonus active)</span>' : ''}</div></div></div>`, true);
+    this.show('shop', S.name, `<div class="cols"><div><h3>For sale</h3>${stock}${gear ? '<h3>Equipment (today)</h3>' + gear : ''}${bb ? '<h3>Buy back</h3>' + bb : ''}</div><div><h3>Your bag — click to sell</h3><div class="grid">${grid}</div><div>Gold: <b class="gold">${fmt(P.gold)}</b> ${hasJob('merchant') ? '<span class="small dim">(Merchant bonus active)</span>' : ''} <button onclick="UI.sortInv()">Sort bag</button></div></div></div>`, true);
     const root = $('#panel'); const gl = shopGear(id);
     root.querySelectorAll('[data-sid]').forEach(el => el._tt = () => itemTooltip({ id: el.dataset.sid, qty: 1 }));
     root.querySelectorAll('[data-gi]').forEach(el => el._tt = () => itemTooltip(gl[+el.dataset.gi], P.equip[gl[+el.dataset.gi].slot]));
@@ -3311,7 +3320,7 @@ const UI = {
       el.classList.toggle('nomana', !!(S && !s.locked && P.mana < S.mana)); }
     for (let i = 0; i < 4; i++) { const q = P.quick[i]; const el = $('#qk' + i); el.querySelector('.qn').textContent = q ? invCount(P.inv, q) : ''; }
     if (P.channel) { $('#chan').style.display = 'block'; $('#chanf').style.width = Math.min(100, P.channel.t / P.channel.dur * 100) + '%'; $('#chant').textContent = P.channel.label; } else $('#chan').style.display = 'none';
-    this.hudT -= dt; if (this.hudT > 0 && !this.dirty) return; this.hudT = 0.25; this.dirty = false;
+    this.hudT -= dt; if (this.hudT > 0 && !this.dirty) return; this.hudT = 0.25; if (this.dirty) this.refreshOpen(); this.dirty = false;
     const c = P.classes[P.cls];
     $('#pinfo').innerHTML = `<b>${esc(P.name)}</b> · Lv ${P.level} <span style="color:${CLASSES[P.cls].color}">${CLASSES[P.cls].name} ${c.rank}</span><br><span class="gold">● ${fmt(P.gold)}g</span>${P.bank.gold ? ` <span class="dim small">(+${fmt(P.bank.gold)} banked)</span>` : ''}${P.statPts ? ' · <span class="gold">+' + P.statPts + ' pts (C)</span>' : ''}`;
     const m = curMap(); const z = m.id === 'world' ? m.zoneAt(P.x / CFG.TILE, P.y / CFG.TILE) : null;
@@ -3338,7 +3347,22 @@ function equipItem(i) { const P = G.player, it = P.inv[i]; if (!it || it.kind !=
   if (it.slot === 'offhand' && isTwoHand(P.equip.weapon)) { const w = P.equip.weapon; delete P.equip.weapon; const where = stashItem(P, w); if (!where) { P.equip.weapon = w; P.equip.offhand = old; P.inv[i] = it; if (!old) delete P.equip.offhand; return log(`Your bag and bank are full: no room for your ${w.name}.`, 'warn'); } log(`${w.name} is two-handed: moved to your ${where} so you can hold the ${it.name}.`, 'dim'); }
   if (!P.equip.offhand) delete P.equip.offhand; recalc(P); sfx('equip'); UI.dirty = true; }
 function fixTwoHand(P, quiet) { if (!isTwoHand(P.equip.weapon) || !P.equip.offhand) return false; const off = P.equip.offhand; delete P.equip.offhand; const where = stashItem(P, off); if (!where) { P.equip.offhand = off; return false; } if (!quiet) log(`Two-handed weapons now need both hands: your ${off.name} was moved to your ${where}.`, 'gold'); recalc(P); return true; }
-function unequip(s) { const P = G.player; const it = P.equip[s]; if (!it) return; if (!invAddEquip(P.inv, it)) return log('Inventory full.', 'warn'); delete P.equip[s]; recalc(P); UI.dirty = true; }
+function unequip(s, dest) { const P = G.player; const it = P.equip[s]; if (!it) return false;
+  if (dest === undefined || dest === null || dest === '') { if (!invAddEquip(P.inv, it)) { log('Your bag is full.', 'warn'); return false; } }
+  else { const d = +dest; if (d < 0 || d >= P.inv.length) return false; if (P.inv[d]) { const cur = P.inv[d]; if (cur.kind === 'equip' && cur.slot === s) { P.inv[d] = it; P.equip[s] = cur; recalc(P); UI.dirty = true; return true; } log('That bag slot is not empty.', 'warn'); return false; } P.inv[d] = it; }
+  delete P.equip[s]; recalc(P); UI.dirty = true; return true; }
+let _eqDrag = null;
+function bindEquipBag(root, refresh) {
+  if (!root) return;
+  root.querySelectorAll('.slot[data-k="eq"]').forEach(el => { const s = el.dataset.i; if (!G.player.equip[s]) return; el.draggable = true;
+    el.addEventListener('dragstart', e => { _eqDrag = s; try { e.dataTransfer.setData('text/plain', 'eq:' + s); e.dataTransfer.effectAllowed = 'move'; } catch (err) {} });
+    el.addEventListener('dragend', () => { _eqDrag = null; }); });
+  root.querySelectorAll('.slot[data-k="inv"], .slot[data-k="sell"]').forEach(el => {
+    el.addEventListener('dragover', e => { if (_eqDrag || (e.dataTransfer && e.dataTransfer.types && [...e.dataTransfer.types].length)) { e.preventDefault(); el.classList.add('qdrop'); } });
+    el.addEventListener('dragleave', () => el.classList.remove('qdrop'));
+    el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('qdrop'); let s = _eqDrag; try { const t = e.dataTransfer && e.dataTransfer.getData('text/plain'); if (t && t.startsWith('eq:')) s = t.slice(3); } catch (err) {} _eqDrag = null; if (!s) return; if (unequip(s, el.dataset.i)) refresh && refresh(); });
+  });
+}
 function spendStat(k) { const P = G.player; if (P.statPts <= 0) return; P.statPts--; P.alloc[k]++; recalc(P); UI.char(); }
 function switchClass(k) { const P = G.player; const m = curMap(); if (m.id !== 'world' || !inTownRel(P.x / CFG.TILE - m.town.x, P.y / CFG.TILE - m.town.y, 2)) return log('You can only switch class while in Hearthvale (or at that class\'s trainer).', 'warn'); learnClass(k); UI.char(); }
 function bankGold(f) { const P = G.player; if (f > 0) { const a = Math.floor(P.gold * f); P.gold -= a; P.bank.gold += a; } else if (f === -1) { P.gold += P.bank.gold; P.bank.gold = 0; } else { const a = Math.min(100, P.bank.gold); P.bank.gold -= a; P.gold += a; } sfx('coin'); UI.bank(); }
@@ -3370,12 +3394,14 @@ const HELP_HTML = `<table class="help">
 <tr><td>Left-click ground (hold)</td><td>Move (hold to keep walking toward the cursor). Any click cancels a walk you started from the map.</td></tr>
 <tr><td>Left-click enemy (hold)</td><td>Attack with your weapon. Melee weapons have short, medium or long reach; bows, crossbows, wands and staves shoot.</td></tr>
 <tr><td>A, then left-click</td><td>Attack-move: walk to that spot and fight anything hostile on the way (any normal click cancels)</td></tr>
+<tr><td>S</td><td>Stop moving: cancel your current walk, attack-move and queued interaction</td></tr>
 <tr><td>Left-click person / object</td><td>Talk, gather, craft, open, use. Walk-in buildings (castle rooms, guild halls, your home) open when you click the door.</td></tr>
 <tr><td>Q W E R</td><td>Class skills, aimed at the cursor (R = ultimate, unlocks at class rank 8)</td></tr>
 <tr><td>1 2 3 4</td><td>Quick slots: potions, food, oils. Drag any consumable from your bag (I) onto a slot to change it, drag one slot onto another to swap, right-click a slot to clear it</td></tr>
 <tr><td>I · C · J · K · M</td><td>Bag · Character · Trades &amp; Journal · Party · Map</td></tr>
 <tr><td>Hover an item · hold Shift</td><td>See the item. Hold Shift to compare it side by side with what you (and your companion) wear: green is better, red is worse.</td></tr>
 <tr><td>Right-click gear in the bag</td><td>Equip it. Two-handed weapons (greataxes, greatswords, halberds, bows, crossbows) take both hands, so no shield or off-hand.</td></tr>
+<tr><td>Worn gear (C or I)</td><td>Hover an equipped slot for its tooltip. Click or right-click to unequip it into your bag, or drag it onto a free bag slot. If the bag is full, you get a message and the item stays on.</td></tr>
 <tr><td>Map (M)</td><td>Mouse wheel or ＋/－ to zoom, drag to pan, click a spot to walk there, right-click (or 📍) to add a named marker, click a marker to remove it</td></tr>
 <tr><td>Minimap (top right)</td><td>Click a spot to walk there</td></tr>
 <tr><td>H</td><td>Mount / dismount your horse (outdoors only; attacking gets you off)</td></tr>
@@ -3384,7 +3410,7 @@ const HELP_HTML = `<table class="help">
 <tr><td>Esc</td><td>Menu: save, load, export/import save files, backups, guided tour, controls</td></tr>
 <tr><td>1-9 in a pop-up</td><td>Pick that button</td></tr></table>
 <p class="small"><b>Trades &amp; guilds:</b> every trade has one teacher, inside one of the six guild halls within the town walls (yellow !). The crafting stations are in the halls too. Join the matching hall for free. Guild boards have paid contracts (deadlines in game days), you earn reputation per trade (Apprentice, Journeyman, Master, Guildmaster), and higher ranks unlock trade secrets. <b>World events</b> (fish schools, meteor strikes, caravans, festivals and more) are announced by the town crier and shown with a ! on your maps for a limited time.</p>
-<p class="small"><b>Home:</b> buy a cottage on one of three lots (For Sale signs, or the Steward). Bed, storage, furniture, home stations and a garden; a small weekly property tax (turn on Auto-Pay at the bank). Your House Key takes you home once a day.</p>
+<p class="small"><b>Home:</b> buy a cottage on one of three lots (For Sale signs, or the Steward). Bed, storage, furniture, home stations and a garden; a weekly property tax of 10% of the purchase price (turn on Auto-Pay at the bank). Your House Key takes you home once a day.</p>
 <p class="small"><b>Hearthvale Keep</b> (north of town): the outer bailey is open to all. Do favors for courtiers (look for ! marks) and see the Steward at her desk to earn an Inner Bailey Pass, then an audience with the King, then Freedom of the Keep. Your progress is under <b>Royal Standing</b> in the Journal (J). Tournament every Thornsday, feast every Sunday.</p><p class="small">Start: talk to the <b>Elder</b> in the town square for rumors, then explore. Class trainers and trade teachers are spread around the world. Death costs 20% of your carried gold and 10% gear durability — bank your gold and repair at the Smithy.</p><p class="small"><b>Bosses</b> (☠ on the map) each have a trick. Read signs, notes and townsfolk gossip, and hover a monster you have beaten to see what it resists. A beaten boss stays down for 3 in-game days, then returns stronger. Its trophy lets crafters make relic gear, the best gear for that level. <b>Favors:</b> townsfolk with a <b>!</b> over their head want help. Favors, gifts and daily chats raise friendship.</p>`;
 
 function craftPreview(r) { const lo = craftEquipOut(r, 0), hi = craftEquipOut(r, 3); const qn = QUALITIES[lo.quality].name;
@@ -4109,16 +4135,18 @@ const _genOverworldGuild = genOverworld; genOverworld = function () { const m = 
 function hallB(g) { return G.maps.world && G.maps.world.buildings.find(b => b.id === 'guild_' + g); }
 // interiors: hall master (N), contract board (G), secret bench (Y), office (V, Guildmaster only), trade stations (1, 2)
 const GUILD_LAYOUT = [
-  '####################',
-  '#h..x.....l.....V..#',
-  '#..................#',
-  '#.1.....====....G..#',
-  '#.......====.......#',
-  '#.2.....====....Y..#',
-  '#...3......4....5..#',
-  '#T.....N...........#',
-  '#x.r.....S.......xx#',
-  '#########E##########'];
+  '###########################',
+  '#V....#1....#3....#4.l.x..#',
+  '#.....#2....#.....#.......#',
+  '#.....#.....#5....#.......#',
+  '###,#####,#####,######,####',
+  '#.........................#',
+  '#N..G.Y......=======....x.#',
+  '#............=======......#',
+  '#..T....T....=======..T...#',
+  '#.........................#',
+  '#l...........S..........l.#',
+  '#############E#############'];
 // v1.8: every trade's one and only teacher works inside its guild hall (slots 3, 4, 5 in the layout).
 // Some also run the counter that used to be a separate shop in town.
 const HALL_TRAINERS = {
@@ -4561,16 +4589,19 @@ document.addEventListener('keydown', e => { if (UI.open !== 'map' || !G.started)
 
 // ---------- the walk-in inn ----------
 INTERIOR_LAYOUTS.inn = [
-  '##################',
-  '#B.B.B..l..hh..xx#',
-  '#................#',
-  '#..TT....TT...x..#',
-  '#................#',
-  '#..TT....TT..K...#',
-  '#................#',
-  '#x......S.......x#',
-  '########E#########'];
-INTERIORS.inn = { name: 'The Hearth & Kettle', building: 'inn', need: 0, enter: 'Warmth, pipe smoke and the clatter of mugs. Innkeeper Marta waves you over.',
+  '###########################',
+  '#B...##B...##B...#O.q.xxx.#',
+  '#B...##....##....#........#',
+  '###,#####,#####,######,####',
+  '#.........................#',
+  '#h.......................h#',
+  '#..TT....TT....TT......K..#',
+  '#.........................#',
+  '#..TT....TT....TT.........#',
+  '#l.......................l#',
+  '#............S............#',
+  '#############E#############'];
+INTERIORS.inn = { name: 'The Hearth & Kettle', building: 'inn', need: 0, enter: 'Warmth, pipe smoke and the clatter of mugs. Guest rooms line the back wall, and a kitchen steams to the side. Innkeeper Marta waves you over.',
   staff: { name: 'Innkeeper Marta', race: 'human', color: '#a04a3a', hair: '#8a3a1a', line: 'A room for the night is 10g, hot meal on the house come morning. Hungry now? I sell food too.' } };
 const _genInteriorInn = genInterior; genInterior = function (id) { const m = _genInteriorInn(id);
   if (id === 'inn') for (const o of m.objects) { if (o.type === 'station' && o.station === 'stove') o.name = 'Inn Stove'; if (o.kind === 'bed') o.name = 'Guest Bed (rest, 10g)'; }
@@ -4670,55 +4701,227 @@ const _applySaveQ = applySave; applySave = function () { const r = _applySaveQ.a
 
 // ===== 09i_magetower.js =====
 // ============================================================
-// v1.8.1 MAGE TRAINER IN THE MAGE TOWER: Magister Orrin moved from the hilltop Arcanist's
-// Spire (removed) into the lower hall of the castle's Mage Tower. Students reach it by a side
-// stair in the inner-bailey wall, from the OUTER bailey (open to all), so no Inner Bailey Pass
-// is needed to learn Mage. The upper tower (Court Mage, lectern, shelves) still needs the pass.
+// v1.9 MAGE TRAINER WITH THE COURT MAGE: Magister Orrin teaches on the upper
+// floors of the Mage Tower, the same rooms as Magistra Isolde Wynter. Reaching
+// him means earning an Inner Bailey Pass from the Steward (Austin asked for this:
+// Mage is earned, like finding the Rogue or Ranger). The v1.8.1 open Students'
+// Hall and side stair in the outer bailey are gone.
 // ============================================================
-const ORRIN = { name: 'Magister Orrin', race: 'human', color: '#5b8def', hair: '#ccc', line: 'Fire and frost, apprentice. The Court Mage keeps the upper floors; the students\' hall down here is mine.' };
-const TOWER_STAIR = { x: 19, y: CASTLE.innerY + 1 }; // a door in the inner-bailey wall, opening south into the outer bailey
-INTERIOR_LAYOUTS.towerhall = [
-  '#############',
-  '#l...h.h...l#',
-  '#...........#',
-  '#.T...K...T.#',
-  '#....ooo....#',
-  '#^...ooo...x#',
-  '#...........#',
-  '#.....S.....#',
-  '######E######'];
-INTERIORS.towerhall = { name: 'Mage Tower: Students\' Hall', building: null, need: 0, enter: 'A round hall at the foot of the Mage Tower. Chalk circles glow faintly on the floor. Magister Orrin looks up.', staff: ORRIN };
-let TOWER_STAIR_B = null; // pseudo-building: where you come back out, and the class service Orrin offers
-function towerStairBuilding(m) { const x = m.cx + TOWER_STAIR.x, y = m.cy + TOWER_STAIR.y; return { id: 'c_tower_stair', name: 'Mage Tower (Students\' Stair)', x, y, w: 1, h: 1, door: 's', doorX: x, doorY: y, outX: x, outY: y + 1, services: ['class:mage'], postern: true }; }
-const _buildCastleMT = buildCastle; buildCastle = function (m, cx, cy) { const r = _buildCastleMT.apply(this, arguments); TOWER_STAIR_B = towerStairBuilding(m);
-  m.set(TOWER_STAIR_B.outX, TOWER_STAIR_B.outY, T.COBBLE); m.addObj({ type: 'decor', kind: 'towerstair', sortBias: 4, x: TOWER_STAIR_B.x, y: TOWER_STAIR_B.y, name: 'Mage Tower: Students\' Stair (Magister Orrin, Mage trainer)', solid: true });
-  return r; };
-function towerB() { return TOWER_STAIR_B || (G.maps.world && (TOWER_STAIR_B = towerStairBuilding(G.maps.world))); }
-INTERIOR_ACTIONS.towerstair = o => enterInterior('towerhall', towerB());
-const _staffMT = INTERIOR_ACTIONS.staff; INTERIOR_ACTIONS.staff = o => curMap().id === 'towerhall' ? UI.building(towerB(), ORRIN) : _staffMT(o);
-const _stairsMT = INTERIOR_ACTIONS.stairs; INTERIOR_ACTIONS.stairs = o => { if (curMap().id !== 'towerhall') return _stairsMT ? _stairsMT(o) : null;
-  if (royalPass() < 1) return log('The stair up belongs to the Court Mage. The upper tower needs an Inner Bailey Pass (see the Steward).', 'warn');
-  enterInterior('magetower', buildingById('c_tower')); };
-const _circleMT = INTERIOR_ACTIONS.circle; INTERIOR_ACTIONS.circle = o => curMap().id === 'towerhall' ? log('A practice circle. Scorch marks, frost rime, and one very surprised-looking chalk goblin.', 'dim') : _circleMT && _circleMT(o);
-// draw the stair door: an arched wooden door in the stone wall with a blue banner
-const _drawHomeDecorMT = drawHomeDecor; drawHomeDecor = function (o, px, py, now) { if (o.kind === 'towerstair') {
-  ctx.fillStyle = '#4a3420'; ctx.beginPath(); ctx.moveTo(px + 6, py + 32); ctx.lineTo(px + 6, py + 12); ctx.arc(px + 16, py + 12, 10, Math.PI, 0); ctx.lineTo(px + 26, py + 32); ctx.fill();
-  ctx.fillStyle = '#2a1c10'; ctx.fillRect(px + 15, py + 6, 2, 26); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 20, py + 20, 3, 3);
-  ctx.fillStyle = '#5b8def'; ctx.fillRect(px + 9, py - 14, 14, 18); ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', px + 16, py - 1);
-  const P = G.player; if (P && !P.classes.mage) { ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.fillText('!', px + 16, py - 18); } return true; }
-  return _drawHomeDecorMT(o, px, py, now); };
-// map hover: the stair door has a name too
-const _mapHoverMT = mapHoverText; mapHoverText = function (m, tx, ty, pad) { const t = _mapHoverMT(m, tx, ty, pad); if (t || !m || m.id !== 'world' || !TOWER_STAIR_B) return t;
-  return Math.abs(Math.floor(tx) - TOWER_STAIR_B.x) <= (pad || 0) && Math.abs(Math.floor(ty) - TOWER_STAIR_B.y) <= (pad || 0) + 1 ? 'Mage Tower (Students\' Stair): Magister Orrin, Mage trainer' : ''; };
-// the Court Mage's door menu mentions Orrin
-const _towerSvc = ROYAL_SERVICES.tower; ROYAL_SERVICES.tower = (b, btns) => _towerSvc(b, btns) + '<div class="small">Magister Orrin teaches new Mages in the students\' hall at the foot of the tower (side stair from the outer bailey, no pass needed).</div>';
-// save: anyone standing on the old spire hill is walked to the castle, and old rumors are updated
-const _applySaveMT = applySave; applySave = function (d, slot) { const r = _applySaveMT.apply(this, arguments); const P = G.player, w = G.maps.world;
-  if (d.migratedFrom181 && P && w) { delete P.discovered.spire; const oldR = 'An old Mage spire'; P.leads = (P.leads || []).map(l => l.startsWith(oldR) ? RUMORS.find(x => x.startsWith('Magister Orrin')) : l);
-    const sx = d.player && d.player.x !== undefined ? d.player.x : P.x, sy = d.player && d.player.y !== undefined ? d.player.y : P.y, tx = sx / CFG.TILE - w.cx, ty = sy / CFG.TILE - w.cy, moved = Math.hypot(tx - 72, ty - 14) < 7;
-    if (moved) { const b = towerB(); P.x = (b.outX + 0.5) * CFG.TILE; P.y = (b.outY + 1.5) * CFG.TILE; }
-    log(`New in v1.8.1: Magister Orrin, the Mage trainer, now teaches in the Mage Tower at the castle. Take the side stair from the outer bailey (no pass needed). The old hilltop spire is gone.${moved ? ' (You were at the old spire, so you were walked over to the tower.)' : ''}`, 'gold'); }
-  return r; };
+const ORRIN = { name: 'Magister Orrin', race: 'human', color: '#5b8def', hair: '#ccc', line: 'Fire and frost, apprentice. The Court Mage keeps the notes; I keep the students. We disagree on everything, and it is lovely.' };
+function orrinB() { const b = typeof buildingById === 'function' && buildingById('c_tower'); return { id: 'orrin', name: 'Magister Orrin', services: ['class:mage'], outX: b && b.outX, outY: b && b.outY, tower: b }; }
+// a 'K' in the upper tower is Orrin (next to the lectern and the reading table)
+const _mtRows = INTERIOR_LAYOUTS.magetower;
+if (_mtRows && _mtRows[9] && _mtRows[9].includes('T') && !_mtRows[9].includes('K')) {
+  INTERIOR_LAYOUTS.magetower = _mtRows.slice();
+  INTERIOR_LAYOUTS.magetower[9] = _mtRows[9].replace('.........T', '......K..T');
+}
+INTERIORS.magetower.staff = ORRIN;
+INTERIORS.magetower.enter = 'Books drift lazily between the shelves. The air tingles. Magister Orrin and the Court Mage both work on these floors.';
+const _staffMT = INTERIOR_ACTIONS.staff;
+INTERIOR_ACTIONS.staff = o => curMap().id === 'magetower' ? UI.building(orrinB(), ORRIN) : _staffMT(o);
+// yellow ! over Orrin if you have not learned Mage yet
+const _drawHomeDecorMT = drawHomeDecor;
+drawHomeDecor = function (o, px, py, now) {
+  const r = _drawHomeDecorMT(o, px, py, now);
+  if (o.kind === 'staff' && curMap() && curMap().id === 'magetower' && G.player && !G.player.classes.mage) {
+    ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('!', px + 16, py - 18 - Math.abs(Math.sin(now * 3)) * 4);
+  }
+  return r;
+};
+// Court Mage's door text: Orrin is upstairs with her, pass still required
+const _towerSvc = ROYAL_SERVICES.tower;
+ROYAL_SERVICES.tower = (b, btns) => _towerSvc(b, btns) + '<div class="small">Magister Orrin, the Mage trainer, teaches on the floors above with the Court Mage. The Inner Bailey Pass (from the Steward) is required to reach them.</div>';
+// save: drop the open students\' hall / side stair, move anyone left in that hall or stuck in the old wall-door, and fix old rumors
+const _applySaveMT = applySave;
+applySave = function (d, slot) {
+  const r = _applySaveMT.apply(this, arguments);
+  const P = G.player, w = G.maps.world;
+  if (d.migratedFrom19 && P && w) {
+    const stairX = w.cx + 19, stairY = w.cy + CASTLE.innerY + 1;
+    const sx = d.player && d.player.x !== undefined ? d.player.x : P.x, sy = d.player && d.player.y !== undefined ? d.player.y : P.y;
+    const fromMap = (d.player && d.player.map) || P.map;
+    let moved = fromMap === 'towerhall' || Math.hypot(sx / CFG.TILE - stairX, sy / CFG.TILE - stairY) < 2.5;
+    if (fromMap === 'towerhall') { P.map = 'world'; if (G.maps) delete G.maps.towerhall; }
+    if (moved) { const b = buildingById('c_tower'); P.map = 'world'; P.x = (stairX + 0.5) * CFG.TILE; P.y = (stairY + 2.5) * CFG.TILE; if (w.solidPx(P.x, P.y) && b) { P.x = (b.outX + 0.5) * CFG.TILE; P.y = (b.outY + 1.5) * CFG.TILE; } }
+    const oldLead = (l) => /side stair|students\' hall|Students\' Stair|no pass needed/i.test(l) || (typeof l === 'string' && l.startsWith('Magister Orrin'));
+    const fresh = RUMORS.find(x => x.startsWith('Magister Orrin')) || 'Magister Orrin teaches the Mage\'s arts in the Mage Tower at the castle, up with the Court Mage. You will need an Inner Bailey Pass from the Steward first.';
+    P.leads = (P.leads || []).map(l => oldLead(l) ? fresh : l);
+    if (P.discovered) delete P.discovered.towerhall;
+    if (moved) d.moved19 = true;
+  }
+  return r;
+};
+
+// ===== 09j_v19.js =====
+// ============================================================
+// v1.9 town, interiors and traffic: doorway objects in inn/guild halls,
+// patrons walking in, sitting and leaving, and the v1.9 save note (tax,
+// trainer, town houses). Other v1.9 fixes live in 09_ui, 11_main, 09i, 00_config.
+// ============================================================
+function isHubMap(id) { return id === 'inn' || (id && id.indexOf('guild_') === 0); }
+function hubBuilding(id) { const I = INTERIORS[id]; return I && I.building && typeof buildingById === 'function' ? buildingById(I.building) : null; }
+
+// mark floor gaps (',' tiles = SFLOOR) as clickable, non-solid doorways
+const _genInt19 = genInterior;
+genInterior = function (id) {
+  const m = _genInt19.apply(this, arguments);
+  if (m) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    if (m.tile(x, y) === T.SFLOOR && !m.objAt(x, y)) m.addObj({ type: 'decor', kind: 'doorway', x, y, name: 'Doorway', solid: false });
+  }
+  if (isHubMap(id)) seedHubTraffic(m, id);
+  return m;
+};
+INTERIOR_ACTIONS.doorway = o => log('A doorway. The rooms beyond have their own work and chatter.', 'dim');
+const _drawDoor19 = drawHomeDecor;
+drawHomeDecor = function (o, px, py, now) {
+  if (o && o.kind === 'doorway') {
+    ctx.fillStyle = 'rgba(40, 28, 16, 0.9)';
+    ctx.fillRect(px + 2, py - 6, 4, 38); ctx.fillRect(px + 26, py - 6, 4, 38);
+    ctx.fillRect(px + 2, py - 8, 28, 6);
+    ctx.fillStyle = '#6a4a28'; ctx.fillRect(px + 4, py - 6, 24, 3);
+    return true;
+  }
+  return _drawDoor19(o, px, py, now);
+};
+
+// ---------- patrons: people coming, going, sitting, wandering ----------
+function hubSeats(m) {
+  const seats = [];
+  for (const o of m.objects) if (o.kind === 'table' || o.kind === 'hearth' || o.kind === 'pew') {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = o.x + dx, y = o.y + dy; if (!m.solidAt(x, y)) seats.push([x, y]);
+    }
+  }
+  return seats;
+}
+function hubWanderTiles(m) {
+  const tiles = [];
+  for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) if (!m.solidAt(x, y) && m.tile(x, y) !== T.VOID) tiles.push([x, y]);
+  return tiles;
+}
+function makePatron(m, id, atEntry) {
+  const races = Object.keys(RACES), race = pick(races);
+  const jobs = id === 'inn' ? ['cook', 'bard', 'merchant', 'farmer', 'laborer', 'guard', 'priest'] : ((GUILDS[id.slice(6)] || {}).trades || ['merchant']).concat(['laborer', 'merchant']);
+  const spawn = m.objects.find(o => o.exit) || { x: Math.floor(m.spawn.x), y: Math.floor(m.spawn.y) };
+  const n = { id: 'pat' + uid(), uid: 'pat' + uid(), name: genName(race, Math.random), race, job: pick(jobs), level: 1 + randi(0, 8),
+    map: id, patron: true, color: pick(['#7a4a3a', '#3a5a8a', '#6a8a3a', '#8a6a2a', '#6a3a7a', '#3a7a7a', '#9a5a5a']),
+    hair: pick(['#2a1a10', '#8a5a2a', '#d8c060', '#aaa', '#5a2a10']), speed: 54 + rand() * 22,
+    x: (spawn.x + 0.5) * CFG.TILE, y: (spawn.y + 0.5) * CFG.TILE, hp: 40, maxHp: 40, hidden: false, path: null, waitT: 0, state: 'wander', act: 'leisure', facing: 0, moving: false };
+  if (!atEntry) { const tiles = hubWanderTiles(m); if (tiles.length) { const [tx, ty] = pick(tiles); n.x = (tx + 0.5) * CFG.TILE; n.y = (ty + 0.5) * CFG.TILE; } }
+  return n;
+}
+function seedHubTraffic(m, id) {
+  G.patrons = (G.patrons || []).filter(p => p.map !== id);
+  const n = id === 'inn' ? randi(3, 5) : randi(2, 4);
+  for (let i = 0; i < n; i++) G.patrons.push(makePatron(m, id, false));
+  // townsfolk already standing at this building step inside with you
+  const b = hubBuilding(id), w = G.maps.world;
+  if (b && w) for (const n of G.npcs) {
+    if (n.hidden || n.ko || n.withPlayer || n.trainer) continue;
+    if ((n.map || 'world') !== 'world') continue;
+    if (dist(n.x, n.y, (b.outX + 0.5) * CFG.TILE, (b.outY + 0.5) * CFG.TILE) < 64) {
+      n.map = id; n.hubReturn = { x: n.x, y: n.y }; n.path = null;
+      n.x = m.spawn.x * CFG.TILE; n.y = m.spawn.y * CFG.TILE; n.state = 'wander'; n.waitT = 0;
+      G.patrons.push(n); // also updated via G.npcs; skip double-draw by not pushing? They stay in G.npcs only.
+      G.patrons.pop();
+    }
+  }
+  m._arriveT = randf(6, 14);
+}
+function patronGo(n, m, tx, ty) { n.path = findPath(m, Math.floor(n.x / CFG.TILE), Math.floor(n.y / CFG.TILE), tx, ty, 4000) || null; n.dest = [tx, ty]; }
+function updatePatron(n, m, dt) {
+  if (n.bubble) { n.bubble.t -= dt; if (n.bubble.t <= 0) n.bubble = null; }
+  if (n.path && n.path.length) {
+    const [px, py] = n.path[0]; const wx = (px + 0.5) * CFG.TILE, wy = (py + 0.5) * CFG.TILE;
+    const d = dist(n.x, n.y, wx, wy), spd = (n.speed || 60) * dt;
+    if (d <= spd + 1) { n.x = wx; n.y = wy; n.path.shift(); } else { n.x += (wx - n.x) / d * spd; n.y += (wy - n.y) / d * spd; n.facing = Math.atan2(wy - n.y, wx - n.x); }
+    n.moving = true; if (!n.path.length) { n.path = null; n.moving = false; n.waitT = n.sit ? randf(8, 22) : randf(2, 6); n.state = n.leaving ? 'leave' : (n.sit ? 'sit' : 'idle'); }
+    return;
+  }
+  n.moving = false; n.waitT = (n.waitT || 0) - dt;
+  if (n.state === 'leave' && n.waitT <= 0) {
+    const ex = m.objects.find(o => o.exit);
+    if (ex && dist(n.x, n.y, (ex.x + 0.5) * CFG.TILE, (ex.y + 0.5) * CFG.TILE) < 28) {
+      if (n.patron) { n.hidden = true; n.deadPatron = true; }
+      else { const b = hubBuilding(m.id); n.map = 'world'; n.path = null; if (n.hubReturn) { n.x = n.hubReturn.x; n.y = n.hubReturn.y; delete n.hubReturn; } else if (b) { n.x = (b.outX + 0.5) * CFG.TILE; n.y = (b.outY + 1.5) * CFG.TILE; } n.state = 'idle'; n.act = 'leisure'; }
+      return;
+    }
+    if (ex) { n.leaving = true; patronGo(n, m, ex.x, ex.y); return; }
+  }
+  if (n.waitT > 0) return;
+  if (rand() < 0.22) { n.leaving = true; n.state = 'leave'; n.waitT = 0; return; }
+  const seats = hubSeats(m), wander = hubWanderTiles(m);
+  if (seats.length && rand() < 0.55) { const [tx, ty] = pick(seats); n.sit = true; n.leaving = false; patronGo(n, m, tx, ty); n.state = 'wander'; }
+  else if (wander.length) { const [tx, ty] = pick(wander); n.sit = false; n.leaving = false; patronGo(n, m, tx, ty); n.state = 'wander'; }
+  else n.waitT = 3;
+}
+function updateHubTraffic(dt) {
+  const m = curMap(); if (!m || !isHubMap(m.id)) return;
+  for (const n of G.npcs) if ((n.map || 'world') === m.id) updatePatron(n, m, dt);
+  for (const n of (G.patrons || [])) if (n.map === m.id && !n.deadPatron) updatePatron(n, m, dt);
+  G.patrons = (G.patrons || []).filter(p => !p.deadPatron);
+  m._arriveT = (m._arriveT || 8) - dt;
+  if (m._arriveT <= 0) { m._arriveT = randf(8, 18); const live = (G.patrons || []).filter(p => p.map === m.id).length; if (live < 7) { const p = makePatron(m, m.id, true); G.patrons.push(p); const seats = hubSeats(m), wander = hubWanderTiles(m), t = (seats.length && rand() < 0.6) ? pick(seats) : (wander[0] && pick(wander)); if (t) patronGo(p, m, t[0], t[1]); } }
+}
+function releaseHubPeople(id) {
+  for (const n of G.npcs) if ((n.map || 'world') === id) {
+    const b = hubBuilding(id); n.map = 'world'; n.path = null; n.hidden = false;
+    if (n.hubReturn) { n.x = n.hubReturn.x; n.y = n.hubReturn.y; delete n.hubReturn; }
+    else if (b) { n.x = (b.outX + 0.5) * CFG.TILE; n.y = (b.outY + 1.5) * CFG.TILE; }
+  }
+  G.patrons = (G.patrons || []).filter(p => p.map !== id);
+}
+const _changeMap19 = changeMap;
+changeMap = function (to) { const from = G.player && G.player.map; if (from && isHubMap(from) && to !== from) releaseHubPeople(from); return _changeMap19.apply(this, arguments); };
+const _enterInt19 = enterInterior;
+enterInterior = function (id, b) { const from = G.player && G.player.map; if (from && isHubMap(from) && from !== id) releaseHubPeople(from); return _enterInt19.apply(this, arguments); };
+
+// draw / click people who are on this interior
+const _mapNpcs19 = mapNpcs;
+mapNpcs = function (m) {
+  const base = _mapNpcs19(m);
+  const folks = (G.npcs || []).filter(n => (n.map || 'world') === m.id && !n.hidden && !n.withPlayer);
+  const pats = (G.patrons || []).filter(n => n.map === m.id && !n.hidden);
+  if (m.id === 'world') return folks.concat(G.trainers || [], (G.court || []).filter(n => n.map === 'world' || !n.map));
+  // interiors: court (already in base) + townsfolk who stepped in + patrons
+  const seen = new Set(base);
+  return base.concat(folks.filter(n => !seen.has(n)), pats);
+};
+
+const _update19 = typeof update === 'function' ? update : null;
+// hook the world NPC update loop by wrapping the existing per-frame updatePlayer-adjacent call via a tiny wrapper around the known loop in 11_main
+const _updNpc19 = updateNpc;
+updateNpc = function (n, m, dt) {
+  if ((n.map || 'world') !== 'world') return; // they are ticked as patrons while inside a hub
+  return _updNpc19(n, m, dt);
+};
+
+// run hub traffic after the usual world tick: wrap homeTick or guildTick (both already called from the main loop)
+const _guildTick19 = guildTick;
+guildTick = function (dt) { const r = _guildTick19.apply(this, arguments); try { updateHubTraffic(dt); } catch (e) {} return r; };
+
+function npcActivityTextHub(n) {
+  if (n.patron || (n.map && n.map !== 'world')) {
+    if (n.state === 'sit') return n.map === 'inn' ? 'Sitting with a mug' : 'Talking with fellow members';
+    if (n.leaving || n.state === 'leave') return 'Heading out';
+    if (n.state === 'wander') return n.map === 'inn' ? 'Wandering the inn' : 'Moving about the hall';
+  }
+  return null;
+}
+const _npcAct19 = npcActivityText;
+npcActivityText = function (n) { return npcActivityTextHub(n) || _npcAct19(n); };
+
+// v1.9 load note (mage-trainer move itself is applied in 09i)
+const _applySave19 = applySave;
+applySave = function (d, slot) {
+  const r = _applySave19.apply(this, arguments);
+  if (d && d.migratedFrom19 && G.player) {
+    // tax just uses the new 10% rate from now on; arrears already stored in gold are left as they are (no back-dating)
+    log('New in v1.9: property tax is now 10% of the purchase price each week (already-overdue amounts are unchanged). The north-east of town has a few more houses and a well; a couple of south-west cottages moved. Magister Orrin teaches with the Court Mage in the upper Mage Tower (Inner Bailey Pass needed). The inn and guild halls have separate rooms, and people walk in and out. Hover and unequip worn gear on the Character screen (C). S stops you walking. Trade XP and item counts now update in an open window, and you can sort your bag while shopping.' + (d.moved19 ? ' (You were at the old students\' stair, so you were walked out to the outer bailey.)' : ''), 'gold');
+  }
+  return r;
+};
 
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
@@ -4753,6 +4956,7 @@ function migrateSave(d) {
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
+  if (older(v, '1.9.0')) { d.migratedFrom19 = v; }
   if (older(v, '1.8.1')) { d.migratedFrom181 = v; }
   if (older(v, '1.8.0')) { d.migratedFrom18 = v; p.quick = sanitizeQuick(p.quick); }
   if (older(v, '1.7.1')) { d.migratedFrom171 = v; p.marks = p.marks || []; }
@@ -4856,12 +5060,18 @@ function entityUnderMouse() {
   if (best) return best;
   for (const dr of m.drops) { const d = dist(dr.x, dr.y, wx, wy); if (d < 16 && d < bd) { bd = d; best = { kind: 'drop', ref: dr }; } }
   if (best) return best;
-  for (const n of (m.id === 'world' ? G.npcs.concat(G.trainers) : []).concat((G.court || []).filter(c => c.map === m.id))) { if (n.hidden) continue; const d = dist(n.x, n.y - 6, wx, wy); if (d < 18 && d < bd) { bd = d; best = { kind: 'npc', ref: n }; } }
+  for (const n of mapNpcs(m)) { if (n.hidden) continue; const d = dist(n.x, n.y - 6, wx, wy); if (d < 18 && d < bd) { bd = d; best = { kind: 'npc', ref: n }; } }
   if (best) return best;
   if (G.comp && G.comp.map === m.id && dist(G.comp.x, G.comp.y - 6, wx, wy) < 18) return { kind: 'comp', ref: G.comp };
   const tx = Math.floor(wx / CFG.TILE), ty = Math.floor(wy / CFG.TILE); const o = m.objAt(tx, ty);
   if (o && o.type !== 'lamp' && !o.decor && !(o.type === 'decor' && !INTERIOR_ACTIONS[o.kind])) return { kind: 'obj', ref: o };
   return null;
+}
+function stopMoving() {
+  const P = G.player; if (!P) return;
+  P.path = null; P.moveGoal = null; P.holdMove = false; P.attackMove = null; P.interact = null; P.attackTarget = null;
+  G.amArmed = false; if (typeof cv !== 'undefined' && cv) cv.style.cursor = '';
+  UI.dirty = true;
 }
 function onMouseDown(e) {
   if (!G.started || G.paused || G.dead) return; if (e.button !== 0) return;
@@ -4871,7 +5081,7 @@ function onMouseDown(e) {
   G.amArmed = false; cv.style.cursor = ''; P.attackMove = null;
   if (t && t.kind === 'monster') { if (P.mounted) dismount('You hop off your horse to fight.'); P.attackTarget = t.ref; P.interact = null; P.path = null; P.holdMove = false; return; }
   P.attackTarget = null;
-  if (t) { P.interact = t; P.holdMove = false; const tx = t.kind === 'obj' ? t.ref.x : Math.floor(t.ref.x / CFG.TILE), ty = t.kind === 'obj' ? t.ref.y : Math.floor(t.ref.y / CFG.TILE); P.path = findPath(curMap(), Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), tx, ty, 6000); return; }
+  if (t) { P.interact = t; P.holdMove = false; P.moveGoal = null; const tx = t.kind === 'obj' ? t.ref.x : Math.floor(t.ref.x / CFG.TILE), ty = t.kind === 'obj' ? t.ref.y : Math.floor(t.ref.y / CFG.TILE); P.path = findPath(curMap(), Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), tx, ty, 6000); return; }
   P.interact = null; P.holdMove = true; clickMove();
   addEffect({ kind: 'click', x: G.mouse.wx, y: G.mouse.wy, t: 0.35, r: 10, color: '#fff' });
 }
@@ -4887,6 +5097,7 @@ function onKey(e) {
   if (G.dead) return;
   if (k === 'k') return UI.toggle('party'); if (k === 'i') return UI.toggle('inv'); if (k === 'c') return UI.toggle('char'); if (k === 'j') return UI.toggle('jobs'); if (k === 'm') return UI.toggle('map');
   if (G.paused) return;
+  if (k === 's' && k.length === 1) { stopMoving(); e.preventDefault(); return; }
   if (k === 'a') { G.amArmed = true; cv.style.cursor = 'crosshair'; UI.dirty = true; return; }
   if (k === 'h') { toggleMount(); return; } const oi = 'zxv'.indexOf(k); if (oi >= 0 && k.length === 1) { setOrder(['follow', 'stay', 'attack'][oi]); return; }
   const qi = 'qwer'.indexOf(k); if (qi >= 0 && k.length === 1) { castSkill(G.player, qi, G.mouse.wx, G.mouse.wy); e.preventDefault(); return; }
@@ -4895,7 +5106,7 @@ function onKey(e) {
 // ---------- interaction ----------
 function interactRange(t) { if (t.kind === 'obj') { const o = t.ref; const cx = (o.x + (o.w || 1) / 2) * CFG.TILE, cy = (o.y + 0.5) * CFG.TILE; return [cx, cy, o.type === 'node' && o.kind === 'fish' ? 80 : o.type === 'door' ? 52 : o.kind === 'prisoner' ? 96 : o.type === 'decor' || o.type === 'desk' ? 60 : 50]; } return [t.ref.x, t.ref.y, 40]; }
 function doInteract(t) {
-  const P = G.player; P.path = null; P.interact = null;
+  const P = G.player; P.path = null; P.interact = null; P.moveGoal = null; P.holdMove = false;
   if (t.kind === 'drop') return pickupDrop(t.ref, true);
   if (t.kind === 'comp') return UI.party();
   if (t.kind === 'npc') { t.ref.facing = Math.atan2(P.y - t.ref.y, P.x - t.ref.x); return UI.npc(t.ref); }
@@ -5021,7 +5232,8 @@ function walkToward(x, y, spd, dt) {
   if (!ok) { P.stuckT = (P.stuckT || 0) + dt; if (P.stuckT > 0.2) { P.stuckT = 0; P.path = findPath(m, Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), Math.floor(x / CFG.TILE), Math.floor(y / CFG.TILE), 4000); if (!P.path) P.moveGoal = null; } }
   return false;
 }
-// ---------- sound (tiny synth, low volume) ----------
+// ---------- sound (tiny placeholder beeps, low volume) ----------
+// v1.9: keep sfx() as the single hook so a later audio module (music, fuller effects, and a sound-settings panel) can plug in here without hunting call sites. Do not add a second play path.
 let AC = null;
 function sfx(kind) {
   if (!G.sound || !G.started) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
