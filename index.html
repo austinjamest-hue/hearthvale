@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.11.1',
+  VERSION: '1.12.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -1856,7 +1856,8 @@ function castSkill(P, i, aimX, aimY) {
     case 'heal': { const h = skillHealAmount(P, S.heal); P.hp = Math.min(P.maxHp, P.hp + h); addText(P.x, P.y - 30, '+' + Math.round(h), '#5f5', 15); addBuff(P, { id: 'mend', dur: 5, regen: skillHealAmount(P, S.hot) / 5 }); addEffect({ kind: 'ring', x: P.x, y: P.y, r: 50, t: 0.5, color: '#9f9' }); sfx('spell_heal'); break; }
     case 'dash': { const d = Math.min(S.dist, Math.max(40, dist(P.x, P.y, aimX, aimY))); P.dash = { vx: Math.cos(ang) * 900, vy: Math.sin(ang) * 900, t: d / 900, mult: S.mult, type: S.type || 'physical', stun: S.stun, hit: new Set(), skill: true }; if (S.buff) addBuff(P, S.buff); sfx('dash'); break; }
     case 'blink': { const d = Math.min(S.dist, dist(P.x, P.y, aimX, aimY)); let tx = P.x + Math.cos(ang) * d, ty = P.y + Math.sin(ang) * d;
-      for (let k = 0; k < 30 && m.solidPx(tx, ty); k++) { tx -= Math.cos(ang) * 8; ty -= Math.sin(ang) * 8; }
+      { const sp = safeTeleportPos(m, P.x, P.y, tx, ty); tx = sp[0]; ty = sp[1]; }  // v1.12: stop at the last open spot along the path (no walls, no objects)
+      if (dist(P.x, P.y, tx, ty) < 6) { P.mana += S.mana; P.cds[i] = 0; log('Something blocks your way.', 'warn'); break; }
       addEffect({ kind: 'ring', x: P.x, y: P.y, r: 26, t: 0.3, color: '#c89bff' }); P.x = tx; P.y = ty; addEffect({ kind: 'ring', x: P.x, y: P.y, r: 26, t: 0.3, color: '#c89bff' });
       if (S.stealth) { P.stealth = S.stealth; for (const mo of m.monsters) if (mo.target === 'player' && !mo.def.boss) { mo.state = 'return'; mo.target = null; } } sfx('blink'); break; }
     case 'mark': { let best = null, bd = 1e9; for (const mo of m.monsters) { if (mo.dead) continue; const dp = dist(mo.x, mo.y, P.x, P.y); if (dp > S.range) continue; const da = dist(mo.x, mo.y, aimX, aimY); if (da < bd) { bd = da; best = mo; } }
@@ -3218,7 +3219,7 @@ const UI = {
       <table class="st small"><tr><td>Life</td><td>${Math.ceil(P.hp)}/${P.maxHp}</td></tr><tr><td>Mana</td><td>${Math.ceil(P.mana)}/${P.maxMana}</td></tr><tr><td>Armor</td><td>${P.armor}</td></tr><tr><td>Weapon DPS (est.)</td><td>${wdps} ${P.wpn.type}</td></tr>${(gearStat(P,'spellDmg')||gearStat(P,'spellPct')) ? `<tr><td>Spell power</td><td>${gearStat(P,'spellDmg') ? '+'+gearStat(P,'spellDmg')+' dmg' : ''}${gearStat(P,'spellDmg')&&gearStat(P,'spellPct') ? ', ' : ''}${gearStat(P,'spellPct') ? '+'+Math.round(gearStat(P,'spellPct')*100)+'%' : ''}</td></tr>` : ''}<tr><td>Crit chance</td><td>${(P.crit * 100).toFixed(1)}%</td></tr><tr><td>Attack speed</td><td>${(P.wpn.speed * P.aspd).toFixed(2)}/s</td></tr><tr><td>Life regen</td><td>${P.regen.toFixed(1)}/s</td></tr><tr><td>Move speed</td><td>${Math.round(P.speed)}</td></tr><tr><td>Deaths · Kills</td><td>${P.deaths} · ${P.totalKills}</td></tr></table>
       <h3>Worn gear</h3><div class="eqgrid">${SLOTS.map(s => `<div class="eqs"><div class="eql">${s}</div>${this.slotHtml(P.equip[s] || null, s, 'eq')}</div>`).join('')}</div>
       <div class="dim small">Hover a piece to see what it does. Click or right-click to unequip it into your bag, or drag it onto a free bag slot (open I). If your bag is full you will get a message and the item stays on.</div>
-      </div><div><h3>Skills (Q W E R)</h3>${skills}<h3>Classes learned</h3>${learned}<div class="dim small">You can switch class while in Hearthvale. Find other class trainers out in the world.</div></div></div>`, true);
+      </div><div><h3>Skills (Q W E R)</h3>${skills}<h3>Classes learned</h3>${learned}<div class="dim small">You can switch class anywhere in Hearthvale, including inside its buildings. Find other class trainers out in the world.</div></div></div>`, true);
     const root = $('#panel');
     this.bindGrid(root, 'eq', P.equip, (s) => { unequip(s); this.char(); }, (s) => { unequip(s); this.char(); });
     bindEquipBag(root, () => this.char());
@@ -3244,7 +3245,7 @@ const UI = {
   menu() {
     const slots = [1, 2, 3].map(s => { const info = saveInfo(s); return `<div class="saverow"><b>Slot ${s}</b> <span class="small dim">${info ? esc(info) : 'empty'}</span> <button onclick="saveGame(${s});UI.menu()">Save</button> ${info ? `<button onclick="UI.choose('Load slot ${s}?','Unsaved progress since the last save will be lost.',[{label:'Load slot ${s}',fn:()=>loadGame(${s})}],()=>UI.menu())">Load</button>` : ''}</div>`; }).join('');
     this.show('menu', 'Menu (paused)', `<button class="big" onclick="UI.close()">Resume</button>${slots}
-      <div class="row"><button onclick="UI.exportSave()">⬇ Export save</button> <button onclick="UI.importSave()">⬆ Import save</button> <button onclick="UI.backups()">🗂 Backups</button> <button onclick="UI.close();startTutorial()">🧭 Guided tour</button> <button onclick="UI.sound()">Sound settings</button> <button onclick="UI.help()">Controls</button> <button onclick="UI.choose('Quit to title?','Your game is saved first.',[{label:'Save & quit',fn:()=>{saveGame(G.slot);location.reload()}},{label:'Quit without saving',danger:true,fn:()=>location.reload()}],()=>UI.menu())">Quit to title</button> <button onclick="UI.toggleChat()">Chat log (L)</button></div>
+      <div class="row"><button onclick="UI.exportSave()">⬇ Export save</button> <button onclick="UI.importSave()">⬆ Import save</button> <button onclick="UI.backups()">🗂 Backups</button> <button onclick="UI.close();startTutorial()">🧭 Guided tour</button> <button onclick="UI.sound()">Sound settings</button> <button onclick="UI.help()">Controls</button> <button onclick="UI.close();unstickPlayer(true)">🧩 Stuck? Unstick</button> <button onclick="UI.choose('Quit to title?','Your game is saved first.',[{label:'Save & quit',fn:()=>{saveGame(G.slot);location.reload()}},{label:'Quit without saving',danger:true,fn:()=>location.reload()}],()=>UI.menu())">Quit to title</button> <button onclick="UI.toggleChat()">Chat log (L)</button></div>
       <div class="dim small">Autosaves to slot ${G.slot} every ${CFG.AUTOSAVE_SEC}s and when you rest or change area. Saves live in this browser; use Export to download a save file (and share it).</div>`);
     G.paused = true;
   },
@@ -3495,7 +3496,7 @@ function chat(cat, text, cls) { Chat.push(cat, text, cls); }
 UI.toggleChat = function () { Chat.open = !Chat.open; Chat.persist(); Chat.render(); };
 const HELP_HTML = `<table class="help">
 <tr><td>Left-click ground (hold)</td><td>Move (hold to keep walking toward the cursor). Any click cancels a walk you started from the map.</td></tr>
-<tr><td>Left-click enemy (hold)</td><td>Attack with your weapon. Melee weapons have short, medium or long reach; bows, crossbows, wands and staves shoot.</td></tr>
+<tr><td>Left-click enemy</td><td>Attack with your weapon. Basic attacks are automatic: one click and you keep attacking until the enemy dies, you click somewhere else, or you press S. Melee weapons have short, medium or long reach; bows, crossbows, wands and staves shoot.</td></tr>
 <tr><td>A, then left-click</td><td>Attack-move: walk to that spot and fight anything hostile on the way (any normal click cancels)</td></tr>
 <tr><td>S</td><td>Stop moving: cancel your current walk, attack-move and queued interaction</td></tr>
 <tr><td>Left-click person / object</td><td>Talk, gather, craft, open, use. Walk-in buildings (castle rooms, guild halls, your home) open when you click the door.</td></tr>
@@ -3513,7 +3514,7 @@ const HELP_HTML = `<table class="help">
 <tr><td>Esc</td><td>Menu: save, load, export/import save files, backups, guided tour, sound settings, controls</td></tr>
 <tr><td>N</td><td>Mute or unmute all sound (music, ambience and effects). Volumes live under Sound settings.</td></tr>
 <tr><td>1-9 in a pop-up</td><td>Pick that button</td></tr></table>
-<p class="small"><b>Trades &amp; guilds:</b> every trade has one teacher, inside one of the six guild halls within the town walls (yellow !). The crafting stations are in the halls too. Join the matching hall for free. Guild boards have paid contracts (deadlines in game days), you earn reputation per trade (Apprentice, Journeyman, Master, Guildmaster), and higher ranks unlock trade secrets. <b>World events</b> (fish schools, meteor strikes, caravans, festivals and more) are announced by the town crier and shown with a ! on your maps for a limited time.</p>
+<p class="small"><b>Trades &amp; guilds:</b> every trade has one teacher, inside one of the six guild halls within the town walls (blue !; class trainers have a red !, and a yellow ! is a favor). The crafting stations are in the halls too. Join the matching hall for free. Guild boards have paid contracts (deadlines in game days), you earn reputation per trade (Apprentice, Journeyman, Master, Guildmaster), and higher ranks unlock trade secrets. <b>World events</b> (fish schools, meteor strikes, caravans, festivals and more) are announced by the town crier and shown with a ! on your maps for a limited time.</p>
 <p class="small"><b>Sound:</b> music, ambience and effects by Art Buddy (original work, CC0 / public domain). Open Sound settings from the Esc menu, the Sound button, or the title screen: Master, Music, Ambience, Effects, and Mute all. N mutes or unmutes everything. Volumes are remembered.</p><p class="small"><b>Home:</b> buy a cottage on one of three lots (For Sale signs, or the Steward). Bed, storage, furniture, home stations and a garden; a weekly property tax of 10% of the purchase price (turn on Auto-Pay at the bank). Your House Key takes you home once a day.</p>
 <p class="small"><b>Hearthvale Keep</b> (north of town): the outer bailey is open to all. Do favors for courtiers (look for ! marks) and see the Steward at her desk to earn an Inner Bailey Pass, then an audience with the King, then Freedom of the Keep. Your progress is under <b>Royal Standing</b> in the Journal (J). Tournament every Thornsday, feast every Sunday.</p><p class="small">Start: talk to the <b>Elder</b> in the town square for rumors, then explore. Class trainers and trade teachers are spread around the world. Death costs 20% of your carried gold and 10% gear durability — bank your gold and repair at the Smithy.</p><p class="small"><b>Bosses</b> (☠ on the map) each have a trick. Read signs, notes and townsfolk gossip, and hover a monster you have beaten to see what it resists. A beaten boss stays down for 3 in-game days, then returns stronger. Its trophy lets crafters make relic gear, the best gear for that level. <b>Favors:</b> townsfolk with a <b>!</b> over their head want help. Favors, gifts and daily chats raise friendship.</p>`;
 
@@ -3769,8 +3770,8 @@ function applyCompanionFlags() { const c = G.player && G.player.companion; for (
 const TUT_STEPS = [
   { id: 'move', title: 'Walking', text: 'Left-click the ground to walk there (hold the button to keep walking toward the mouse). Walk a few steps.', done: s => dist(G.player.x, G.player.y, s.sx, s.sy) > 4 * CFG.TILE },
   { id: 'talk', title: 'Meet the townsfolk', text: 'Click a person to talk. Talking each day builds friendship. A yellow ! means they have a favor for you (gold, XP and friendship). The Elder in the square knows where the trainers are.', done: s => s.talked, target: () => tutNpcPos(n => n.job === 'elder'), next: true },
-  { id: 'gather', title: 'Gathering', text: 'Trades let you gather and craft. Teachers in town (yellow !) teach a trade for free. Learn one, then click a matching herb, tree, rock or fishing spot.', done: s => s.gathered, target: tutGatherTarget, next: true },
-  { id: 'fight', title: 'Fighting', text: 'Monsters roam outside the town walls. Click one to attack (hold to keep attacking). Q W E R are your skills, aimed at the mouse; potions and food are on 1-4.', done: s => s.kills > 0, next: true },
+  { id: 'gather', title: 'Gathering', text: 'Trades let you gather and craft. Teachers in town (blue !) teach a trade for free. Learn one, then click a matching herb, tree, rock or fishing spot.', done: s => s.gathered, target: tutGatherTarget, next: true },
+  { id: 'fight', title: 'Fighting', text: 'Monsters roam outside the town walls. Click one once and you attack automatically, over and over, until it dies, you click somewhere else, or you press S. Q W E R are your skills, aimed at the mouse; potions and food are on 1-4.', done: s => s.kills > 0, next: true },
   { id: 'amove', title: 'Attack-move', text: 'Press A, then left-click the ground. You walk there and fight anything hostile on the way. Any normal click cancels it.', done: s => s.amoved, next: true },
   { id: 'bag', title: 'Your bag and gear', text: 'Press I to open your bag. Right-click gear to put it on. Hover an item to see it, and hold Shift to compare it side by side with what you wear.', done: s => s.sawInv, next: true },
   { id: 'journal', title: 'The Journal', text: 'Press J for your Journal: your trades, favors, bounties, Royal Standing, guild ranks, contracts and world events.', done: s => s.sawJournal, next: true },
@@ -4558,7 +4559,7 @@ const _royalJournalGuild = royalJournal; royalJournal = function () { let h = _r
 // ---------- drawing ----------
 function drawGuildDecor(o, px, py, now) { const k = o.kind;
   if (k === 'gmaster') { drawDecor({ kind: 'staff', staff: o.staff }, px, py, now); return true; }
-  if (k === 'gtrainer') { drawDecor({ kind: 'staff', staff: o.staff }, px, py, now); if (G.player && !G.player.jobs[o.trade]) { ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', px + 16, py - 30); } return true; }
+  if (k === 'gtrainer') { drawDecor({ kind: 'staff', staff: o.staff }, px, py, now); drawTrainerBang(px + 16, py - 30, ['job:' + o.trade], now); return true; }
   if (k === 'gboard') { ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px + 2, py + 2, 28, 24); ctx.fillStyle = '#c8a870'; ctx.fillRect(px + 4, py + 4, 24, 18); ctx.fillStyle = '#f0e6c8'; for (const [a, b] of [[6, 6], [16, 7], [8, 14], [18, 15]]) ctx.fillRect(px + a, py + b, 7, 6); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px + 6, py + 26, 3, 6); ctx.fillRect(px + 23, py + 26, 3, 6); return true; }
   if (k === 'gbench') { ctx.fillStyle = '#4a2a5a'; ctx.fillRect(px + 2, py + 10, 28, 16); ctx.fillStyle = '#7a4a8a'; ctx.fillRect(px + 2, py + 8, 28, 5); ctx.fillStyle = '#ffd24a'; ctx.fillRect(px + 13, py + 3, 6, 6); return true; }
   if (k === 'goffice') { drawDecor({ kind: 'desk' }, px, py, now); ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', px + 16, py + 4); return true; }
@@ -4724,8 +4725,8 @@ RUMORS.unshift('Every trade has one teacher, and they all work inside the six gu
 if (typeof HOME_LOTS !== 'undefined' && HOME_LOTS.river) Object.assign(HOME_LOTS.river, { where: 'by Willow Mere, outside the east wall', dx: 43, dy: 15 });
 
 // tutorial: the gather step points at the nearest hall with a gathering teacher
-TUT_STEPS.find(s => s.id === 'gather').text = 'Trades let you gather and craft. Every trade teacher works inside a guild hall in town (walk in through the door; a yellow ! marks a trade you have not learned). Learn one, then click a matching herb, tree, rock or fishing spot.';
-TUT_STEPS.find(s => s.id === 'talk').text = 'Click a person to talk. Talking each day builds friendship. A yellow ! means they have a favor for you (gold, XP and friendship). The Elder in the square knows where the class trainers are.';
+TUT_STEPS.find(s => s.id === 'gather').text = 'Trades let you gather and craft. Every trade teacher works inside a guild hall in town (walk in through the door; a blue ! marks a trade you have not learned; class trainers have a red !). Learn one, then click a matching herb, tree, rock or fishing spot.';
+TUT_STEPS.find(s => s.id === 'talk').text = 'Click a person to talk. Talking each day builds friendship. A yellow ! means they have a favor for you (gold, XP and friendship). Trainers use blue ! for trades and red ! for classes. The Elder in the square knows where the class trainers are.';
 const _tutGather = tutGatherTarget; tutGatherTarget = function () { const P = G.player;
   if (!Object.keys(P.jobs).some(j => ['miner', 'woodcutter', 'herbalist', 'fisher'].includes(j))) { let best = null, bd = 1e9; for (const g of ['harvest', 'woodwrights', 'delvers', 'anglers']) { const b = hallB(g); if (!b) continue; const x = (b.outX + 0.5) * CFG.TILE, y = (b.outY + 0.5) * CFG.TILE, d = dist(x, y, P.x, P.y); if (d < bd) { bd = d; best = { x, y }; } } return best; }
   return _tutGather(); };
@@ -4824,14 +4825,11 @@ INTERIORS.magetower.staff = ORRIN;
 INTERIORS.magetower.enter = 'Books drift lazily between the shelves. The air tingles. Magister Orrin and the Court Mage both work on these floors.';
 const _staffMT = INTERIOR_ACTIONS.staff;
 INTERIOR_ACTIONS.staff = o => curMap().id === 'magetower' ? UI.building(orrinB(), ORRIN) : _staffMT(o);
-// yellow ! over Orrin if you have not learned Mage yet
+// red ! (class trainer) over Orrin if you have not learned Mage yet
 const _drawHomeDecorMT = drawHomeDecor;
 drawHomeDecor = function (o, px, py, now) {
   const r = _drawHomeDecorMT(o, px, py, now);
-  if (o.kind === 'staff' && curMap() && curMap().id === 'magetower' && G.player && !G.player.classes.mage) {
-    ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('!', px + 16, py - 18 - Math.abs(Math.sin(now * 3)) * 4);
-  }
+  if (o.kind === 'staff' && curMap() && curMap().id === 'magetower' && G.player) drawTrainerBang(px + 16, py - 18 - Math.abs(Math.sin(now * 3)) * 4, ['class:mage'], now);
   return r;
 };
 // Court Mage's door text: Orrin is upstairs with her, pass still required
@@ -4920,23 +4918,34 @@ function seedHubTraffic(m, id) {
   G.patrons = (G.patrons || []).filter(p => p.map !== id);
   const n = id === 'inn' ? randi(3, 5) : randi(2, 4);
   for (let i = 0; i < n; i++) G.patrons.push(makePatron(m, id, false));
-  // townsfolk already standing at this building step inside with you
+  // v1.12: townsfolk who are inside this building (they walked in on their own) or standing at its door are here with you
   const b = hubBuilding(id), w = G.maps.world;
   if (b && w) for (const n of G.npcs) {
-    if (n.hidden || n.ko || n.withPlayer || n.trainer) continue;
-    if ((n.map || 'world') !== 'world') continue;
-    if (dist(n.x, n.y, (b.outX + 0.5) * CFG.TILE, (b.outY + 0.5) * CFG.TILE) < 64) {
-      n.map = id; n.hubReturn = { x: n.x, y: n.y }; n.path = null;
-      n.x = m.spawn.x * CFG.TILE; n.y = m.spawn.y * CFG.TILE; n.state = 'wander'; n.waitT = 0;
-      G.patrons.push(n); // also updated via G.npcs; skip double-draw by not pushing? They stay in G.npcs only.
-      G.patrons.pop();
-    }
+    if ((n.map || 'world') !== 'world' || n.withPlayer || n.trainer || n.ko) continue;
+    const resident = n.inside === id;
+    if (!resident && (n.hidden || n.inside || dist(n.x, n.y, (b.outX + 0.5) * CFG.TILE, (b.outY + 0.5) * CFG.TILE) >= 64)) continue;
+    hubAdmit(n, m, id, resident);
   }
   m._arriveT = randf(6, 14);
+}
+// v1.12: put a townsperson inside a hub interior (resident = was already inside, else just arrived at the door)
+function hubAdmit(n, m, id, resident) {
+  n.map = id; n.inside = id; n.hidden = false; n.path = null; n.enterB = null; n.leaving = false; n.sit = false;
+  if (!(n.insideT > 0)) n.insideT = randf(12, 35);
+  const tiles = resident ? hubWanderTiles(m) : [];
+  if (tiles.length) { const [tx, ty] = pick(tiles); n.x = (tx + 0.5) * CFG.TILE; n.y = (ty + 0.5) * CFG.TILE; } else { n.x = m.spawn.x * CFG.TILE; n.y = m.spawn.y * CFG.TILE; }
+  n.state = 'wander'; n.waitT = resident ? randf(0, 5) : 0;
+}
+// v1.12: a townsperson steps back out onto the street at the door
+function npcEmerge(n, b) {
+  n.map = 'world'; n.inside = null; n.insideT = 0; n.path = null; n.hidden = false; n.sit = false; n.leaving = false; n.enterB = null; delete n.hubReturn;
+  if (b) { n.x = (b.outX + 0.5) * CFG.TILE; n.y = (b.outY + 0.5) * CFG.TILE; }
+  n.fadeIn = 0.5; n.state = 'idle'; n.act = null; n.task = null; n.moving = false;
 }
 function patronGo(n, m, tx, ty) { n.path = findPath(m, Math.floor(n.x / CFG.TILE), Math.floor(n.y / CFG.TILE), tx, ty, 4000) || null; n.dest = [tx, ty]; }
 function updatePatron(n, m, dt) {
   if (n.bubble) { n.bubble.t -= dt; if (n.bubble.t <= 0) n.bubble = null; }
+  if (!n.patron && n.inside) n.insideT = (n.insideT || 0) - dt;
   if (n.path && n.path.length) {
     const [px, py] = n.path[0]; const wx = (px + 0.5) * CFG.TILE, wy = (py + 0.5) * CFG.TILE;
     const d = dist(n.x, n.y, wx, wy), spd = (n.speed || 60) * dt;
@@ -4947,15 +4956,17 @@ function updatePatron(n, m, dt) {
   n.moving = false; n.waitT = (n.waitT || 0) - dt;
   if (n.state === 'leave' && n.waitT <= 0) {
     const ex = m.objects.find(o => o.exit);
-    if (ex && dist(n.x, n.y, (ex.x + 0.5) * CFG.TILE, (ex.y + 0.5) * CFG.TILE) < 28) {
+    // v1.12: the exit tile is solid, so the path ends on a neighbouring tile (32px away); the old 28px test never passed and nobody could leave
+    if (ex && dist(n.x, n.y, (ex.x + 0.5) * CFG.TILE, (ex.y + 0.5) * CFG.TILE) < 50) {
       if (n.patron) { n.hidden = true; n.deadPatron = true; }
-      else { const b = hubBuilding(m.id); n.map = 'world'; n.path = null; if (n.hubReturn) { n.x = n.hubReturn.x; n.y = n.hubReturn.y; delete n.hubReturn; } else if (b) { n.x = (b.outX + 0.5) * CFG.TILE; n.y = (b.outY + 1.5) * CFG.TILE; } n.state = 'idle'; n.act = 'leisure'; }
+      else npcEmerge(n, hubBuilding(m.id));
       return;
     }
     if (ex) { n.leaving = true; patronGo(n, m, ex.x, ex.y); return; }
   }
   if (n.waitT > 0) return;
-  if (rand() < 0.22) { n.leaving = true; n.state = 'leave'; n.waitT = 0; return; }
+  if (!n.patron && n.inside) { if (n.insideT <= 0) { n.leaving = true; n.state = 'leave'; n.waitT = 0; return; } }
+  else if (rand() < 0.22) { n.leaving = true; n.state = 'leave'; n.waitT = 0; return; }
   const seats = hubSeats(m), wander = hubWanderTiles(m);
   if (seats.length && rand() < 0.55) { const [tx, ty] = pick(seats); n.sit = true; n.leaving = false; patronGo(n, m, tx, ty); n.state = 'wander'; }
   else if (wander.length) { const [tx, ty] = pick(wander); n.sit = false; n.leaving = false; patronGo(n, m, tx, ty); n.state = 'wander'; }
@@ -4970,11 +4981,8 @@ function updateHubTraffic(dt) {
   if (m._arriveT <= 0) { m._arriveT = randf(8, 18); const live = (G.patrons || []).filter(p => p.map === m.id).length; if (live < 7) { const p = makePatron(m, m.id, true); G.patrons.push(p); const seats = hubSeats(m), wander = hubWanderTiles(m), t = (seats.length && rand() < 0.6) ? pick(seats) : (wander[0] && pick(wander)); if (t) patronGo(p, m, t[0], t[1]); } }
 }
 function releaseHubPeople(id) {
-  for (const n of G.npcs) if ((n.map || 'world') === id) {
-    const b = hubBuilding(id); n.map = 'world'; n.path = null; n.hidden = false;
-    if (n.hubReturn) { n.x = n.hubReturn.x; n.y = n.hubReturn.y; delete n.hubReturn; }
-    else if (b) { n.x = (b.outX + 0.5) * CFG.TILE; n.y = (b.outY + 1.5) * CFG.TILE; }
-  }
+  // v1.12: when you walk out, townsfolk who were inside stay inside (hidden) and come out on their own later
+  for (const n of G.npcs) if ((n.map || 'world') === id) { n.map = 'world'; n.path = null; n.hidden = true; n.inside = id; n.insideT = Math.max(n.insideT || 0, 3 + rand() * 8); n.state = 'inside'; n.leaving = false; n.sit = false; delete n.hubReturn; }
   G.patrons = (G.patrons || []).filter(p => p.map !== id);
 }
 const _changeMap19 = changeMap;
@@ -5028,6 +5036,152 @@ applySave = function (d, slot) {
   return r;
 };
 
+// ===== 09k_v112.js =====
+// ============================================================
+// v1.12: trainer ! colours, townsfolk who walk in and out of buildings on their own,
+// class switching inside town buildings, and blink / dash / unstick safety.
+// ============================================================
+
+// ---------- 1. trainer markers: blue ! = trade, red ! = class, alternating when a trainer teaches both ----------
+const TRAINER_COL_TRADE = '#4aa8ff', TRAINER_COL_CLASS = '#ff4a4a';
+function trainerServices(n) { return n && n.building && n.building.services ? n.building.services : (n && n.teaches ? [n.teaches] : []); }
+// colours of the things this trainer can still teach you (trade = blue, class = red); learned ones drop out
+function trainerBangColors(services) {
+  const P = G.player; const out = []; if (!P) return out;
+  for (const s of services || []) {
+    const [k, v] = s.split(':'); if (k !== 'job' && k !== 'class') continue;
+    const learned = k === 'job' ? P.jobs[v] : P.classes[v];
+    const col = k === 'job' ? TRAINER_COL_TRADE : TRAINER_COL_CLASS;
+    if (!learned && !out.includes(col)) out.push(col);
+  }
+  return out;
+}
+function mixHex(a, b, t) { const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16)); return 'rgb(' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t)).join(',') + ')'; }
+function trainerBangColor(services, now) {
+  const cols = trainerBangColors(services); if (!cols.length) return null;
+  if (cols.length === 1) return cols[0];
+  return mixHex(cols[0], cols[1], (Math.sin(now * 2.4) + 1) / 2); // smooth blue <-> red
+}
+function drawTrainerBang(x, y, services, now) {
+  const col = trainerBangColor(services, now); if (!col) return;
+  ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('!', x, y);
+  ctx.fillStyle = col; ctx.fillText('!', x, y);
+}
+
+// ---------- 3. townsfolk walk into and out of buildings ----------
+const NO_ENTER_JOBS = ['guard', 'elder', 'bard'];
+function hubDoorBuildings(m) { return m.buildings.filter(b => b.interior && isHubMap(b.interior) && b.walkIn); }
+function nearestHubDoor(n, m, maxTiles) {
+  let best = null, bd = maxTiles * CFG.TILE;
+  for (const b of hubDoorBuildings(m)) { const d = dist(n.x, n.y, (b.outX + 0.5) * CFG.TILE, (b.outY + 0.5) * CFG.TILE); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function npcCanEnter(n) { return !n.trainer && !n.court && !n.patron && !n.ko && !n.withPlayer && !n.inside && n.act !== 'sleep' && n.state !== 'flee' && n.state !== 'fight' && !NO_ENTER_JOBS.includes(n.job); }
+function npcEnter(n, b) {
+  npcFadeOut(n);
+  const dur = n.task && n.task.dur ? n.task.dur * (n.task.visit ? 1.3 : 1) : 20;
+  n.inside = b.interior; n.insideT = clamp(dur * randf(0.8, 1.3), 8, 60);
+  n.path = null; n.moving = false; n.state = 'inside'; n.hidden = true; n.enterB = null;
+  const P = G.player;
+  if (P && P.map === n.inside && G.maps[n.inside]) hubAdmit(n, G.maps[n.inside], n.inside, false); // you are in there: they walk in where you can see them
+}
+function npcArrived(n, m) {
+  if (!npcCanEnter(n)) { n.enterB = null; return; }
+  let b = n.enterB; n.enterB = null;
+  if (!b) { b = nearestHubDoor(n, m, 4); if (!b) return; if (!chance(n.task && n.task.visit ? 0.95 : 0.45)) return; }
+  const dd = dist(n.x, n.y, (b.outX + 0.5) * CFG.TILE, (b.outY + 0.5) * CFG.TILE);
+  if (dd > 0.9 * CFG.TILE && !b._passed) {
+    if (dd > 3 * CFG.TILE) return; // wandered off, forget it
+    n.enterB = b; n.state = 'commute'; npcGoTo(n, m, b.outX, b.outY);
+    if (n.state === 'busy' || !n.path) { n.enterB = null; npcEnter(n, b); }
+    return;
+  }
+  npcEnter(n, b);
+}
+function hubBuildingById(id) { return (G.maps.world.buildings || []).find(b => b.interior === id); }
+function tickResident(n, dt) {
+  n.moving = false; n.insideT -= dt;
+  if (G.player && G.player.map === n.inside) return; // being shown in the room
+  if (n.insideT <= 0) npcEmerge(n, hubBuildingById(n.inside));
+}
+const _updNpc112 = updateNpc;
+updateNpc = function (n, m, dt) {
+  if ((n.map || 'world') !== 'world') return;
+  if (n.trainer) return _updNpc112(n, m, dt);
+  if (n.inside) return tickResident(n, dt);
+  const prev = n.state;
+  _updNpc112(n, m, dt);
+  if (n.state === 'busy' && prev !== 'busy') npcArrived(n, m);
+};
+// leisure now often means "pop into the inn or a guild hall"
+const _pickLeisure112 = pickLeisure;
+pickLeisure = function (n, m, act) {
+  if (!n.trainer && !NO_ENTER_JOBS.includes(n.job) && chance(0.4)) { const hubs = hubDoorBuildings(m); if (hubs.length) { const b = pick(hubs); return { tx: b.outX, ty: b.outY, dur: randf(14, 40), visit: true, hub: b.id }; } }
+  return _pickLeisure112(n, m, act);
+};
+const _npcAct112 = npcActivityText;
+npcActivityText = function (n) {
+  if (n.inside && (n.map || 'world') === 'world') { const b = hubBuildingById(n.inside); return 'Inside the ' + (b ? b.name.replace(/^The /, '') : 'building'); }
+  return _npcAct112(n);
+};
+function hubPopulation(id) { return G.npcs.filter(n => n.inside === id).length; }
+
+// ---------- 4. class switching inside Hearthvale's buildings ----------
+// Rule: you can switch class on the town streets (inside the walls) and inside any building you entered from them
+// (inn, guild halls, your home...). Not in the wilds, dungeons, or the castle grounds, same as before.
+function inHearthvale(P) {
+  const w = G.maps.world, m = curMap(); if (!w || !m) return false;
+  if (m.id === 'world') return inTownRel(P.x / CFG.TILE - w.town.x, P.y / CFG.TILE - w.town.y, 2);
+  if (INTERIORS[m.id] && P.retPos) return inTownRel(P.retPos.x / CFG.TILE - w.town.x, P.retPos.y / CFG.TILE - w.town.y, 2);
+  return false;
+}
+switchClass = function (k) {
+  const P = G.player;
+  if (!inHearthvale(P)) return log('You can only switch class inside Hearthvale (the streets or any building in town) or at that class\'s trainer.', 'warn');
+  learnClass(k); UI.char();
+};
+
+// ---------- 5. blink, dash and unstick ----------
+const BODY_R = 9;
+function bodyFree(m, x, y, r = BODY_R) { return !m.solidPx(x - r, y - r) && !m.solidPx(x + r, y - r) && !m.solidPx(x - r, y + r) && !m.solidPx(x + r, y + r); }
+// walk from (x0,y0) toward (x1,y1) in small steps; stop at the last spot where the whole body fits
+function safeTeleportPos(m, x0, y0, x1, y1, r = BODY_R) {
+  const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy); if (len < 1) return [x0, y0];
+  const step = 4, n = Math.ceil(len / step); let lx = x0, ly = y0;
+  for (let i = 1; i <= n; i++) { const t = Math.min(1, i * step / len), x = x0 + dx * t, y = y0 + dy * t; if (!bodyFree(m, x, y, r)) break; lx = x; ly = y; }
+  return [lx, ly];
+}
+function dashMove(m, P, d, dt) {
+  const tx = d.vx * dt, ty = d.vy * dt, n = Math.max(1, Math.ceil(Math.hypot(tx, ty) / 6)); let blocked = false;
+  for (let i = 0; i < n; i++) if (!moveEnt(m, P, tx / n, ty / n, BODY_R)) { blocked = true; break; }
+  if (blocked) d.t = Math.min(d.t, 0);
+}
+// nearest spot where the body fits, searching outward tile by tile
+function findFreeSpot(m, x, y, maxTiles = 10) {
+  if (bodyFree(m, x, y)) return [x, y];
+  const T = CFG.TILE, cx = Math.floor(x / T), cy = Math.floor(y / T); let best = null, bd = 1e9;
+  for (let r = 1; r <= maxTiles && !best; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const px = (cx + dx + 0.5) * T, py = (cy + dy + 0.5) * T; if (!bodyFree(m, px, py)) continue;
+    const d = dist(px, py, x, y); if (d < bd) { bd = d; best = [px, py]; }
+  }
+  return best;
+}
+function unstickPlayer(manual) {
+  const P = G.player, m = curMap(); if (!P || !m) return false;
+  if (bodyFree(m, P.x, P.y)) { if (manual) log('You are not stuck.', 'dim'); return false; }
+  let s = findFreeSpot(m, P.x, P.y, 12);
+  if (!s && m.spawn) s = [m.spawn.x * CFG.TILE, m.spawn.y * CFG.TILE];
+  if (!s) return false;
+  P.x = s[0]; P.y = s[1]; P.path = null; P.moveGoal = null; P.dash = null; P.holdMove = false; P.stuckT = 0;
+  log('You shake yourself loose.', 'dim'); return true;
+}
+function stuckTick(dt) {
+  const P = G.player, m = curMap(); if (!P || !m || G.dead) return;
+  if (bodyFree(m, P.x, P.y)) { P.stuckT = 0; return; }
+  P.stuckT = (P.stuckT || 0) + dt; if (P.stuckT > 0.2) unstickPlayer(false);
+}
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
@@ -5061,6 +5215,7 @@ function migrateSave(d) {
   }
   if (older(v, '1.3.0')) { d.migratedFrom13 = v; }
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
+  if (older(v, '1.12.0')) { d.migratedFrom112 = v; }
   if (older(v, '1.11.1')) { d.migratedFrom1111 = v; }
   if (older(v, '1.11.0')) { d.migratedFrom111 = v; }
   if (older(v, '1.10.0')) { d.migratedFrom110 = v; }
@@ -5113,6 +5268,7 @@ function applySave(d, slot) {
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
+  if (d.migratedFrom112) log('New in v1.12: trade trainers have a blue ! and class trainers a red ! (a trainer who teaches both pulses between the two). Basic attacks are automatic once you click an enemy. Townsfolk now walk into and out of the inn and guild halls on their own. You can switch class inside any Hearthvale building. Blink and dashes stop at walls instead of trapping you, and Esc has a Stuck? button.', 'gold');
   if (d.migratedFrom1111) log('New in v1.11.1: class skills stay ahead of basic attacks at every level. Skill power now follows an expected-power curve for your level, with mastery tiers that step up at levels 10, 20, 30, 40 and 50. Frost Nova and Charge hit harder; staves, wands and tomes have a stronger spell bonus. Your weapon still does not feed skills.', 'gold');
   if (d.migratedFrom111) log('New in v1.11: class skills (damage and healing) now scale with your class main stat, your level and your class rank — not with your weapon\'s damage. Basic attacks still use the weapon. Staves, wands and tomes add Spell Damage and Spell Power for spells and heals.', 'gold');
 }
@@ -5281,7 +5437,7 @@ function update(dt) {
   if (!G.dead) {
     P.hp = Math.min(P.maxHp, P.hp + P.regen * (P.combatT > 0 ? 0.5 : 2) * dt); P.mana = Math.min(P.maxMana, P.mana + P.manaRegen * dt);
     if (P.poison) { P.poison.t -= dt; P.poisonAcc = (P.poisonAcc || 0) + P.poison.dps * dt; if (P.poisonAcc >= 1) { const a = Math.floor(P.poisonAcc); P.poisonAcc -= a; P.hp -= a; if (P.hp <= 0) playerDie({ name: 'poison' }); } if (P.poison.t <= 0) P.poison = null; }
-    const ox = P.x, oy = P.y; updatePlayerMove(dt);
+    const ox = P.x, oy = P.y; updatePlayerMove(dt); stuckTick(dt);
     const gate = gateAt(m, P.x, P.y); // v1.3: guarded gates in the castle
     if (gate) { if (!gateAt(m, ox, oy)) { P.x = ox; P.y = oy; } else if (gate.backX !== undefined) { P.x = (gate.backX + 0.5) * CFG.TILE; P.y = (gate.backY + 0.5) * CFG.TILE; } else { P.x = m.spawn.x * CFG.TILE; P.y = m.spawn.y * CFG.TILE; }
       P.path = null; P.moveGoal = null; P.interact = null; P.holdMove = false; P.dash = null; refuseEntry(gate); }
@@ -5308,7 +5464,7 @@ function checkDiscover() {
 }
 function updatePlayerMove(dt) {
   const P = G.player, m = curMap();
-  if (P.dash) { const d = P.dash; d.t -= dt; moveEnt(m, P, d.vx * dt, d.vy * dt, 9);
+  if (P.dash) { const d = P.dash; d.t -= dt; dashMove(m, P, d, dt);
     if (d.mult) for (const mo of m.monsters) if (!mo.dead && !d.hit.has(mo) && dist(mo.x, mo.y, P.x, P.y) < mo.size + 16) { d.hit.add(mo); playerStrike(mo, d.mult, d.type, { stun: d.stun, skill: !!d.skill }); }
     if (d.t <= 0) P.dash = null; return; }
   if (P.channel) { P.channel.t += dt; if (P.channel.t >= P.channel.dur) { const c = P.channel; if (c.kind === 'gather') finishGather(c); else finishCraft(c); } return; }
@@ -5636,7 +5792,7 @@ function drawNpc(it, now) {
   if (n.court) return drawCourtier(n, L, now);
   const tool = { miner: '#999', woodcutter: '#8a5a2b', guard: '#ccd', fisher: '#a87', hunter: '#963' }[n.job];
   drawPerson(n.x, n.y, Object.assign(L, { tunic: n.job === 'guard' ? '#6a7a9a' : n.color, hair: n.hair, moving: n.moving, facing: n.facing, atk: n.atkAnim || (n.state === 'busy' && n.task && ['gather', 'craft'].includes(n.task.work) ? (Math.sin(now * 6) > 0.6 ? 0.1 : 0) : 0), weapon: !!tool || n.state === 'fight', weaponColor: tool, flash: n.hitFlash > 0, hat: n.trainer ? n.color : n.job === 'guard' ? '#556' : null, cape: n.trainer ? '#ffd24a' : null }), now);
-  if (n.trainer) { const P = G.player; const [k, v] = n.teaches.split(':'); const learned = k === 'job' ? P.jobs[v] : P.classes[v]; if (!learned) { ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', n.x, n.y - 36 - Math.abs(Math.sin(now * 3)) * 4); } }
+  if (n.trainer) drawTrainerBang(n.x, n.y - 36 - Math.abs(Math.sin(now * 3)) * 4, trainerServices(n), now);
   else if (npcMarker(n)) { const mk = npcMarker(n); ctx.fillStyle = mk === '?' ? '#7fff7f' : '#ffd24a'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; const yy = n.y - 36 - Math.abs(Math.sin(now * 3)) * 4; ctx.strokeText(mk, n.x, yy); ctx.fillText(mk, n.x, yy); ctx.lineWidth = 1; }
   if (n.state === 'busy' && n.act === 'work' && n.task && n.task.work === 'fish' && !n.trainer) { ctx.strokeStyle = '#ddd'; ctx.beginPath(); ctx.moveTo(n.x + 6, n.y - 10); ctx.lineTo(n.x + 30, n.y - 24); ctx.lineTo(n.x + 40, n.y + 6); ctx.stroke(); }
   if (n.hp < n.maxHp) { ctx.fillStyle = '#300'; ctx.fillRect(n.x - 14, n.y - 34, 28, 3); ctx.fillStyle = '#4c4'; ctx.fillRect(n.x - 14, n.y - 34, 28 * n.hp / n.maxHp, 3); }
