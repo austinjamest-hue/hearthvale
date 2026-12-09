@@ -109,20 +109,23 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.12.3',
+  VERSION: '1.13.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
   BANK_INTEREST: 0.005, BANK_INTEREST_CAP: 25, MAIL_CHANCE: 0.5, VISIT_CHANCE: 0.4,
   HOME_RAID_CHANCE: 0.4, HOME_DAMAGE_PER_SEC: 1.0, HOME_DAMAGE_NIGHT_CAP: 30, HOME_REPAIR_PER_PCT: 3, HOME_PATROL_CHANCE: 0.25,
   GUILD_STIPEND: 150, GUILD_GM_STANDING: 3, GEV_FIRST_DAYS: 0.75, GEV_GAP_MIN: 1.2, GEV_GAP_MAX: 2.2, GEV_MAX: 2, // v1.7 guilds & world events
-  MAP_MARKS_MAX: 50, MAP_ZOOM_MAX: 8, // v1.7.1 map
+  MAP_MARKS_MAX: 50, MAP_ZOOM_MAX: 24, // v1.7.1 map
   // v1.6 rolling save backups (per slot)
   EVADE_STUCK_SEC: 5.5, BOSS_EVADE_STUCK_SEC: 3, EVADE_HEAL: 0.5, EVADE_MAX_SEC: 6, TOSS_STUCK_SEC: 2, // v1.5 anti-safe-spot
   ATTACK_MOVE_RADIUS: 170, // v1.5 attack-move: engage hostiles this close (px)
   PET_REST_SEC: 60, FALCON_RANGE: 16, COMP_WORK_MAX_HOURS: 48, // v1.4 companions
   TILE: 32,                 // pixels per tile
-  WORLD_W: 240, WORLD_H: 240,
+  WORLD_W: 1024, WORLD_H: 1024, // v1.13: the Vale is ~4x wider (town and castle unchanged at the centre)
+  // v1.13 world rings (tiles from the town centre, measured with zoneDist): level 1 at the walls, 20 at R20, 50 at R50
+  WORLD_R20: 293, WORLD_R50: 472, WORLD_EDGE: 490,
+  FIEF_MIN_LEVEL: 20, FIEF_MIN_STANDING: 60, // fief plots unlock at level 20 and Royal Standing 60 (Favoured); construction comes in Phase B
   SEED: 20261124,
   DAY_LENGTH_SEC: 1200,     // real seconds per in-game day (20 min)
   START_HOUR: 8,
@@ -739,7 +742,9 @@ function compareHtml(it, cmp) {
 ].forEach(([id, name, tier, color, value, desc]) => defItem(id, { name, tier, color, value, icon: id.startsWith('fish') ? 'fish' : id.startsWith('herb') ? 'herb' : 'mat', desc }));
 // boss trophies (special crafting materials)
 [['tusk_oldtusk', 'Old Tusk\'s Ivory', 0, '#f0e8c8', 'oldtusk'], ['heartwood_gnarl', 'Gnarlroot Heartwood', 1, '#a0702a', 'gnarlroot'],
- ['rune_sentinel', 'Sentinel Runestone', 2, '#b0b8d0', 'sentinel'], ['core_kollgar', 'Kollgar\'s Twin Core', 2, '#ff9a6a', 'kollgar'], ['heart_rotmother', 'Rotmother\'s Heart', 3, '#7a3a8a', 'rotmother']]
+ ['rune_sentinel', 'Sentinel Runestone', 2, '#b0b8d0', 'sentinel'], ['core_kollgar', 'Kollgar\'s Twin Core', 2, '#ff9a6a', 'kollgar'], ['heart_rotmother', 'Rotmother\'s Heart', 3, '#7a3a8a', 'rotmother'],
+ ['mane_hrimgar', 'Hrimgar\'s Frost Mane', 3, '#e8f4ff', 'hrimgar'], ['gland_nyxara', 'Nyxara\'s Dusk Gland', 3, '#8a4ab0', 'nyxara'], ['carapace_khepra', 'Khepra\'s Golden Carapace', 3, '#e0b040', 'khepra'],
+ ['heart_vorthrax', 'Heart of Vorthrax', 3, '#9ad8ff', 'vorthrax'], ['core_azgorath', 'Azgorath\'s Molten Core', 3, '#ff6a2a', 'azgorath']]
   .forEach(([id, name, tier, color]) => defItem(id, { name, tier, color, value: 100 + tier * 60, icon: 'mat', desc: 'A boss trophy. Used to craft relic gear.' }));
 ITEMS.relic_warden.desc = 'A cold iron relic from the Hollow Warden. A boss trophy used to craft relic gear.';
 // readable notes (hints). type 'note': click in the bag to read.
@@ -831,6 +836,12 @@ const RELIC_SETS = [
   { id: 'sentinel', boss: 'sentinel', prefix: 'Runecarved', trophy: 'rune_sentinel', ilvl: 27, tier: 2, rank: 24, essence: 1, sig: 'def', extra: 'core_golem' },
   { id: 'kollgar', boss: 'kollgar', prefix: 'Forgebound', trophy: 'core_kollgar', ilvl: 31, tier: 2, rank: 28, essence: 1, sig: 'firePct', sig2: 'frostPct', extra: 'ember_shard' },
   { id: 'rot', boss: 'rotmother', prefix: 'Blightward', trophy: 'heart_rotmother', ilvl: 37, tier: 3, rank: 34, essence: 2, sig: 'vit', extra: 'vine_rot', marsh: true },
+  // v1.13 frontier relics (tier-3 materials, higher item level; ranks stay within the rank-50 cap)
+  { id: 'rimeking', boss: 'hrimgar', prefix: 'Rimeking', trophy: 'mane_hrimgar', ilvl: 41, tier: 3, rank: 36, essence: 2, sig: 'frostPct', sig2: 'hp', extra: 'hide_troll' },
+  { id: 'duskwoven', boss: 'nyxara', prefix: 'Duskwoven', trophy: 'gland_nyxara', ilvl: 45, tier: 3, rank: 39, essence: 2, sig: 'crit', sig2: 'aspd', extra: 'silk_spider' },
+  { id: 'sunscarred', boss: 'khepra', prefix: 'Sunscarred', trophy: 'carapace_khepra', ilvl: 48, tier: 3, rank: 42, essence: 3, sig: 'def', sig2: 'physPct', extra: 'scale_lurker' },
+  { id: 'rimescale', boss: 'vorthrax', prefix: 'Rimescale', trophy: 'heart_vorthrax', ilvl: 52, tier: 3, rank: 45, essence: 3, sig: 'frostPct', sig2: 'int', extra: 'scale_drake' },
+  { id: 'ashforged', boss: 'azgorath', prefix: 'Ashforged', trophy: 'core_azgorath', ilvl: 56, tier: 3, rank: 48, essence: 4, sig: 'firePct', sig2: 'str', extra: 'ember_shard' },
 ];
 const RELIC_BY_ID = {}; RELIC_SETS.forEach(s => RELIC_BY_ID[s.id] = s);
 RELIC_SETS.forEach(s => {
@@ -937,6 +948,88 @@ function applyRoyal(it) { it.royal = true; if (it.dmg) it.dmg = it.dmg.map(v => 
 const _craftEquipOutRelic = craftEquipOut;
 craftEquipOut = function (r, q) { const it = _craftEquipOutRelic(r, q); return r.out.royal ? applyRoyal(it) : it; };
 
+// ===== 03d_frontier.js =====
+// ============================================================
+// v1.13 THE FRONTIER: data for the expanded Vale (Phase A of fiefs & construction).
+// Level bands per zone, five new outer biomes, their monsters, five new bosses and the frontier camps' shop.
+// The world itself is generated in 04_world.js / 04d_frontier.js; bosses fight in 06c_frontier_bosses.js.
+// ============================================================
+// level bands for every zone (used by quests, bounties and the tournament instead of old distances)
+ZONES[0].lv = [0, 1]; ZONES[1].lv = [1, 7]; ZONES[2].lv = [7, 14]; ZONES[3].lv = [14, 20]; ZONES[4].lv = [20, 30];
+ZONES[4].desc = 'Ashen Blightmarsh (levels 20-30, south): toads, shamblers and cultists. Bring antidotes.';
+Object.assign(MONSTERS, {
+  // Frostpine Taiga (20-30, north)
+  frost_wolf: { name: 'Frostfang Wolf', type: 'beast', hp: 1.1, dmg: 1.1, speed: 140, size: 14, color: '#d4dee6', shape: 'wolf', drops: [['pelt_wolf', 0.6, 1, 2], ['fang_wolf', 0.35, 1, 1], ['meat_raw', 0.4, 1, 1]], xp: 1.3, pack: 3, resist: { frost: 0.5, fire: -0.25 } },
+  yeti: { name: 'Taiga Yeti', type: 'beast', hp: 2.5, dmg: 1.5, speed: 85, size: 19, color: '#eef2f4', shape: 'troll', drops: [['hide_troll', 0.5, 1, 2], ['meat_raw', 0.5, 1, 2]], xp: 2.2, resist: { frost: 0.6, fire: -0.3 } },
+  ice_harpy: { name: 'Sleet Harpy', type: 'beast', hp: 1.0, dmg: 1.05, speed: 140, size: 12, color: '#a8cce8', shape: 'bird', ranged: { range: 270, speed: 360, color: '#cfeaff', type: 'frost' }, drops: [['feather_harpy', 0.55, 1, 2], ['rime_shard', 0.08, 1, 1]], xp: 1.5, resist: { frost: 0.5 } },
+  frost_wraith: { name: 'Frost Wraith', type: 'undead', hp: 1.3, dmg: 1.5, speed: 110, size: 13, color: '#bfe6ff', shape: 'ghost', drops: [['ecto', 0.6, 1, 2]], xp: 2.1, night: true, resist: { physical: 0.45, holy: -0.6, frost: 0.6 } },
+  // Duskwood (30-40, west)
+  dusk_stalker: { name: 'Dusk Stalker', type: 'beast', hp: 1.2, dmg: 1.2, speed: 145, size: 14, color: '#4a3e66', shape: 'wolf', drops: [['pelt_wolf', 0.6, 1, 2], ['fang_wolf', 0.4, 1, 1]], xp: 1.5, pack: 2, resist: { arcane: 0.3, holy: -0.3 } },
+  duskweaver: { name: 'Duskweaver Spider', type: 'beast', hp: 1.2, dmg: 1.1, speed: 120, size: 14, color: '#5a3a7a', shape: 'spider', drops: [['silk_spider', 0.7, 1, 3]], xp: 1.5, poisonHit: 0.4, resist: { poison: 0.6, fire: -0.3 } },
+  hexer: { name: 'Gloom Hexer', type: 'humanoid', hp: 1.2, dmg: 1.4, speed: 95, size: 12, color: '#3e2a5e', shape: 'humanoid', ranged: { range: 300, speed: 340, color: '#b07aff', type: 'arcane' }, drops: [['sigil_cultist', 0.5, 1, 1], ['essence_rare', 0.02, 1, 1]], xp: 1.8, gold: 3 },
+  gloom_treant: { name: 'Gloom Treant', type: 'plant', hp: 2.4, dmg: 1.4, speed: 70, size: 18, color: '#2e4038', shape: 'treant', drops: [['bark_living', 0.6, 1, 3]], xp: 2.2, resist: { fire: -0.5, physical: 0.25, poison: 0.5 } },
+  dusk_shade: { name: 'Dusk Shade', type: 'undead', hp: 1.4, dmg: 1.5, speed: 115, size: 13, color: '#6a5aa0', shape: 'ghost', drops: [['ecto', 0.6, 1, 2]], xp: 2.2, night: true, resist: { physical: 0.45, holy: -0.6 } },
+  // Sunscar Dunes (30-40, east)
+  dune_scorpion: { name: 'Dune Scorpion', type: 'beast', hp: 1.4, dmg: 1.3, speed: 115, size: 14, color: '#c08a3a', shape: 'spider', drops: [['scale_lurker', 0.4, 1, 2], ['gland_toad', 0.2, 1, 1]], xp: 1.7, poisonHit: 0.45, resist: { poison: 0.6, physical: 0.2, frost: -0.3 } },
+  sand_wurm: { name: 'Sand Wurm', type: 'beast', hp: 2.2, dmg: 1.5, speed: 95, size: 17, color: '#c9a466', shape: 'lurker', drops: [['scale_lurker', 0.6, 1, 2]], xp: 2.1, resist: { fire: 0.3, frost: -0.3 } },
+  dune_raider: { name: 'Dune Raider', type: 'humanoid', hp: 1.4, dmg: 1.35, speed: 105, size: 12, color: '#b0662e', shape: 'humanoid', drops: [['badge_bandit', 0.5, 1, 1]], xp: 1.7, gold: 4 },
+  sun_harpy: { name: 'Sunscar Harpy', type: 'beast', hp: 1.0, dmg: 1.1, speed: 145, size: 12, color: '#e0a040', shape: 'bird', ranged: { range: 270, speed: 360, color: '#ffd080', type: 'fire' }, drops: [['feather_harpy', 0.55, 1, 2]], xp: 1.6, resist: { fire: 0.5 } },
+  dune_revenant: { name: 'Dune Revenant', type: 'undead', hp: 1.3, dmg: 1.4, speed: 95, size: 13, color: '#d8c8a0', shape: 'skeleton', drops: [['dust_bone', 0.6, 1, 2]], xp: 2.0, night: true, resist: { physical: 0.35, holy: -0.5, poison: 0.8 } },
+  // Rimeheart Glacier (40-50, north)
+  ice_golem: { name: 'Ice Golem', type: 'elemental', hp: 2.4, dmg: 1.45, speed: 65, size: 18, color: '#a6c8e2', shape: 'golem', drops: [['core_golem', 0.5, 1, 1], ['rime_shard', 0.4, 1, 2]], xp: 2.3, resist: { physical: 0.35, frost: 0.8, fire: -0.4 } },
+  frost_drake: { name: 'Frost Drake', type: 'beast', hp: 2.0, dmg: 1.55, speed: 115, size: 17, color: '#78acd8', shape: 'drake', ranged: { range: 250, speed: 330, color: '#bfe6ff', type: 'frost' }, drops: [['scale_drake', 0.5, 1, 2]], xp: 2.4, resist: { frost: 0.7, fire: -0.3 } },
+  yeti_elder: { name: 'Elder Yeti', type: 'beast', hp: 2.8, dmg: 1.6, speed: 85, size: 20, color: '#f4f7f9', shape: 'troll', drops: [['hide_troll', 0.6, 1, 2]], xp: 2.5, resist: { frost: 0.7, fire: -0.3 }, regen: 0.008 },
+  rime_wraith: { name: 'Rime Wraith', type: 'undead', hp: 1.5, dmg: 1.6, speed: 115, size: 14, color: '#d8f0ff', shape: 'ghost', drops: [['ecto', 0.6, 1, 2], ['rime_shard', 0.2, 1, 1]], xp: 2.4, night: true, resist: { physical: 0.5, holy: -0.6, frost: 0.7 } },
+  // Cinderfall Reach (40-50, south)
+  magma_golem: { name: 'Magma Golem', type: 'elemental', hp: 2.5, dmg: 1.5, speed: 65, size: 18, color: '#4a3028', shape: 'golem', drops: [['core_golem', 0.5, 1, 1], ['ember_shard', 0.4, 1, 2]], xp: 2.4, resist: { physical: 0.35, fire: 0.85, frost: -0.4 } },
+  cinder_drake: { name: 'Cinder Drake', type: 'beast', hp: 2.0, dmg: 1.6, speed: 115, size: 17, color: '#a8301c', shape: 'drake', ranged: { range: 250, speed: 330, color: '#ff8a3d', type: 'fire' }, drops: [['scale_drake', 0.55, 1, 2]], xp: 2.5, resist: { fire: 0.7, frost: -0.3 } },
+  ash_zealot: { name: 'Ash Zealot', type: 'humanoid', hp: 1.4, dmg: 1.5, speed: 100, size: 12, color: '#3a1a1a', shape: 'humanoid', ranged: { range: 300, speed: 340, color: '#ff6a2a', type: 'fire' }, drops: [['sigil_cultist', 0.5, 1, 1], ['ember_shard', 0.2, 1, 1]], xp: 2.2, gold: 4 },
+  cinder_wraith: { name: 'Cinder Wraith', type: 'undead', hp: 1.5, dmg: 1.7, speed: 115, size: 14, color: '#ff9a5a', shape: 'ghost', drops: [['ecto', 0.6, 1, 2], ['ember_shard', 0.2, 1, 1]], xp: 2.5, night: true, resist: { physical: 0.5, holy: -0.6, fire: 0.7 } },
+  // Obsidian Deep dungeon (and Azgorath's pylons)
+  obsidian_brute: { name: 'Obsidian Brute', type: 'elemental', hp: 2.6, dmg: 1.6, speed: 70, size: 18, color: '#2a2230', shape: 'golem', drops: [['core_golem', 0.6, 1, 2], ['ore_mithril', 0.5, 1, 2]], xp: 2.6, resist: { physical: 0.45, fire: 0.6, frost: -0.3 } },
+  obsidian_pylon: { name: 'Obsidian Pylon', type: 'elemental', hp: 1.8, dmg: 1.0, speed: 0, size: 14, color: '#3a2a4a', shape: 'totem', drops: [], xp: 0.6, totem: true, stationary: true, pulse: 'fire', resist: { physical: -0.2, frost: -0.4, fire: 0.9 } },
+  // ---- v1.13 bosses (mechanics in 06c_frontier_bosses.js) ----
+  hrimgar: { name: 'Hrimgar the Yeti King', type: 'beast', boss: true, ai: 'hrimgar', hp: 42, dmg: 1.8, speed: 90, size: 30, color: '#e8f0f6', shape: 'troll', drops: [['hide_troll', 1, 3, 6], ['rime_shard', 1, 2, 4], ['meat_raw', 1, 2, 4]], xp: 34, gold: 50, resist: { frost: 0.8, physical: 0.15, fire: -0.4 } },
+  nyxara: { name: 'Nyxara the Duskweaver', type: 'beast', boss: true, ai: 'nyxara', hp: 44, dmg: 1.85, speed: 100, size: 30, color: '#5a2a7a', shape: 'spider', drops: [['silk_spider', 1, 4, 8], ['essence_rare', 1, 1, 2]], xp: 38, gold: 60, resist: { poison: 0.9, arcane: 0.3, fire: -0.3 } },
+  khepra: { name: 'Khepra the Sand Tyrant', type: 'beast', boss: true, ai: 'khepra', hp: 46, dmg: 1.9, speed: 95, size: 32, color: '#c8a050', shape: 'lurker', drops: [['scale_lurker', 1, 4, 8], ['sap_amber', 1, 2, 4], ['essence_rare', 1, 1, 2]], xp: 42, gold: 70, resist: { fire: 0.6, physical: 0.25, frost: -0.4 } },
+  vorthrax: { name: 'Vorthrax the Rime Dragon', type: 'beast', boss: true, ai: 'vorthrax', hp: 50, dmg: 2.0, speed: 105, size: 34, color: '#8cc0e8', shape: 'drake', drops: [['scale_drake', 1, 4, 8], ['rime_shard', 1, 4, 6], ['essence_rare', 1, 1, 3]], xp: 48, gold: 90, resist: { frost: 0.9, physical: 0.2, fire: -0.5 } },
+  azgorath: { name: 'Azgorath the Ashen Colossus', type: 'elemental', boss: true, ai: 'azgorath', hp: 56, dmg: 2.1, speed: 70, size: 38, color: '#3a2a26', shape: 'golem', drops: [['ember_shard', 1, 4, 8], ['core_golem', 1, 3, 5], ['ore_mithril', 1, 3, 6], ['essence_rare', 1, 2, 3]], xp: 56, gold: 120, resist: { fire: 0.9, physical: 0.35, frost: -0.5 } },
+});
+// the five new outer zones (index 5-9). Two share each band: north/south for 20-30 and 40-50, west/east for 30-40.
+ZONES.push(
+  { id: 'taiga', name: 'Frostpine Taiga', lv: [20, 30], maxD: 9999, monsters: ['frost_wolf', 'frost_wolf', 'yeti', 'ice_harpy', 'rime_wisp'], night: ['frost_wraith', 'wraith'], ground: ['#dfe7ea', '#e6edef', '#d6e0e4'],
+    nodes: { ore: [2, 3], tree: [2, 3], herb: [2, 3], fish: [2, 3] }, density: { ore: 0.006, tree: 0.012, herb: 0.004 }, desc: 'Frostpine Taiga (levels 20-30, north): snow, frostfang wolves and yetis. Fire is your friend.' },
+  { id: 'duskwood', name: 'Duskwood', lv: [30, 40], maxD: 9999, monsters: ['dusk_stalker', 'duskweaver', 'duskweaver', 'hexer', 'gloom_treant'], night: ['dusk_shade', 'wraith'], ground: ['#3a4a3e', '#3f5042', '#36453a'],
+    nodes: { ore: [3], tree: [3], herb: [3], fish: [3] }, density: { ore: 0.004, tree: 0.016, herb: 0.006 }, desc: 'Duskwood (levels 30-40, west): a dark, tangled forest of webs and hexers.' },
+  { id: 'dunes', name: 'Sunscar Dunes', lv: [30, 40], maxD: 9999, monsters: ['dune_scorpion', 'dune_scorpion', 'sand_wurm', 'dune_raider', 'sun_harpy'], night: ['dune_revenant'], ground: ['#dcc17c', '#e2c784', '#d4b872'],
+    nodes: { ore: [3], tree: [3], herb: [3], fish: [3] }, density: { ore: 0.008, tree: 0.002, herb: 0.003 }, desc: 'Sunscar Dunes (levels 30-40, east): sand, scorpions and raiders. Oases hold water.' },
+  { id: 'glacier', name: 'Rimeheart Glacier', lv: [40, 50], maxD: 9999, monsters: ['ice_golem', 'frost_drake', 'yeti_elder', 'rime_wisp'], night: ['rime_wraith'], ground: ['#c9dde9', '#d2e4ee', '#bfd5e3'],
+    nodes: { ore: [3], tree: [3], herb: [3], fish: [3] }, density: { ore: 0.008, tree: 0.003, herb: 0.003 }, desc: 'Rimeheart Glacier (levels 40-50, far north): ice fields, ice golems and frost drakes.' },
+  { id: 'cinder', name: 'Cinderfall Reach', lv: [40, 50], maxD: 9999, monsters: ['magma_golem', 'cinder_drake', 'ember_imp', 'ash_zealot'], night: ['cinder_wraith'], ground: ['#3c3532', '#433b37', '#36302d'],
+    nodes: { ore: [3], tree: [3], herb: [3], fish: [3] }, density: { ore: 0.009, tree: 0.002, herb: 0.003 }, desc: 'Cinderfall Reach (levels 40-50, far south): ash, lava and magma golems.' },
+);
+const ZONE_IDX = {}; ZONES.forEach((z, i) => ZONE_IDX[z.id] = i);
+Object.assign(ZONE_LOOT, {
+  taiga: [['herb_frostcap', 0.03, 1, 1], ['rime_shard', 0.02, 1, 1], ['potion_hp3', 0.02, 1, 1]],
+  duskwood: [['herb_nightbloom', 0.03, 1, 1], ['silk_spider', 0.03, 1, 1], ['essence_rare', 0.005, 1, 1], ['potion_hp3', 0.03, 1, 1]],
+  dunes: [['sap_amber', 0.03, 1, 1], ['potion_hp3', 0.03, 1, 1], ['essence_rare', 0.005, 1, 1]],
+  glacier: [['rime_shard', 0.05, 1, 1], ['potion_hp4', 0.02, 1, 1], ['essence_rare', 0.006, 1, 1]],
+  cinder: [['ember_shard', 0.05, 1, 1], ['potion_hp4', 0.025, 1, 1], ['essence_rare', 0.008, 1, 1]],
+});
+Object.assign(ZONE_EQUIP_MULT, { taiga: 1.3, duskwood: 1.4, dunes: 1.45, glacier: 1.5, cinder: 1.6 });
+// zones that cover a level (for quests, bounties and the tournament)
+function zonesForLevel(lvl) { const L = Math.max(1, Math.min(CFG.MAX_LEVEL, lvl)); const zs = ZONES.filter(z => z.lv && z.monsters && z.monsters.length && L >= z.lv[0] && L < (z.lv[1] === 50 ? 51 : z.lv[1])); return zs.length ? zs : [ZONES[1]]; }
+function zoneForLevel113(lvl) { return pick(zonesForLevel(lvl)); }
+Object.assign(BOSSES, {
+  hrimgar:  { mon: 'hrimgar', level: 28, where: 'lair', poi: 'hrimgar_lair', trophy: 'mane_hrimgar', zone: 'Frostpine Taiga' },
+  nyxara:   { mon: 'nyxara', level: 35, where: 'lair', poi: 'nyxara_lair', trophy: 'gland_nyxara', zone: 'Duskwood' },
+  khepra:   { mon: 'khepra', level: 39, where: 'lair', poi: 'khepra_lair', trophy: 'carapace_khepra', zone: 'Sunscar Dunes' },
+  vorthrax: { mon: 'vorthrax', level: 45, where: 'lair', poi: 'vorthrax_lair', trophy: 'heart_vorthrax', zone: 'Rimeheart Glacier' },
+  azgorath: { mon: 'azgorath', level: 50, where: 'obsidian', poi: 'obsidian', trophy: 'core_azgorath', zone: 'Obsidian Deep' },
+});
+BOSSES.oldtusk.lairR = 10; // lair clearing radius grows with the boss level (see buildLair)
+SHOPS.camp = { name: 'Frontier Quartermaster', stock: ['bread', 'grilled_fish', 'potion_hp2', 'potion_hp3', 'potion_hp4', 'potion_mp2', 'oil_fire', 'oil_frost', 'holy_water'], gear: [], repair: true };
+
 // ===== 04_world.js =====
 // ---------- tiles ----------
 const T = { GRASS: 0, PATH: 1, WATER: 2, WALL: 3, SAND: 5, TREE: 6, ROCK: 7, PALISADE: 8, FLOOR: 9, CFLOOR: 10, CWALL: 11, FARM: 12, DOCK: 13, MUD: 14, COBBLE: 15, VOID: 16, DEEP: 17 };
@@ -996,9 +1089,9 @@ function townBoxDist(dx, dy) { const B = CFG.TOWN_BOX; const ox = Math.max(B.x0 
 function inTownRel(dx, dy, pad = 0) { const B = CFG.TOWN_BOX; return dx > B.x0 - pad && dx < B.x1 + pad && dy > B.y0 - pad && dy < B.y1 + pad; }
 function townGates() { const B = CFG.TOWN_BOX; return { s: [0, B.y1], e: [B.x1, 0], w: [B.x0, 0] }; }
 function hallNameForTrade(t) { const H = typeof GUILDS !== 'undefined' && Object.values(GUILDS).find(h => h.trades.includes(t)); return H ? H.name : 'guild hall'; }
-function drawLake(m, lx, ly, rx, ry, S) {
+function drawLake(m, lx, ly, rx, ry, S, ho = 0) { // ho: noise offset (keeps Mirror Lake's shore exactly as it was on the old 240-tile map)
   for (let y = Math.floor(ly - ry * 1.3 - 1); y <= ly + ry * 1.3 + 1; y++) for (let x = Math.floor(lx - rx * 1.3 - 1); x <= lx + rx * 1.3 + 1; x++) {
-    const e = ((x - lx) / rx) ** 2 + ((y - ly) / ry) ** 2 + (hash2(x, y, S) - 0.5) * 0.15;
+    const e = ((x - lx) / rx) ** 2 + ((y - ly) / ry) ** 2 + (hash2(x - ho, y - ho, S) - 0.5) * 0.15;
     if (e < 1) m.set(x, y, e < 0.55 ? T.DEEP : T.WATER); else if (e < 1.4 && m.tile(x, y) !== T.PATH && m.tile(x, y) !== T.COBBLE) m.set(x, y, T.SAND);
   } }
 // in-town buildings: x,y offset of top-left, w,h, door side, services
@@ -1021,38 +1114,36 @@ const HUT_SIZE = { hut: [4, 3], cottage: [4, 3], shack: [3, 3], lodge: [5, 4], t
 function genOverworld() {
   const W = CFG.WORLD_W, H = CFG.WORLD_H, S = CFG.SEED, m = new GameMap('world', W, H);
   const cx = W >> 1, cy = H >> 1; m.cx = cx; m.cy = cy; m.name = 'The Vale';
-  // base terrain + zones
+  // base terrain + zones (v1.13: a round Vale ringed by impassable crags; zones follow the level curve, see 04d_frontier.js)
+  const EDGE = CFG.WORLD_EDGE, crag = ZONE_IDX.highlands;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = m.idx(x, y); const d0 = dist(x, y, cx, cy);
-    const d = zoneDist(x - cx, y - cy) + (fbm(x / 18, y / 18, S) - 0.5) * 16;
-    let z = 0; if (!inTownRel(x - cx, y - cy, 0.5) && !inCastleRel(x - cx, y - cy, 1)) { z = 1; for (let k = 1; k < ZONES.length; k++) if (d < ZONES[k].maxD) { z = k; break; } if (d >= ZONES[ZONES.length - 2].maxD) z = ZONES.length - 1; if (z === 0) z = 1; }
-    m.zone[i] = z; m.var[i] = (hash2(x, y, S + 1) * 255) | 0; m.tiles[i] = T.GRASS;
-    if (z === 0) continue;
-    const n = fbm(x / 10, y / 10, S + 3), n2 = fbm(x / 7, y / 7, S + 9), r = hash2(x, y, S + 2);
-    const zid = ZONES[z].id;
-    if (zid === 'meadow') { if (n > 0.66 && r < 0.35) m.tiles[i] = T.TREE; }
-    else if (zid === 'forest') { if (n > 0.5 && r < 0.55) m.tiles[i] = T.TREE; else if (r < 0.05) m.tiles[i] = T.TREE; }
-    else if (zid === 'highlands') { if (n2 > 0.62 && r < 0.6) m.tiles[i] = T.ROCK; else if (r < 0.015) m.tiles[i] = T.TREE; }
-    else if (zid === 'wastes') { if (n2 > 0.6) m.tiles[i] = T.MUD; if (n > 0.68 && r < 0.4) m.tiles[i] = T.TREE; if (r < 0.01) m.tiles[i] = T.ROCK; }
-    // ponds
-    const p = fbm(x / 13, y / 13, S + 21);
-    const far = !inTownRel(x - cx, y - cy, 6); if (far && p > 0.73) m.tiles[i] = p > 0.78 ? T.DEEP : T.WATER; else if (far && p > 0.70) m.tiles[i] = T.SAND;
+    const i = m.idx(x, y), dx = x - cx, dy = y - cy, d0 = Math.sqrt(dx * dx + dy * dy);
+    m.var[i] = (hash2(x, y, S + 1) * 255) | 0;
+    if (d0 > EDGE + 10) { m.tiles[i] = T.CRAG; m.zone[i] = crag; continue; } // fast path: solid mountains beyond the rim
+    if (d0 < 60 && (inTownRel(dx, dy, 0.5) || inCastleRel(dx, dy, 1))) { m.zone[i] = 0; m.tiles[i] = T.GRASS; continue; }
+    const z = (x & 1 || y & 1) && d0 > 70 && x > 0 && y > 0 ? m.zone[m.idx(x & ~1, y & ~1)] : frontierZone(x, y, dx, dy, S); m.zone[i] = z; // zones change slowly: one lookup per 2x2 block out in the wilds
+    if (d0 > EDGE - 10 && d0 + (vnoise(x / 9, y / 9, S + 44) - 0.5) * 18 > EDGE) { m.tiles[i] = T.CRAG; continue; }
+    frontierTile(m, i, x, y, ZONES[z].id, S);
+    if (d0 < 60 && inTownRel(dx, dy, 6) && (m.tiles[i] === T.WATER || m.tiles[i] === T.DEEP || m.tiles[i] === T.SAND)) m.tiles[i] = T.GRASS; // no ponds right against the walls
   }
-  // v1.8 named lakes out in the wilds (Mirror Lake is drawn by buildTown)
-  for (const L of LAKES) if (!L.town) drawLake(m, cx + L.dx, cy + L.dy, L.rx, L.ry, S);
-  // world border
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 3 || y < 3 || x >= W - 3 || y >= H - 3) m.set(x, y, (x + y) % 3 ? T.TREE : T.ROCK);
+  // named lakes out in the wilds (Mirror Lake is drawn by buildTown)
+  for (const L of LAKES) if (!L.town) drawLakeKind(m, L, cx + L.dx, cy + L.dy, S);
   // roads from gates to POIs
   const road = (x0, y0, x1, y1, wdt = 1) => { const n = Math.ceil(dist(x0, y0, x1, y1)); let px = x0, py = y0;
-    for (let k = 0; k <= n; k++) { const t = k / n; const jx = (vnoise(k / 9, 0, S + 31) - 0.5) * 4 * Math.sin(t * Math.PI), jy = (vnoise(k / 9, 5, S + 37) - 0.5) * 4 * Math.sin(t * Math.PI);
+    for (let k = 0; k <= n; k++) { const t = k / n; const amp = Math.min(14, n / 14), env = Math.sin(t * Math.PI); const jx = ((vnoise(k / 9, 0, S + 31) - 0.5) * 4 + (vnoise(k / 45, x0 * 0.1, S + 41) - 0.5) * amp * 2) * env, jy = ((vnoise(k / 9, 5, S + 37) - 0.5) * 4 + (vnoise(k / 45, y0 * 0.1 + 9, S + 43) - 0.5) * amp * 2) * env;
       px = Math.round(lerp(x0, x1, t) + jx); py = Math.round(lerp(y0, y1, t) + jy);
       for (let a = -wdt; a <= wdt; a++) for (let b = -wdt; b <= wdt; b++) { const tt = m.tile(px + a, py + b); if (tt === T.WATER || tt === T.DEEP) m.set(px + a, py + b, T.DOCK); else if (m.in(px + a, py + b) && tt !== T.PALISADE) m.set(px + a, py + b, Math.abs(a) + Math.abs(b) < 2 ? T.PATH : (tt === T.TREE || tt === T.ROCK ? T.GRASS : tt)); } } };
   const TB = CFG.TOWN_BOX; const G4 = { n: [cx, cy + TB.y0 - 1], s: [cx, cy + TB.y1 + 1], e: [cx + TB.x1 + 1, cy], w: [cx + TB.x0 - 1, cy] };
   // v1.3: the castle sits on the north gate, so northern roads leave through its sally ports
   const PW = [cx + CASTLE.x0 - 2, cy + CASTLE.sallyY], PE = [cx + CASTLE.x1 + 2, cy + CASTLE.sallyY];
   const gateFor = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? G4.e : G4.w) : (dy > 0 ? G4.s : (dx < 0 ? PW : PE));
-  for (const [id, p] of Object.entries(POI_DEFS)) { if (p.inTown) continue; let g = gateFor(p.dx, p.dy); if ((g === PW || g === PE) && cy + p.dy + 3 < cy + CASTLE.sallyY) g = [g[0] + (g === PW ? -2 : 2), cy + CASTLE.y0 - 3]; road(g[0], g[1], cx + p.dx, cy + p.dy + 3); }
-  const top = cy + CASTLE.y0 - 3; road(PW[0], PW[1], PW[0] - 2, top); road(PW[0] - 2, top, cx, top); road(PE[0], PE[1], PE[0] + 2, top); road(PE[0] + 2, top, cx, top); road(cx, top, cx, 5); road(G4.s[0], G4.s[1], cx, H - 6); road(G4.e[0], G4.e[1], W - 6, cy); road(G4.w[0], G4.w[1], 5, cy);
+  // v1.13: roads form a branching network (each place joins the nearest gate or already-connected place), not long spokes
+  { const gateOf = (dx, dy, py) => { let g = gateFor(dx, dy); if ((g === PW || g === PE) && py < cy + CASTLE.sallyY) g = [g[0] + (g === PW ? -2 : 2), cy + CASTLE.y0 - 3]; return g; };
+    const left = Object.entries(POI_DEFS).filter(([id, p]) => !p.inTown).map(([id, p]) => ({ id, dx: p.dx, dy: p.dy, x: cx + p.dx, y: cy + p.dy + 3 })), done = [];
+    while (left.length) { let best = null;
+      for (const n of left) { const g = gateOf(n.dx, n.dy, n.y); let from = g, d = dist(g[0], g[1], n.x, n.y) * 1.15; for (const c of done) { const dd = dist(c.x, c.y, n.x, n.y); if (dd < d) { d = dd; from = [c.x, c.y]; } } if (!best || d < best.d) best = { n, from, d }; }
+      left.splice(left.indexOf(best.n), 1); done.push(best.n); road(best.from[0], best.from[1], best.n.x, best.n.y); } }
+  const top = cy + CASTLE.y0 - 3; road(PW[0], PW[1], PW[0] - 2, top); road(PW[0] - 2, top, cx, top); road(PE[0], PE[1], PE[0] + 2, top); road(PE[0] + 2, top, cx, top); road(cx, top, cx, top - 14); road(G4.s[0], G4.s[1], cx, G4.s[1] + 14); road(G4.e[0], G4.e[1], G4.e[0] + 14, cy); road(G4.w[0], G4.w[1], G4.w[0] - 14, cy);
   // town
   buildTown(m, cx, cy);
   buildCastle(m, cx, cy);
@@ -1062,7 +1153,8 @@ function genOverworld() {
     const px = cx + p.dx, py = cy + p.dy;
     if (!p.inTown) for (let y = py - 6; y <= py + 6; y++) for (let x = px - 7; x <= px + 7; x++) { if (dist(x, y, px, py) < 6.5) { const t = m.tile(x, y); if (t !== T.PATH && t !== T.DOCK && t !== T.WATER && t !== T.DEEP) m.set(x, y, T.GRASS); } }
     m.pois[id] = { id, x: px, y: py, name: p.name, lair: p.lair, dungeon: p.dungeon, town: !!p.inTown };
-    if (p.lair) { buildLair(m, id, p, px, py); m.addObj({ type: 'sign', x: px + 2, y: py + 8, solid: true, name: 'Weathered Sign', text: p.sign }); continue; }
+    if (p.lair) { const fr = !!FRONTIER_POIS[id]; if (fr) buildFrontierLair(m, p, px, py); else buildLair(m, id, p, px, py); const R = fr ? lairRadius(p) : 10; m.pois[id].lairR = R; m.addObj({ type: 'sign', x: px + 2, y: py + R - 2, solid: true, name: 'Weathered Sign', text: p.sign }); continue; }
+    if (p.camp) { buildCamp(m, id, p, px, py); m.pois[id].camp = true; continue; }
     if (p.dungeon && p.dungeon !== 'crypt') {
       for (let y = py - 1; y <= py + 1; y++) for (let x = px - 2; x <= px + 2; x++) m.set(x, y, T.ROCK);
       m.set(px, py + 1, T.PATH); m.set(px, py + 2, T.PATH);
@@ -1090,12 +1182,14 @@ function genOverworld() {
     placeBuilding(m, b, 0, 0);
     m.lights.push({ x: (b.doorX + 0.5) * CFG.TILE, y: (b.doorY + 1.5) * CFG.TILE, r: 140 });
   }
-  for (const L of LAKES) m.pois[L.id] = { id: L.id, x: cx + L.dx, y: cy + L.dy, name: L.name, lake: true };
+  for (const L of LAKES) m.pois[L.id] = { id: L.id, x: cx + L.dx, y: cy + L.dy, name: L.name, lake: true, lava: !!L.lava };
+  // v1.13: a mask of tiles near places (no resource nodes there), instead of checking every place for every tile
+  const nearMask = new Uint8Array(W * H); for (const p of Object.values(m.pois)) for (let y = Math.max(0, p.y - 5); y <= Math.min(H - 1, p.y + 5); y++) for (let x = Math.max(0, p.x - 5); x <= Math.min(W - 1, p.x + 5); x++) nearMask[y * W + x] = 1;
   // resource nodes scattered by zone
   const occupied = (x, y) => m.solidAt(x, y) || m.objAt(x, y) || m.tile(x, y) === T.PATH || m.tile(x, y) === T.DOCK;
   for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) {
     const z = ZONES[m.zone[m.idx(x, y)]]; if (!z.nodes || occupied(x, y)) continue;
-    let nearPoi = false; for (const p of Object.values(m.pois)) if (Math.abs(p.x - x) < 6 && Math.abs(p.y - y) < 6) nearPoi = true; if (nearPoi) continue;
+    if (nearMask[y * W + x]) continue;
     const r = hash2(x, y, S + 77);
     let acc = 0;
     for (const kind of ['ore', 'tree', 'herb']) {
@@ -1110,7 +1204,7 @@ function genOverworld() {
     if (land && hash2(x, y, S + 91) < 0.07) m.addObj(makeNode('fish', z.nodes.fish[0], x, y));
   }
   // v1.8: every named lake gets guaranteed fishing spots (Mirror Lake is in town, so it has no wild ones)
-  for (const L of LAKES) { const lx = cx + L.dx, ly = cy + L.dy, want = L.town ? 8 : 4; const edge = [];
+  for (const L of LAKES) { if (L.lava) continue; const lx = cx + L.dx, ly = cy + L.dy, want = L.town ? 8 : 4; const edge = [];
     for (let y = Math.floor(ly - L.ry - 2); y <= ly + L.ry + 2; y++) for (let x = Math.floor(lx - L.rx - 2); x <= lx + L.rx + 2; x++) { if (m.tile(x, y) !== T.WATER || m.objAt(x, y)) continue;
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !TILE_DEF[m.tile(x + a, y + b)].solid && m.tile(x + a, y + b) !== T.DOCK)) edge.push([x, y]); }
     edge.sort((p, q) => Math.atan2(p[1] - ly, p[0] - lx) - Math.atan2(q[1] - ly, q[0] - lx));
@@ -1119,6 +1213,7 @@ function genOverworld() {
   // guarantee minnow spots at the dock
   const dp = m.pois.dock; for (let k = 0; k < 3; k++) { const x = dp.x + 8, y = dp.y - 1 + k * 1; if (!m.objAt(x, y)) { m.set(x, y, T.WATER); m.addObj(makeNode('fish', 0, x, y)); } }
   populateMarsh(m);
+  placeFiefs(m); // v1.13 fief plots (04d_frontier.js)
   return m;
 }
 function makeNode(kind, tier, x, y) {
@@ -1166,7 +1261,7 @@ function buildTown(m, cx, cy) {
   for (let k = B.x0 - 2; k <= B.x1 + 2; k++) for (let w = -1; w <= 1; w++) m.set(cx + k, cy + w, Math.abs(k) < 6 ? T.COBBLE : T.PATH);
   for (let k = B.y0 + 1; k <= B.y1 + 2; k++) for (let w = -1; w <= 1; w++) m.set(cx + w, cy + k, Math.abs(k) < 6 ? T.COBBLE : T.PATH);
   // Mirror Lake, now inside the walls
-  const ML = LAKES.find(L => L.town); drawLake(m, cx + ML.dx, cy + ML.dy, ML.rx, ML.ry, S);
+  const ML = LAKES.find(L => L.town); drawLake(m, cx + ML.dx, cy + ML.dy, ML.rx, ML.ry, S, cx - 120);
   // farm plots
   m.plots = [];
   for (let py = 0; py < 3; py++) for (let px = 0; px < 4; px++) {
@@ -1251,15 +1346,15 @@ function buildLair(m, id, p, px, py) {
 }
 // scatter Blightmarsh caches and special resource nodes (deterministic)
 function populateMarsh(m) {
-  const S = CFG.SEED, caches = []; const near = (x, y, r) => Object.values(m.pois).some(p => dist(p.x, p.y, x, y) < r);
+  const S = CFG.SEED, caches = [], WASTES_I = ZONES.findIndex(z => z.id === 'wastes'); const near = (x, y, r) => Object.values(m.pois).some(p => dist(p.x, p.y, x, y) < r);
   for (let y = 5; y < m.h - 5; y++) for (let x = 5; x < m.w - 5; x++) {
-    const z = ZONES[m.zone[m.idx(x, y)]]; if (z.id !== 'wastes' || m.solidAt(x, y) || m.objAt(x, y) || m.tile(x, y) === T.PATH) continue;
+    if (m.zone[y * m.w + x] !== WASTES_I) continue; const z = ZONES[WASTES_I]; if (z.id !== 'wastes' || m.solidAt(x, y) || m.objAt(x, y) || m.tile(x, y) === T.PATH) continue;
     const r = hash2(x, y, S + 401);
     if (r < 0.0012 && caches.length < 10 && !near(x, y, 12) && caches.every(c => dist(c.x, c.y, x, y) > 22)) { const o = m.addObj({ type: 'chest', cache: true, key: x + ',' + y, x, y, name: 'Bog-sunk Cache', solid: true, opened: false }); caches.push(o); continue; }
     if (r > 0.995 && !near(x, y, 7)) { const k = hash2(x, y, S + 402) < 0.4 ? 'blightcap' : hash2(x, y, S + 403) < 0.5 ? 'bogwillow' : 'witchglass'; m.addObj(makeSpecialNode(k, x, y)); }
   }
   for (let y = 5; y < m.h - 5; y++) for (let x = 5; x < m.w - 5; x++) { // eel spots
-    if (m.tile(x, y) !== T.WATER || m.objAt(x, y) || ZONES[m.zone[m.idx(x, y)]].id !== 'wastes') continue;
+    if (m.zone[y * m.w + x] !== WASTES_I || m.tiles[y * m.w + x] !== T.WATER || m.objAt(x, y)) continue;
     let land = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!TILE_DEF[m.tile(x + a, y + b)].solid) land = true;
     if (land && hash2(x, y, S + 404) < 0.05) m.addObj(makeSpecialNode('eel', x, y));
   }
@@ -1640,6 +1735,213 @@ function gateAt(m, px, py) {
   if (!m || !m.gates || !m.gates.length) return null; const tx = Math.floor(px / CFG.TILE), ty = Math.floor(py / CFG.TILE), pass = royalPass();
   for (const g of m.gates) if (tx >= g.x0 && tx <= g.x1 && ty >= g.y0 && ty <= g.y1 && pass < g.need) return g;
   return null;
+}
+
+// ===== 04d_frontier.js =====
+// ============================================================
+// v1.13 THE FRONTIER (Phase A): a much bigger Vale around the same town and castle.
+// - Level 1-20 land is ~10x its old area, the 20+ land ~20x; levels climb smoothly from 1 at the walls to 50 at the rim.
+// - Old places keep their compass direction and move out to the distance that matches their old level.
+// - Five new outer biomes, four new boss lairs, the Obsidian Deep dungeon, six frontier camps, new lakes.
+// - Fief plots: marked, named building land in the 20+ lands (construction itself comes in Phase B).
+// Everything is generated from CFG.SEED, so saves only store the player and the fog.
+// ============================================================
+T.ICE = 26; T.CRAG = 27;
+TILE_DEF[T.ICE] = { solid: 0, color: '#cfe6f2' };          // frozen ponds and glacier ice: walkable
+TILE_DEF[T.CRAG] = { solid: 1, color: '#4a4640' };         // the impassable mountains around the edge of the world
+// ---- the level curve ----
+function levelAtDist(d) { const R0 = CFG.TOWN_RADIUS, R20 = CFG.WORLD_R20, R50 = CFG.WORLD_R50; if (d <= R0) return 1; if (d < R20) return 1 + 19 * (d - R0) / (R20 - R0); return Math.min(CFG.MAX_LEVEL, 20 + 30 * (d - R20) / (R50 - R20)); }
+function distForLevel(L) { const R0 = CFG.TOWN_RADIUS, R20 = CFG.WORLD_R20, R50 = CFG.WORLD_R50; if (L <= 1) return R0; if (L < 20) return R0 + (L - 1) / 19 * (R20 - R0); return R20 + (Math.min(50, L) - 20) / 30 * (R50 - R20); }
+function oldLevelAtRel(dx, dy) { return 1 + Math.max(0, zoneDist(dx, dy) - 22) * 0.24; } // the v1.12 world (for save migration)
+// a town-relative spot at compass angle `deg` (0 = east, -90 = north) whose level is L
+function posForLevel(deg, L) { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); let lo = 0, hi = CFG.WORLD_EDGE;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (levelAtDist(zoneDist(c * mid, s * mid)) < L) lo = mid; else hi = mid; }
+  return [Math.round(c * hi), Math.round(s * hi)]; }
+// ---- old places: same direction, distance set by their intended level ----
+const POI_LEVELS = { quarry: 4, herb_cottage: 4, hunter_lodge: 5, lumber_camp: 6, tusk_lair: 6.2, ranger_outpost: 9, den: 9.5, crypt: 12, gnarl_lair: 14, sentinel_lair: 19.3, emberdeep: 19.6, rot_lair: 27.5 };
+const POI_ANGLE_FIX = { sentinel_lair: 100, emberdeep: 172 }; // nudged so neighbours don't crowd each other
+for (const [id, L] of Object.entries(POI_LEVELS)) { const p = POI_DEFS[id]; if (!p) continue; p.oldDx = p.dx; p.oldDy = p.dy; const deg = POI_ANGLE_FIX[id] != null ? POI_ANGLE_FIX[id] : Math.atan2(p.dy, p.dx) * 180 / Math.PI; [p.dx, p.dy] = posForLevel(deg, L); p.lv = L; }
+// ---- new places ----
+const FRONTIER_POIS = {
+  hrimgar_lair:  { name: 'Hrimgar\'s Hollow', ang: -130, lv: 27, lair: 'hrimgar', sign: 'A trapper\'s warning, carved in a frozen pine: "HRIMGAR, king of the yetis. His hide drinks the cold - frost does nothing. Burn him. When he rears up and roars, the snow comes down where you stand: run. His wolves come when he bleeds."' },
+  nyxara_lair:   { name: 'Weaver\'s Hollow', ang: 160, lv: 34.5, lair: 'nyxara', sign: 'Pinned with a silver arrow: "NYXARA weaves the dark around herself. While shrouded, only fire and holy light can reach her. Watch for the webs on the ground - they hold you fast - and never stand in her venom."' },
+  khepra_lair:   { name: 'Sunscar Pit', ang: 20, lv: 38.5, lair: 'khepra', sign: 'Scratched on a sun-bleached skull: "KHEPRA dives under the sand. Nothing touches him there. Watch where the sand boils - he bursts up right under you. Frost slows him; fire does not."' },
+  vorthrax_lair: { name: 'Rimeheart Spire', ang: -60, lv: 44.5, lair: 'vorthrax', sign: 'Frozen into the ice: "VORTHRAX breathes a line of frost - step out of its path. When his wings beat, the cold rings out from him. Fire melts his scales. The Rime Dragon calls wisps when wounded."' },
+  obsidian:      { name: 'Obsidian Deep', ang: 125, lv: 46, dungeon: 'obsidian', desc: 'Recommended level 47+. A black stair into molten halls.', sign: 'Burned into the obsidian door: "AZGORATH sleeps below, shielded by four pylons. Break the pylons - frost cracks them - and the Colossus is open. They rise again in time. Never stand where the ground glows."' },
+  camp_taiga:    { name: 'Frostpine Lodge', ang: -100, lv: 23.5, camp: true, roof: '#5a6a8a' },
+  camp_marsh:    { name: 'Bogwatch Camp', ang: 75, lv: 23.5, camp: true, roof: '#5a5a3a' },
+  camp_dusk:     { name: 'Duskwatch Camp', ang: 185, lv: 32, camp: true, roof: '#4a3a5a' },
+  camp_dunes:    { name: 'Oasis Caravanserai', ang: -5, lv: 32, camp: true, roof: '#b0703a' },
+  camp_glacier:  { name: 'Rimehold Outpost', ang: -95, lv: 42, camp: true, roof: '#6a8aa8' },
+  camp_cinder:   { name: 'Ashfall Bastion', ang: 95, lv: 42, camp: true, roof: '#5a2a1a' },
+};
+for (const [id, p] of Object.entries(FRONTIER_POIS)) { [p.dx, p.dy] = posForLevel(p.ang, p.lv); POI_DEFS[id] = p; }
+// lakes: old wild lakes keep direction and level; new ones out in the bigger land
+for (const L of LAKES) if (!L.town) { L.oldDx = L.dx; L.oldDy = L.dy; const lv = oldLevelAtRel(L.dx, L.dy) + 1.5; [L.dx, L.dy] = posForLevel(Math.atan2(L.dy, L.dx) * 180 / Math.PI, lv); }
+[
+  { id: 'willow_pond', name: 'Willow Pond', fixed: [46, 23], rx: 4.5, ry: 3.2 }, // keeps the Willow Bank home lot by the water, just outside the east wall
+  { id: 'reedmere', name: 'Reedmere', ang: 150, lv: 5.5, rx: 9, ry: 6 },
+  { id: 'amberpool', name: 'Amber Pool', ang: -160, lv: 10.5, rx: 8, ry: 6 },
+  { id: 'highwater_tarn', name: 'Highwater Tarn', ang: 35, lv: 16, rx: 9, ry: 6.5 },
+  { id: 'frostmere', name: 'Frostmere', ang: -40, lv: 24, rx: 13, ry: 8, frozen: true },
+  { id: 'sunken_fen', name: 'Sunken Fen', ang: 120, lv: 25, rx: 12, ry: 9 },
+  { id: 'gloomwater', name: 'Gloomwater', ang: 205, lv: 36, rx: 11, ry: 8 },
+  { id: 'mirage_oasis', name: 'Mirage Oasis', ang: 12, lv: 34.5, rx: 8, ry: 6 },
+  { id: 'molten_lake', name: 'Molten Lake', ang: 65, lv: 47, rx: 11, ry: 8, lava: true },
+].forEach(L => { [L.dx, L.dy] = L.fixed || posForLevel(L.ang, L.lv); LAKES.push(L); });
+// ---- terrain per tile ----
+// two-octave value noise (the third octave of fbm is barely visible but costs a third of the time on a 1024x1024 map)
+function fbm2(x, y, s) { return vnoise(x, y, s) * 0.6 + vnoise(x * 2.1, y * 2.1, s + 7) * 0.3 + 0.05; }
+// returns the zone index for a town-relative spot (noise-wobbled level bands; outer bands split by compass direction)
+// Biome anchors: every named place keeps the land it was designed for, even where the noisy biome edges wander past it.
+function idealZone(dx, dy) { const L = levelAtDist(zoneDist(dx, dy)), a = Math.atan2(dy, dx), n = Math.sin(a) < 0, e = Math.cos(a) > 0;
+  if (L < 7) return 1; if (L < 14) return 2; if (L < 20) return 3; if (L < 30) return n ? ZONE_IDX.taiga : ZONE_IDX.wastes; if (L < 40) return e ? ZONE_IDX.dunes : ZONE_IDX.duskwood; return n ? ZONE_IDX.glacier : ZONE_IDX.cinder; }
+let ZONE_ANCH = null; const ZA_CELL = 16;
+function zoneAnchors() { if (ZONE_ANCH) return ZONE_ANCH; const list = [];
+  for (const [id, p] of Object.entries(POI_DEFS)) { if (p.dx == null || zoneDist(p.dx, p.dy) < 30) continue; const r = p.lair ? (FRONTIER_POIS[id] ? lairRadius(p) : 10) + 14 : p.dungeon || p.portal ? 18 : 15; list.push({ dx: p.dx, dy: p.dy, r, z: p.biome != null ? ZONE_IDX[p.biome] : idealZone(p.dx, p.dy) }); }
+  for (const L of LAKES) if (!L.town && !L.fixed) list.push({ dx: L.dx, dy: L.dy, r: (L.r || 8) + 12, z: L.biome != null ? ZONE_IDX[L.biome] : idealZone(L.dx, L.dy) });
+  const grid = new Map(); for (const a of list) { const R = a.r + 6; for (let gy = Math.floor((a.dy - R) / ZA_CELL); gy <= Math.floor((a.dy + R) / ZA_CELL); gy++) for (let gx = Math.floor((a.dx - R) / ZA_CELL); gx <= Math.floor((a.dx + R) / ZA_CELL); gx++) { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(a); } }
+  return (ZONE_ANCH = grid); }
+function anchorZone(x, y, dx, dy, S) { const g = zoneAnchors().get(Math.floor(dx / ZA_CELL) + ',' + Math.floor(dy / ZA_CELL)); if (!g) return -1;
+  for (const a of g) { const d = Math.hypot(dx - a.dx, dy - a.dy); if (d < a.r + (vnoise(x / 8, y / 8, S + 61) - 0.5) * 10) return a.z; } return -1; }
+function frontierZone(x, y, dx, dy, S) {
+  const az = anchorZone(x, y, dx, dy, S); if (az >= 0) return az;
+  const zd = zoneDist(dx, dy), far = zd > CFG.WORLD_R20 - 40;
+  const d = zd + (fbm2(x / 22, y / 22, S) - 0.5) * (far ? 22 : 16) + (vnoise(x / 75, y / 75, S + 17) - 0.5) * Math.min(44, zd * 0.25);
+  const L = levelAtDist(d);
+  if (L < 7) return 1; if (L < 14) return 2; if (L < 20) return 3;
+  const a = Math.atan2(dy, dx) + (vnoise(x / 70, y / 70, S + 5) - 0.5) * 1.1, n = Math.sin(a) < 0, e = Math.cos(a) > 0;
+  if (L < 30) return n ? ZONE_IDX.taiga : ZONE_IDX.wastes;
+  if (L < 40) return e ? ZONE_IDX.dunes : ZONE_IDX.duskwood;
+  return n ? ZONE_IDX.glacier : ZONE_IDX.cinder;
+}
+function frontierTile(m, i, x, y, zid, S) {
+  const n = fbm2(x / 10, y / 10, S + 3), r = hash2(x, y, S + 2); let t = T.GRASS;
+  if (zid === 'meadow') { if (n > 0.66 && r < 0.35) t = T.TREE; }
+  else if (zid === 'forest') { if (n > 0.5 && r < 0.55) t = T.TREE; else if (r < 0.05) t = T.TREE; }
+  else if (zid === 'highlands') { const n2 = fbm2(x / 7, y / 7, S + 9); if (n2 > 0.62 && r < 0.6) t = T.ROCK; else if (r < 0.015) t = T.TREE; }
+  else if (zid === 'wastes') { const n2 = fbm2(x / 7, y / 7, S + 9); if (n2 > 0.6) t = T.MUD; if (n > 0.68 && r < 0.4) t = T.TREE; if (r < 0.01) t = T.ROCK; }
+  else if (zid === 'taiga') { if (n > 0.52 && r < 0.5) t = T.TREE; else if (r < 0.03) t = T.TREE; else if (r > 0.992) t = T.ROCK; }
+  else if (zid === 'duskwood') { if (n > 0.44 && r < 0.6) t = T.TREE; else if (r < 0.07) t = T.TREE; }
+  else if (zid === 'dunes') { const n2 = fbm2(x / 7, y / 7, S + 9); if (n2 > 0.68 && r < 0.45) t = T.ROCK; else if (r < 0.012) t = T.TREE; }
+  else if (zid === 'glacier') { const n2 = fbm2(x / 7, y / 7, S + 9); if (n2 > 0.6) t = T.ICE; if (n > 0.7 && r < 0.45) t = T.ROCK; else if (r < 0.01) t = T.TREE; }
+  else if (zid === 'cinder') { const n2 = fbm2(x / 7, y / 7, S + 9); if (n2 > 0.65 && r < 0.5) t = T.ROCK; else if (r < 0.012) t = T.TREE; }
+  // ponds (frozen in the north, lava in Cinderfall, rare oases in the dunes)
+  const p = fbm2(x / 13, y / 13, S + 21);
+  if (zid === 'cinder') { if (p > 0.73) t = T.LAVA; }
+  else if (zid === 'taiga' || zid === 'glacier') { if (p > 0.80) t = T.WATER; else if (p > 0.72) t = T.ICE; }
+  else if (zid === 'dunes') { if (p > 0.78) t = p > 0.82 ? T.DEEP : T.WATER; else if (p > 0.75) t = T.GRASS; }
+  else if (p > 0.73) t = p > 0.78 ? T.DEEP : T.WATER; else if (p > 0.70) t = T.SAND;
+  m.tiles[i] = t;
+}
+// a lake drawn as frozen (ice with an open centre) or as lava
+function drawLakeKind(m, L, lx, ly, S) {
+  if (!L.frozen && !L.lava) return drawLake(m, lx, ly, L.rx, L.ry, S);
+  for (let y = Math.floor(ly - L.ry * 1.3 - 1); y <= ly + L.ry * 1.3 + 1; y++) for (let x = Math.floor(lx - L.rx * 1.3 - 1); x <= lx + L.rx * 1.3 + 1; x++) {
+    const e = ((x - lx) / L.rx) ** 2 + ((y - ly) / L.ry) ** 2 + (hash2(x, y, S) - 0.5) * 0.15;
+    if (L.lava) { if (e < 1) m.set(x, y, T.LAVA); else if (e < 1.35) m.set(x, y, hash2(x, y, S + 3) < 0.3 ? T.ROCK : T.GRASS); }
+    else { if (e < 0.3) m.set(x, y, T.WATER); else if (e < 1.05) m.set(x, y, T.ICE); else if (e < 1.35 && m.tile(x, y) !== T.PATH) m.set(x, y, T.GRASS); }
+  }
+}
+// ---- lairs sized to their boss ----
+function lairRadius(p) { const B = BOSSES[p.lair]; const lv = B ? B.level : 10; return lv >= 44 ? 15 : lv >= 38 ? 14 : lv >= 34 ? 13 : lv >= 27 ? 12 : 10; }
+function buildFrontierLair(m, p, px, py) {
+  const R = lairRadius(p), S = CFG.SEED, zid = ZONES[m.zone[m.idx(px, py)]].id;
+  const floor = zid === 'taiga' || zid === 'glacier' ? T.GRASS : T.GRASS;
+  for (let y = py - R; y <= py + R; y++) for (let x = px - R; x <= px + R; x++) { if (dist(x, y, px, py) > R) continue; const t = m.tile(x, y); if (t !== T.PATH) m.set(x, y, floor); }
+  if (p.lair === 'hrimgar') { for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; m.set(Math.round(px + Math.cos(a) * (R - 1)), Math.round(py + Math.sin(a) * (R - 1)), k % 3 ? T.TREE : T.ROCK); } for (let y = py - 3; y <= py + 3; y++) for (let x = px - 4; x <= px + 4; x++) if (dist(x, y, px, py) < 3.6) m.set(x, y, T.ICE); }
+  if (p.lair === 'nyxara') { for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; m.set(Math.round(px + Math.cos(a) * (R - 1)), Math.round(py + Math.sin(a) * (R - 1)), T.TREE); } for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.4; m.set(Math.round(px + Math.cos(a) * 6), Math.round(py + Math.sin(a) * 6), T.TREE); } }
+  if (p.lair === 'khepra') { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.2; m.set(Math.round(px + Math.cos(a) * 9), Math.round(py + Math.sin(a) * 9), T.ROCK); m.set(Math.round(px + Math.cos(a) * 9) + 1, Math.round(py + Math.sin(a) * 9), T.ROCK); } }
+  if (p.lair === 'vorthrax') { for (let y = py - 5; y <= py + 5; y++) for (let x = px - 5; x <= px + 5; x++) if (dist(x, y, px, py) < 5.5) m.set(x, y, T.ICE); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; m.set(Math.round(px + Math.cos(a) * 11), Math.round(py + Math.sin(a) * 11), T.ROCK); } }
+  m.set(px, py + R + 1, T.PATH);
+}
+// ---- the Obsidian Deep: Azgorath's molten halls (rooms chained like Emberdeep, bigger and hotter) ----
+function genObsidianDeep(seed) {
+  const W = 112, H = 96, m = new GameMap('obsidian', W, H); m.dark = true; m.name = 'Obsidian Deep'; m.fixedLevel = 47;
+  const r = mulberry32(seed); const ri = (a, b) => a + Math.floor(r() * (b - a + 1));
+  m.tiles.fill(T.MWALL); m.zone.fill(ZONE_IDX.cinder); for (let i = 0; i < m.var.length; i++) m.var[i] = (r() * 255) | 0;
+  const carve = (x, y, w, h) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) m.set(xx, yy, T.MFLOOR); };
+  const rooms = []; let x = 3, y = 4; const N = 9;
+  for (let k = 0; k < N; k++) {
+    const boss = k === N - 1; const w = boss ? 24 : ri(10, 13), h = boss ? 18 : ri(8, 11);
+    if (boss) { x = Math.min(x, W - w - 3); y = Math.min(y, H - h - 3); }
+    carve(x, y, w, h); rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), boss });
+    if (k % 2 === 0) x += w + ri(3, 5); else y += h + ri(3, 4);
+    x = Math.min(x, W - 18); y = Math.min(y, H - 16);
+  }
+  for (let k = 1; k < rooms.length; k++) { const a = rooms[k - 1], b = rooms[k];
+    for (let xx = Math.min(a.cx, b.cx); xx <= Math.max(a.cx, b.cx); xx++) for (let w = -1; w <= 0; w++) if (m.tile(xx, a.cy + w) === T.MWALL) m.set(xx, a.cy + w, T.MFLOOR);
+    for (let yy = Math.min(a.cy, b.cy); yy <= Math.max(a.cy, b.cy); yy++) for (let w = 0; w <= 1; w++) if (m.tile(b.cx - 1 + w, yy) === T.MWALL) m.set(b.cx - 1 + w, yy, T.MFLOOR); }
+  rooms.forEach((rm, k) => { if (k === 0) return; const pockets = rm.boss ? [[rm.x + 2, rm.y + 2], [rm.x + rm.w - 4, rm.y + 2], [rm.x + 2, rm.y + rm.h - 4], [rm.x + rm.w - 4, rm.y + rm.h - 4]] : [[rm.x + 2 + ri(0, rm.w - 6), rm.y + 2 + ri(0, rm.h - 6)]].concat(r() < 0.5 ? [[rm.x + 2 + ri(0, rm.w - 6), rm.y + 2 + ri(0, rm.h - 6)]] : []);
+    for (const [lx, ly] of pockets) { for (let yy = ly; yy < ly + 2; yy++) for (let xx = lx; xx < lx + 2; xx++) if (dist(xx, yy, rm.cx, rm.cy) > 2.5) m.set(xx, yy, T.LAVA); m.lights.push({ x: (lx + 1) * CFG.TILE, y: (ly + 1) * CFG.TILE, r: 160, torch: true }); } });
+  m.rooms = rooms; const first = rooms[0];
+  m.spawn = { x: first.x + 2.5, y: first.cy + 0.5 };
+  m.addObj({ type: 'portal', x: first.x, y: first.cy - 2, to: 'world', name: 'Stair up to Cinderfall Reach', solid: true });
+  m.addObj({ type: 'sign', x: first.x + 3, y: first.y + 1, solid: true, name: 'Scorched Journal', text: 'The last page of a scorched journal: "Four black pylons feed the Colossus. While one stands, Azgorath cannot be hurt. Frost cracks them fast. He shakes the ground in rings and calls fire down where you stand. When he burns white-hot, the end is near - for him or for you."' });
+  for (const rm of rooms) m.lights.push({ x: (rm.cx + 0.5) * CFG.TILE, y: (rm.y + 1) * CFG.TILE, r: 200, torch: true });
+  for (let k = 1; k < rooms.length - 1; k++) { const rm = rooms[k]; if (r() < 0.6) m.addObj({ type: 'chest', x: rm.x + 1, y: rm.y + 1, name: 'Molten Strongbox', solid: true, opened: false, ilvl: 48 }); }
+  return m;
+}
+function populateObsidianDeep(m) {
+  const rooms = m.rooms;
+  for (let k = 1; k < rooms.length - 1; k++) { const rm = rooms[k]; const n = randi(3, 5) + (k > 4 ? 1 : 0);
+    const pool = k < 3 ? ['magma_golem', 'ember_imp', 'ember_imp'] : k < 5 ? ['obsidian_brute', 'ash_zealot', 'ember_imp'] : ['obsidian_brute', 'magma_golem', 'cinder_drake', 'ash_zealot'];
+    for (let j = 0; j < n; j++) { const x = (rm.x + 1.5 + rand() * (rm.w - 3)) * CFG.TILE, y = (rm.y + 1.5 + rand() * (rm.h - 3)) * CFG.TILE; if (!m.solidPx(x, y)) m.monsters.push(makeMonster(pick(pool), 45 + Math.floor(k / 2) + randi(0, 1), x, y)); } }
+  placeDungeonBoss(m, 'azgorath');
+}
+DUNGEONS.obsidian = { name: 'Obsidian Deep', gen: s => genObsidianDeep(s), populate: m => populateObsidianDeep(m), minLevel: 42, rec: 47, enter: 'You descend the black stair. The air shimmers with heat.' };
+// ---- fief plots: the best building land in the 20+ lands (flat, near water, wood and stone) ----
+const FIEF_SIZES = [{ id: 'L', name: 'Large', w: 30, h: 22 }, { id: 'M', name: 'Medium', w: 22, h: 16 }, { id: 'S', name: 'Small', w: 16, h: 12 }];
+const FIEF_NAMES_A = ['Raven', 'Frost', 'Ash', 'Elder', 'Dusk', 'Gold', 'Stone', 'Willow', 'Iron', 'Thorn', 'Amber', 'Wolf', 'Hawk', 'Silver', 'Bramble', 'Cinder', 'Rime', 'Sun', 'Moss', 'Oak', 'Brook', 'Red', 'Grey', 'High'];
+const FIEF_NAMES_B = ['hold', 'reach', 'field', 'mark', 'stead', 'ford', 'moor', 'crest', 'vale', 'haven', 'wick', 'barrow'];
+function placeFiefs(m) {
+  const cx = m.town.x, cy = m.town.y, S = CFG.SEED, fiefs = [], want = 20, step = 11;
+  const pois = Object.values(m.pois);
+  const bad = t => t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.CRAG || t === T.PATH || t === T.DOCK || t === T.MUD;
+  const cands = [];
+  for (let y = cy - CFG.WORLD_EDGE; y <= cy + CFG.WORLD_EDGE; y += step) for (let x = cx - CFG.WORLD_EDGE; x <= cx + CFG.WORLD_EDGE; x += step) {
+    if (!m.in(x, y)) continue; const L = levelAtDist(zoneDist(x - cx, y - cy)); if (L < 21 || L > 47) continue;
+    if (pois.some(p => Math.abs(p.x - x) < 34 && Math.abs(p.y - y) < 34)) continue;
+    for (const sz of FIEF_SIZES) {
+      const x0 = x - (sz.w >> 1), y0 = y - (sz.h >> 1); let blocked = 0, solid = 0, cnt = 0;
+      for (let yy = y0; yy < y0 + sz.h; yy += 2) for (let xx = x0; xx < x0 + sz.w; xx += 2) { cnt++; const t = m.tile(xx, yy); if (bad(t)) blocked++; else if (TILE_DEF[t].solid) solid++; }
+      if (blocked > 0 || solid / cnt > 0.35) continue;
+      // resources within 12 tiles of the edge
+      let water = 0, wood = 0, stone = 0;
+      for (let yy = y0 - 12; yy < y0 + sz.h + 12; yy += 2) for (let xx = x0 - 12; xx < x0 + sz.w + 12; xx += 2) { const t = m.tile(xx, yy); if (t === T.WATER || t === T.DEEP) water++; else if (t === T.TREE) wood++; else if (t === T.ROCK) stone++; const o = m.objAt(xx, yy); if (o && o.type === 'node') { if (o.kind === 'tree') wood += 2; else if (o.kind === 'ore') stone += 2; } }
+      const score = (1 - solid / cnt) * 4 + Math.min(water, 12) * 0.35 + Math.min(wood, 30) * 0.08 + Math.min(stone, 20) * 0.1 + (sz.id === 'L' ? 1.2 : sz.id === 'M' ? 0.6 : 0) + hash2(x, y, S + 611) * 0.5;
+      cands.push({ x, y, sz, score, water, wood, stone, L }); }
+  }
+  cands.sort((a, b) => b.score - a.score);
+  const sizeCount = { L: 0, M: 0, S: 0 }, sizeCap = { L: 5, M: 9, S: 6 }, perZone = {};
+  for (const c of cands) { if (fiefs.length >= want) break;
+    if (sizeCount[c.sz.id] >= sizeCap[c.sz.id]) continue; // a mix of large, medium and small plots
+    if (fiefs.some(f => dist(f.cx, f.cy, c.x, c.y) < 62)) continue;
+    const zk = ZONES[m.zone[m.idx(c.x, c.y)]].id; if (m.zone[m.idx(c.x, c.y)] < ZONE_IDX.wastes || (perZone[zk] || 0) >= 4) continue; perZone[zk] = (perZone[zk] || 0) + 1; // only in the outer (20+) biomes, at most 4 per biome
+    sizeCount[c.sz.id]++;
+    const k = fiefs.length; let nm; for (let t = 0; t < 40; t++) { nm = FIEF_NAMES_A[Math.floor(hash2(c.x, c.y + t, S + 620) * FIEF_NAMES_A.length)] + FIEF_NAMES_B[Math.floor(hash2(c.x + t, c.y, S + 621) * FIEF_NAMES_B.length)]; if (!fiefs.some(f => f.name === nm)) break; }
+    const w = c.sz.w, h = c.sz.h, x0 = c.x - (w >> 1), y0 = c.y - (h >> 1);
+    const zid = ZONES[m.zone[m.idx(c.x, c.y)]].id;
+    fiefs.push({ id: 'fief_' + (k + 1), name: nm, cx: c.x, cy: c.y, x0, y0, w, h, size: c.sz.id, sizeName: c.sz.name, level: Math.round(c.L), zone: zid,
+      water: c.water >= 20, wood: c.wood >= 45, stone: c.stone >= 25, res: [c.water, c.wood, c.stone] });
+  }
+  for (const f of fiefs) {
+    // clear and level the land (objects inside are removed), stakes on the corners, a surveyor's post at the front
+    for (let y = f.y0; y < f.y0 + f.h; y++) for (let x = f.x0; x < f.x0 + f.w; x++) { const t = m.tile(x, y); if (t === T.TREE || t === T.ROCK || t === T.SAND || t === T.ICE) m.set(x, y, T.GRASS); if (TILE_DEF[m.tile(x, y)].solid) m.set(x, y, T.GRASS); const o = m.objAt(x, y); if (o) { m.objects.splice(m.objects.indexOf(o), 1); m.objGrid.delete(m.idx(x, y)); m.objSolid[m.idx(x, y)] = 0; } }
+    for (const [x, y] of [[f.x0, f.y0], [f.x0 + f.w - 1, f.y0], [f.x0, f.y0 + f.h - 1], [f.x0 + f.w - 1, f.y0 + f.h - 1]]) m.addObj({ type: 'decor', kind: 'fiefstake', fief: f.id, x, y, name: f.name + ' (boundary stake)', solid: true });
+    const px = f.cx, py = f.y0 + f.h; if (m.solidAt(px, py)) m.set(px, py, T.GRASS); m.set(px, py + 1, m.tile(px, py + 1) === T.PATH ? T.PATH : T.GRASS);
+    m.addObj({ type: 'decor', kind: 'fiefpost', fief: f.id, x: px, y: py, name: f.name + ' (fief plot)', solid: true });
+    m.pois[f.id] = { id: f.id, x: f.cx, y: f.cy, name: f.name, fief: true };
+  }
+  m.fiefs = fiefs; if (m.caches) { const live = new Set(m.objects); m.caches = m.caches.filter(c => live.has(c)); } // a cache cleared off a plot is gone for good
+}
+// ---- frontier camps: rest, a quartermaster and repairs out in the 20+ lands ----
+function buildCamp(m, id, p, px, py) {
+  for (let y = py - 7; y <= py + 6; y++) for (let x = px - 8; x <= px + 8; x++) { if (dist(x, y, px, py) > 7.5) continue; const t = m.tile(x, y); if (t !== T.PATH) m.set(x, y, T.GRASS); if (TILE_DEF[m.tile(x, y)].solid) m.set(x, y, T.GRASS); const o = m.objAt(x, y); if (o) { m.objects.splice(m.objects.indexOf(o), 1); m.objGrid.delete(m.idx(x, y)); m.objSolid[m.idx(x, y)] = 0; } }
+  const b = { id, name: p.name, x: px - 3, y: py - 4, w: 6, h: 4, door: 's', roof: p.roof || '#7a5a3a', services: ['rest', 'shop:camp', 'repair'], poi: id };
+  placeBuilding(m, b, 0, 0);
+  m.lights.push({ x: (b.doorX + 0.5) * CFG.TILE, y: (b.doorY + 1.5) * CFG.TILE, r: 160 });
+  m.addObj({ type: 'sign', x: px + 4, y: py + 1, solid: true, name: p.name, text: `${p.name}: a frontier camp. Rest until morning, restock potions and oils, and repair your gear. ${ZONES[m.zone[m.idx(px, py)]].desc || ''}` });
 }
 
 // ===== 05_player.js =====
@@ -2095,7 +2397,7 @@ function hurtNpc(n, dmg, src) {
   if (n.hp <= 0) { n.ko = true; n.hidden = true; log(`${n.name} was knocked out by ${src.name}! They will recover at home by morning.`, 'warn'); }
 }
 // ---- spawning ----
-function zoneLevelAt(m, tx, ty) { return 1 + Math.max(0, zoneDist(tx - m.town.x, ty - m.town.y) - CFG.TOWN_RADIUS) * CFG.ZONE_LEVEL_PER_TILE; }
+function zoneLevelAt(m, tx, ty) { return levelAtDist(zoneDist(tx - m.town.x, ty - m.town.y)); } // v1.13 level curve: 1 at the walls, 20 at WORLD_R20, 50 at WORLD_R50
 function spawnTick(m) {
   if (m.id !== 'world') return;
   const P = G.player; const ptx = P.x / CFG.TILE, pty = P.y / CFG.TILE;
@@ -2406,6 +2708,121 @@ function openCache(o) {
   log('You drag open the sunken cache.', 'gold'); sfx('coin');
 }
 
+// ===== 06c_frontier_bosses.js =====
+// ============================================================
+// v1.13 frontier bosses: Hrimgar (Taiga), Nyxara (Duskwood), Khepra (Dunes), Vorthrax (Glacier), Azgorath (Obsidian Deep).
+// Each has one clear rule to learn, telegraphed attacks and summons, built from the same helpers as the older bosses.
+// ============================================================
+// spawnBoss: arenas grow with the lair; returning bosses still get stronger, but never past level 55
+function spawnBoss(m, id, x, y, extra = {}) {
+  const B = BOSSES[id]; const s = bossRec(id); const kills = s ? s.kills : 0;
+  const lvl = Math.min(B.level + Math.min(10, kills * 2), Math.max(B.level, 55));
+  const mo = makeMonster(B.mon, lvl, x, y, { noElite: true });
+  const p = B.where === 'lair' && m.pois ? m.pois[B.poi] : null;
+  mo.bossId = id; mo.casts = []; mo.homeX = x; mo.homeY = y; mo.arenaR = p && p.lairR ? p.lairR + 1 : 11; mo.summons = 0;
+  if (kills) { mo.name = 'Empowered ' + mo.name; mo.maxHp = Math.round(mo.maxHp * (1 + Math.min(0.6, kills * 0.12))); mo.hp = mo.maxHp; }
+  Object.assign(mo, extra); m.monsters.push(mo);
+  const ai = BOSS_AI[mo.def.ai]; if (ai && ai.init) ai.init(m, mo);
+  return mo;
+}
+// totems pulse their own element (blight idols: poison; obsidian pylons: fire)
+function updateTotem(m, mo, dt) {
+  const P = G.player, type = mo.def.pulse || 'poison', col = DMG_COLORS[type] || DMG_COLORS.poison; mo.pulseT = (mo.pulseT || 2) - dt;
+  if (mo.pulseT <= 0) { mo.pulseT = 3.5; addEffect({ kind: 'ring', x: mo.x, y: mo.y, r: 110, t: 0.6, color: col }); if (P.map === m.id && dist(P.x, P.y, mo.x, mo.y) < 110) damagePlayer(mo.dmg * 0.8, type, mo); }
+}
+function bossProj(mo, ang, o) { spawnProj(Object.assign({ owner: 'monster', src: mo, x: mo.x, y: mo.y, ang, speed: 320, range: 520, dmg: mo.dmg, type: 'physical', color: '#ddd', r: 7 }, o)); }
+Object.assign(BOSS_AI, {
+  // Hrimgar the Yeti King: immune to frost, burns; avalanche roar drops snow on you; snowball volleys; wolves at 66/33%
+  hrimgar: {
+    enrageLine: '*Hrimgar beats his chest and the mountain answers!*',
+    init(m, mo) { mo.roarT = 6; mo.volleyT = 3; mo.status = 'Frost-hide: immune to frost. Fire burns him.'; },
+    aggro(m, mo) { bossSay(mo, 'SMALL WARM THING. HRIMGAR WILL BURY YOU IN THE SNOW.'); },
+    update(m, mo, dt, spd, pd, frac) {
+      const P = G.player;
+      summonAt(mo, frac, [0.66, 0.33], () => bossSummon(m, mo, 'frost_wolf', 3, '*A howl answers the Yeti King!*'));
+      mo.roarT -= dt;
+      if (mo.roarT <= 0) { mo.roarT = randf(7, 9) * (mo.enraged ? 0.7 : 1); bossSay(mo, '*Hrimgar rears up and ROARS - snow tumbles from above!*');
+        for (let k = 0; k < (mo.enraged ? 4 : 3); k++) bossCast(m, mo, { x: P.x + (k ? randf(-110, 110) : 0), y: P.y + (k ? randf(-110, 110) : 0), r: 70, t: 1.4, mult: 2.2, type: 'frost', color: '#bfe6ff', onHit: () => { P.chill = 2.5; } }); return; }
+      if (pd > 110) { mo.volleyT -= dt; if (mo.volleyT <= 0) { mo.volleyT = 2.4; const a = Math.atan2(P.y - mo.y, P.x - mo.x); for (const o of [-0.18, 0, 0.18]) bossProj(mo, a + o, { dmg: mo.dmg * 0.8, type: 'frost', color: '#f0f8ff', r: 8, speed: 300 }); } }
+      bossMelee(m, mo, dt, spd, pd);
+    },
+  },
+  // Nyxara the Duskweaver: shrouds herself (only fire and holy get through), web snares, venom pools, spiderlings
+  nyxara: {
+    enrageLine: '*Nyxara shrieks and the dark thickens!*',
+    SHROUD: { physical: 0.85, arcane: 0.85, frost: 0.85, poison: 0.95, fire: -0.2, holy: -0.3 },
+    init(m, mo) { mo.shroudT = 8; mo.shrouded = 0; mo.webT = 5; mo.poolT = 7; mo.resist = null; mo.color = null; },
+    aggro(m, mo) { bossSay(mo, 'Another moth for my web. Come closer... closer...'); },
+    update(m, mo, dt, spd, pd, frac) {
+      const P = G.player;
+      if (mo.shrouded > 0) { mo.shrouded -= dt; mo.resist = this.SHROUD; mo.color = '#24122e'; mo.status = 'SHROUDED: only fire and holy light reach her'; if (mo.shrouded <= 0) bossSay(mo, '*The shroud of darkness falls away.*'); }
+      else { mo.resist = null; mo.color = null; mo.status = 'Exposed. She shrouds herself every so often: keep fire or holy ready.'; mo.shroudT -= dt; if (mo.shroudT <= 0) { mo.shroudT = randf(12, 15) * (mo.enraged ? 0.75 : 1); mo.shrouded = 5; bossSay(mo, '*Nyxara wraps herself in living darkness!*'); addEffect({ kind: 'ring', x: mo.x, y: mo.y, r: 90, t: 0.6, color: '#7a4ab0' }); } }
+      summonAt(mo, frac, [0.6, 0.3], () => bossSummon(m, mo, 'duskweaver', 3, 'My children, feed!'));
+      mo.webT -= dt;
+      if (mo.webT <= 0) { mo.webT = randf(6.5, 8) * (mo.enraged ? 0.7 : 1); bossCast(m, mo, { x: P.x, y: P.y, r: 75, t: 1.2, mult: 1.6, type: 'arcane', color: '#d8d0e8', onHit: () => { P.rootT = 1.8; log('Sticky webs hold you fast!', 'warn'); } }); }
+      mo.poolT -= dt;
+      if (mo.poolT <= 0) { mo.poolT = randf(7, 9) * (mo.enraged ? 0.7 : 1); const x = P.x + randf(-40, 40), y = P.y + randf(-40, 40); bossCast(m, mo, { x, y, r: 85, t: 1.3, mult: 1.2, type: 'poison', color: '#9a5ad8', after: () => addEffect({ kind: 'zone', x, y, r: 85, t: 6, tick: 0.5, tt: 0.5, color: '#9a5ad8', onTick: () => { if (G.player.map === m.id && dist(G.player.x, G.player.y, x, y) < 85) damagePlayer(mo.dmg * 0.3, 'poison', mo); } }) }); }
+      bossMelee(m, mo, dt, spd, pd, 'poison');
+    },
+  },
+  // Khepra the Sand Tyrant: burrows (untouchable) and erupts under you; sand spit; scorpions. Frost slows him.
+  khepra: {
+    enrageLine: '*Khepra thrashes, and the whole pit churns!*',
+    init(m, mo) { mo.burrowT = 9; mo.under = 0; mo.spitT = 2.5; mo.resist = null; mo.shielded = false; },
+    aggro(m, mo) { bossSay(mo, '*The sand heaves. A golden carapace rises, clicking.*'); },
+    update(m, mo, dt, spd, pd, frac) {
+      const P = G.player;
+      if (mo.under > 0) { mo.under -= dt; mo.shielded = true; mo.status = 'BURROWED: untouchable. Watch the sand!';
+        steer(m, mo, P.x, P.y, spd * 1.6, dt, 14);
+        if (mo.under <= 0) { mo.shielded = false; bossSay(mo, '*KHEPRA BURSTS FROM THE SAND!*'); bossCast(m, mo, { x: P.x, y: P.y, r: 100, t: 1.1, mult: 2.8, type: 'physical', color: '#e0b060', after: () => { mo.x = clamp(P.x, mo.homeX - (mo.arenaR - 2) * CFG.TILE, mo.homeX + (mo.arenaR - 2) * CFG.TILE); mo.y = clamp(P.y, mo.homeY - (mo.arenaR - 2) * CFG.TILE, mo.homeY + (mo.arenaR - 2) * CFG.TILE); if (m.solidPx(mo.x, mo.y)) { mo.x = mo.homeX; mo.y = mo.homeY; } } }); }
+        return; }
+      mo.shielded = false; mo.status = 'Armored carapace. Frost slows him; he burrows every few seconds.';
+      summonAt(mo, frac, [0.6, 0.3], () => bossSummon(m, mo, 'dune_scorpion', 3, '*Scorpions boil up out of the sand!*'));
+      mo.burrowT -= dt;
+      if (mo.burrowT <= 0) { mo.burrowT = randf(10, 12) * (mo.enraged ? 0.7 : 1); mo.under = 3; bossSay(mo, '*Khepra dives beneath the sand...*'); addEffect({ kind: 'boom', x: mo.x, y: mo.y, r: 50, t: 0.5, color: '#d8b870' }); return; }
+      if (pd > 100) { mo.spitT -= dt; if (mo.spitT <= 0) { mo.spitT = 2.2; bossProj(mo, Math.atan2(P.y - mo.y, P.x - mo.x), { dmg: mo.dmg * 1.0, type: 'physical', color: '#d8b870', r: 8 }); } }
+      bossMelee(m, mo, dt, spd, pd);
+    },
+  },
+  // Vorthrax the Rime Dragon: frost breath down a line, wing-beat nova, rime wisps. Fire melts him.
+  vorthrax: {
+    enrageLine: '*Vorthrax spreads his wings - the air itself freezes!*',
+    init(m, mo) { mo.breathT = 5; mo.novaT = 9; mo.status = 'Rime scales: immune to frost. Fire melts them.'; },
+    aggro(m, mo) { bossSay(mo, 'You climbed my mountain to die on it? How thoughtful.'); },
+    update(m, mo, dt, spd, pd, frac) {
+      const P = G.player;
+      summonAt(mo, frac, [0.7, 0.4, 0.15], () => bossSummon(m, mo, 'rime_wisp', 3, 'Wisps of the Rimeheart, rise!'));
+      mo.breathT -= dt;
+      if (mo.breathT <= 0 && pd < 520) { mo.breathT = randf(6.5, 8) * (mo.enraged ? 0.7 : 1); const a = Math.atan2(P.y - mo.y, P.x - mo.x); mo.facing = a;
+        addEffect({ kind: 'line', x: mo.x, y: mo.y, ang: a, len: 480, w: 70, t: 1.3, dur: 1.3, color: '#7ac8ff' });
+        for (let k = 1; k <= 6; k++) bossCast(m, mo, { x: mo.x + Math.cos(a) * k * 75, y: mo.y + Math.sin(a) * k * 75, r: 48, t: 1.3 + k * 0.05, mult: 1.5, type: 'frost', color: '#9ad8ff', onHit: () => { P.chill = 3; } });
+        bossSay(mo, '*Vorthrax draws a deep, freezing breath...*'); return; }
+      mo.novaT -= dt;
+      if (mo.novaT <= 0) { mo.novaT = randf(9, 11) * (mo.enraged ? 0.7 : 1); bossCast(m, mo, { x: mo.x, y: mo.y, r: 160, t: 1.6, mult: 2.4, type: 'frost', color: '#bfe6ff', onHit: () => { P.chill = 3; } }); bossSay(mo, '*His wings beat - a ring of frost rolls out!*'); return; }
+      bossMelee(m, mo, dt, spd, pd, 'frost');
+    },
+  },
+  // Azgorath the Ashen Colossus: shielded by four obsidian pylons (they regrow); eruptions; ground rings; magma golems
+  azgorath: {
+    enrageLine: '*Azgorath burns white-hot!*',
+    init(m, mo) { mo.eruptT = 4; mo.waveT = 8; mo.regrow = [0, 0, 0, 0]; mo.spots = []; for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; let x = mo.homeX + Math.cos(a) * 7 * CFG.TILE, y = mo.homeY + Math.sin(a) * 5 * CFG.TILE; for (let t = 0; t < 8 && m.solidPx(x, y); t++) { x += randf(-40, 40); y += randf(-40, 40); } mo.spots.push([x, y]); this.pylon(m, mo, k); } },
+    pylon(m, mo, k) { const [x, y] = mo.spots[k]; const t = makeMonster('obsidian_pylon', mo.level - 3, x, y, { noElite: true }); t.minionOf = mo.uid; t.totemIdx = k; t.status = 'Shields Azgorath. Frost cracks it.'; m.monsters.push(t); },
+    idle(m, mo) { mo.shielded = bossMinions(m, mo).some(x => x.def.totem); },
+    aggro(m, mo) { bossSay(mo, 'I AM THE MOUNTAIN\'S HEART. YOU ARE ASH.'); },
+    update(m, mo, dt, spd, pd, frac) {
+      const P = G.player; const pyl = bossMinions(m, mo).filter(x => x.def.totem);
+      mo.shielded = pyl.length > 0; mo.status = mo.shielded ? `SHIELDED by ${pyl.length} obsidian pylon${pyl.length > 1 ? 's' : ''}` : 'EXPOSED! Strike now';
+      for (let k = 0; k < 4; k++) { if (pyl.some(t => t.totemIdx === k)) { mo.regrow[k] = 0; continue; } mo.regrow[k] += dt; if (mo.regrow[k] >= (mo.enraged ? 20 : 28)) { mo.regrow[k] = 0; this.pylon(m, mo, k); bossSay(mo, '*An obsidian pylon grinds up out of the floor!*'); } }
+      summonAt(mo, frac, [0.66, 0.33], () => bossSummon(m, mo, 'magma_golem', 2, 'RISE, CHILDREN OF THE FORGE-ROOT!'));
+      mo.eruptT -= dt;
+      if (mo.eruptT <= 0) { mo.eruptT = randf(4.5, 6) * (mo.enraged ? 0.7 : 1); for (let k = 0; k < (mo.enraged ? 5 : 3); k++) bossCast(m, mo, { x: P.x + (k ? randf(-120, 120) : 0), y: P.y + (k ? randf(-120, 120) : 0), r: 65, t: 1.3, mult: 1.9, type: 'fire', color: '#ff6a2a' }); }
+      mo.waveT -= dt;
+      if (mo.waveT <= 0) { mo.waveT = randf(9, 11) * (mo.enraged ? 0.7 : 1); bossCast(m, mo, { x: mo.x, y: mo.y, r: 170, t: 1.7, mult: 2.6, type: 'physical', color: '#c8a890' }); bossSay(mo, '*The Colossus raises both fists...*'); return; }
+      bossMelee(m, mo, dt, spd, pd, 'fire');
+    },
+  },
+});
+
 // ===== 07_npcs.js =====
 // ---------- townsfolk that live their own lives ----------
 // Each NPC is plain data + a schedule-driven state machine. Fields like
@@ -2600,7 +3017,7 @@ function genNpcQuest(n) {
   if (chance(0.25)) kind = pick(['gather', 'craft', 'fetch', 'slay']);
   const q = { kind, from: n.id };
   if (kind === 'slay') {
-    const d = (P.level - 1) / CFG.ZONE_LEVEL_PER_TILE + CFG.TOWN_RADIUS; const z = ZONES.find(zz => zz.maxD > d && zz.monsters.length) || ZONES[1];
+    const z = zoneForLevel113(P.level);
     q.mon = pick(z.monsters.filter(k => !MONSTERS[k].passive)) || 'rat'; q.need = randi(5, 9); q.have = 0; q.where = z.name; q.title = `Slay ${q.need} ${MONSTERS[q.mon].name}s`;
   } else {
     q.item = kind === 'gather' ? (gatherJobs[n.job] || pick(Object.values(gatherJobs))) : kind === 'craft' ? (craftJobs[n.job] || pick(Object.values(craftJobs)))
@@ -2848,7 +3265,7 @@ const _killMonsterBase = killMonster;
 killMonster = function (mo) { const raid = mo.raid && !mo.dead, mine = mo.lastHitBy === 'player'; _killMonsterBase(mo); if (!raid || !G.player) return; const P = G.player;
   if (mine) onRaidKill(mo); else if (P.map === 'world' && dist(mo.x, mo.y, P.x, P.y) < 12 * CFG.TILE) onRaidKill(mo, true); }; // v1.4: raiders the guards finish near you count for standing too
 // ---- the King's Lists (weekly tournament vs monsters, no PvP) ----
-function tourneyMonsters(lvl) { const d = (lvl - 1) / CFG.ZONE_LEVEL_PER_TILE + CFG.TOWN_RADIUS; const z = ZONES.find(zz => zz.maxD > d && zz.monsters && zz.monsters.length) || ZONES[1];
+function tourneyMonsters(lvl) { const z = zoneForLevel113(lvl);
   return z.monsters.filter(k => !MONSTERS[k].passive && !MONSTERS[k].boss && !MONSTERS[k].stationary); }
 function startTourney() {
   const P = G.player, R = royal(); if (P.gold < 25) return log('The entry fee is 25g.', 'warn'); P.gold -= 25; R.tourneyWeek = gameWeek();
@@ -3031,11 +3448,15 @@ function finishGather(c) {
     if (chance(CFG.GATHER_SURPRISE)) gatherSurprise(o);
   }
   o.charges--; sfx(o.kind === 'ore' ? 'mine' : o.kind === 'tree' ? 'chop' : o.kind === 'fish' ? 'fish' : 'pick');
-  if (o.charges <= 0) { o.respawn = CFG.NODE_RESPAWN_SEC * (1 + o.tier * 0.3); P.channel = null; log(`The ${o.name} is exhausted.`, 'dim'); }
+  if (o.charges <= 0) { o.respawn = CFG.NODE_RESPAWN_SEC * (1 + o.tier * 0.3); { const mm = curMap(); if (mm && mm._depl && !mm._depl.includes(o)) mm._depl.push(o); } P.channel = null; log(`The ${o.name} is exhausted.`, 'dim'); }
   else { const keep = o; P.channel = null; startGather(keep); } // keep gathering automatically
   UI.dirty = true;
 }
-function updateNodes(m, dt) { for (const o of m.objects) if (o.type === 'node' && o.charges <= 0) { o.respawn -= dt; if (o.respawn <= 0) o.charges = o.maxCharges; } }
+function updateNodes(m, dt) { // v1.13: only depleted nodes are walked (the big world has ~15k objects); checked 4x a second
+  m._nodeT = (m._nodeT || 0) + dt; if (m._nodeT < 0.25) return; const st = m._nodeT; m._nodeT = 0;
+  if (!m._depl || m._deplRef !== m.objects || m._deplLen !== m.objects.length || (m._deplScan = (m._deplScan || 0) + st) > 5) { m._deplRef = m.objects; m._deplLen = m.objects.length; m._deplScan = 0; m._depl = m.objects.filter(o => o.type === 'node' && o.charges <= 0); }
+  for (const o of m._depl) if (o.charges <= 0) { o.respawn -= st; if (o.respawn <= 0) o.charges = o.maxCharges; }
+  m._depl = m._depl.filter(o => o.charges <= 0); }
 
 // ---- crafting ----
 function recipeOutName(r) { return r.out.item ? ITEMS[r.out.item].name + (r.out.qty > 1 ? ' x' + r.out.qty : '') : (r.out.relic ? (r.out.royal ? '♛ Royal ' : '★ ') + RELIC_BY_ID[r.out.relic].prefix : materialName(r.out.equip, r.out.tier)) + ' ' + EQUIP_BASES[r.out.equip].name; }
@@ -3109,7 +3530,7 @@ function genTasks() {
   const P = G.player; const out = [];
   const learned = Object.keys(P.jobs); const ranks = j => Math.max(1, jobRank(P, j));
   const killTargets = Object.entries(MONSTERS).filter(([k, d]) => !d.boss && !d.crypt && !d.night);
-  const zoneForLevel = lvl => { const d = (lvl - 1) / CFG.ZONE_LEVEL_PER_TILE + CFG.TOWN_RADIUS; return ZONES.find(z => z.maxD > d) || ZONES[ZONES.length - 1]; };
+  const zoneForLevel = lvl => zoneForLevel113(lvl);
   for (let k = 0; k < 6; k++) {
     const r = rand();
     if (r < 0.34 || !learned.length) {
@@ -3777,7 +4198,7 @@ const TUT_STEPS = [
   { id: 'journal', title: 'The Journal', text: 'Press J for your Journal: your trades, favors, bounties, Royal Standing, guild ranks, contracts and world events.', done: s => s.sawJournal, next: true },
   { id: 'craft', title: 'Crafting', text: 'Stations (anvil, workbench, loom, stove, alembic) turn materials into gear, food and potions. You need the matching trade. Click one to see its recipes.', done: s => s.sawCraft, target: tutStationTarget, next: true },
   { id: 'sleep', title: 'Day, night and sleep', text: 'Days pass quickly. Nights are darker and monsters fiercer. Rest at the inn (10g) to sleep until morning; the game saves when you do.', done: s => s.slept, target: () => tutBuildingPos('inn'), next: true },
-  { id: 'home', title: 'A home of your own', text: 'When you have saved some gold, buy a cottage: look for the For Sale signs by three houses (by the square, on the castle road, by the water), or ask the Steward at the castle. A home gives you a bed (Well-Rested), storage, a garden, home crafting stations and a mailbox. A small weekly property tax goes to Treasurer Ilsabet Coyne (or set up Auto-Pay at the bank).', done: s => !!G.player.home, target: () => tutBuildingPos('lot_square'), next: true },
+  { id: 'home', title: 'A home of your own', text: 'When you have saved some gold, buy a cottage: look for the For Sale signs by the cottages for sale (by the square, on the castle road, by the water, and four more just outside the walls), or ask the Steward at the castle. A home gives you a bed (Well-Rested), storage, a garden, home crafting stations and a mailbox. A small weekly property tax goes to Treasurer Ilsabet Coyne (or set up Auto-Pay at the bank).', done: s => !!G.player.home, target: () => tutBuildingPos('lot_square'), next: true },
   { id: 'castle', title: 'Hearthvale Keep', text: 'North of town stands the royal castle. Help the Crown (favors, raids, the tournament) to earn Royal Standing and open more of it. Steward Mirabel Ashdown, just inside the gate, explains how.', done: s => s.steward, target: () => tutNpcPos(n => n.cid === 'steward'), next: true },
 ];
 function tutNpcPos(f) { const n = allNpcs().find(x => f(x) && !x.hidden && (x.map || 'world') === 'world'); return n ? { x: n.x, y: n.y } : null; }
@@ -3816,7 +4237,7 @@ const _restAtInnTut = restAtInn; restAtInn = function () { const s = tutState();
 
 // ===== 09d_housing.js =====
 // ============================================================
-// v1.6 PLAYER HOUSING: buy a home on one of three lots, furnish it, grow a garden,
+// v1.6 PLAYER HOUSING: buy a home on one of the lots (three in v1.6, seven since v1.13), furnish it, grow a garden,
 // craft at home stations, pay a small weekly property tax (Auto-Pay from the bank),
 // mailbox gifts & favors, visiting friends, trophy wall, and gentle night raids.
 // State lives on the player: P.home (null until you buy). Never takes items away.
@@ -4073,7 +4494,7 @@ Object.assign(UI, {
     const btns = mine ? [{ label: 'This is your home', disabled: true }] : P.home ? [{ label: 'Sell your current home first (House Ledger inside it)', disabled: true }] : [{ label: `🏠 Buy this Cottage (${fmt(L.price)}g)`, disabled: P.gold + P.bank.gold < L.price, fn: () => UI.choose('Buy this home?', `${esc(L.name)} for ${fmt(L.price)}g. Weekly tax ${tax}g.`, [{ label: 'Buy it', fn: () => buyHome(k) }], () => UI.lotInfo(k)) }];
     btns.push({ label: 'Close', fn: () => UI.close() }); this.dialog('Home for sale', body, btns); },
   homeOffers() { const body = Object.entries(HOME_LOTS).map(([k, L]) => `<div class="quest"><b>${esc(L.name)}</b> · ${esc(L.where)} · <b class="gold">${fmt(L.price)}g</b> · tax ${Math.max(5, Math.round(L.price * CFG.HOME_TAX_RATE))}g/week<br><span class="small">${coverageText(k)}</span></div>`).join('');
-    this.dialog('Homes for sale', `<div class="dlg-line">"Three cottages are for sale. Each has a For Sale sign by its door. Walk over, or I can draw up the deed right here."</div>${body}`, Object.keys(HOME_LOTS).map(k => ({ label: `About ${HOME_LOTS[k].name}`, fn: () => UI.lotInfo(k) })).concat([{ label: 'Close', fn: () => UI.close() }])); },
+    this.dialog('Homes for sale', `<div class="dlg-line">"${Object.keys(HOME_LOTS).length} cottages are for sale, inside the walls and just outside them. Each has a For Sale sign by its door. You can own one home at a time. Walk over, or I can draw up the deed right here."</div>${body}`, Object.keys(HOME_LOTS).map(k => ({ label: `About ${HOME_LOTS[k].name}`, fn: () => UI.lotInfo(k) })).concat([{ label: 'Close', fn: () => UI.close() }])); },
   homeMenu() { const P = G.player, h = P.home; if (!h) return; const L = HOME_LOTS[h.lot]; const rep = Math.ceil(h.damage * CFG.HOME_REPAIR_PER_PCT);
     const ups = Object.entries(HOME_UPGRADES).map(([k, u]) => ({ label: `${h[k] || (k === 'townhouse' && h.size === 'townhouse') ? '✓ ' : ''}${u.name} (${fmt(u.price)}g)`, sub: u.desc, disabled: !!(h[k] || (k === 'townhouse' && h.size === 'townhouse')) || (k === 'yard' && !h.garden) || P.gold + P.bank.gold < u.price, fn: () => buyHomeUpgrade(k) }));
     const body = `<div class="quest"><b>${esc(HOME_SIZE[h.size].name)} at ${esc(L.name)}</b><br>${taxLine()}<br><span class="small">${coverageText(h.lot, h)}</span><br><span class="small">Storage: ${homeChestSize(h)} slots · Furniture: ${homeFurnCount()} · Trophies: ${bossTrophies().length} · Garden plots: ${homePlotCount(h)}${h.damage ? ` · <span class="warn">Raid damage ${Math.round(h.damage)}%</span>` : ''}</span></div>`;
@@ -4842,7 +5263,8 @@ applySave = function (d, slot) {
   const P = G.player, w = G.maps.world;
   if (d.migratedFrom19 && P && w) {
     const stairX = w.cx + 19, stairY = w.cy + CASTLE.innerY + 1;
-    const sx = d.player && d.player.x !== undefined ? d.player.x : P.x, sy = d.player && d.player.y !== undefined ? d.player.y : P.y;
+    const pre = d.preMig113, sh113 = (w.cx - OLD_WORLD.c) * CFG.TILE; // pre-1.13 saves: use the spot in the old, smaller map, shifted to the new town centre
+    const sx = pre ? pre.x + sh113 : d.player && d.player.x !== undefined ? d.player.x : P.x, sy = pre ? pre.y + sh113 : d.player && d.player.y !== undefined ? d.player.y : P.y;
     const fromMap = (d.player && d.player.map) || P.map;
     let moved = fromMap === 'towerhall' || Math.hypot(sx / CFG.TILE - stairX, sy / CFG.TILE - stairY) < 2.5;
     if (fromMap === 'towerhall') { P.map = 'world'; if (G.maps) delete G.maps.towerhall; }
@@ -5182,11 +5604,114 @@ function stuckTick(dt) {
   P.stuckT = (P.stuckT || 0) + dt; if (P.stuckT > 0.2) unstickPlayer(false);
 }
 
+// ===== 09l_frontier_ui.js =====
+// ============================================================
+// v1.13 FRONTIER UI: fief plot info, region names and levels, a readable map for the bigger Vale
+// (opens zoomed on you, labels thin out when zoomed out, fief plots outlined), four more home lots near town.
+// ============================================================
+// ---- spatial buckets for the render list (the world has ~15k objects now) ----
+function objsInRect(m, x0, y0, x1, y1) {
+  if (m.objects.length < 600) return m.objects;
+  const B = 16; let ob = m._ob;
+  if (!ob || ob.ref !== m.objects || ob.len !== m.objects.length) { ob = m._ob = { ref: m.objects, len: m.objects.length, map: new Map(), out: [] };
+    for (const o of m.objects) { const k = (o.y >> 4) * 4096 + (o.x >> 4); let a = ob.map.get(k); if (!a) ob.map.set(k, a = []); a.push(o); } }
+  const out = ob.out; out.length = 0;
+  for (let by = Math.max(0, y0) >> 4; by <= (y1 >> 4); by++) for (let bx = Math.max(0, x0) >> 4; bx <= (x1 >> 4); bx++) { const a = ob.map.get(by * 4096 + bx); if (a) for (const o of a) out.push(o); }
+  return out;
+}
+// ---- fief plots ----
+function fiefById(id) { const w = G.maps.world; return w && (w.fiefs || []).find(f => f.id === id); }
+function fiefUnlockState() { const P = G.player, R = royal(); return { lvlOk: P.level >= CFG.FIEF_MIN_LEVEL, standOk: R.standing >= CFG.FIEF_MIN_STANDING, level: P.level, standing: R.standing }; }
+UI.fiefInfo = function (id) {
+  const f = fiefById(id); if (!f) return; const st = fiefUnlockState(), P = G.player, z = ZONES[ZONE_IDX[f.zone]];
+  if (!P.discovered[f.id]) { P.discovered[f.id] = true; }
+  const yes = ok => ok ? '<span style="color:#7f7">✓</span>' : '<span style="color:#f77">✗</span>';
+  const res = [f.water ? 'fresh water' : null, f.wood ? 'woodland' : null, f.stone ? 'stone' : null].filter(Boolean);
+  const tierNeed = standingTier(CFG.FIEF_MIN_STANDING);
+  const body = `<div class="quest"><b>${esc(f.name)}</b> · ${esc(f.sizeName)} fief plot (${f.w} × ${f.h} tiles)<br>${esc(z ? z.name : f.zone)}, level ${f.level} land · ${esc(dirFromTown(f.cx, f.cy))}<br>
+    <span class="small">Nearby: ${res.length ? res.join(', ') : 'open land (bring your own materials)'}</span></div>
+    <div class="dlg-line">Crown land, surveyed and staked by the Royal Surveyor. A noble may one day hold it as a fief.</div>
+    <div class="small"><b>Unlocks at:</b> level ${CFG.FIEF_MIN_LEVEL} ${yes(st.lvlOk)} (you: ${st.level}) and Royal Standing ${CFG.FIEF_MIN_STANDING}, "${esc(tierNeed)}" ${yes(st.standOk)} (you: ${Math.floor(st.standing)}).</div>
+    <div class="small gold" style="margin-top:6px">Coming soon: claim a fief, recruit townsfolk who owe you favors, pay for their labor and bring materials to build a keep and village here.</div>
+    <div class="small dim">One of ${(G.maps.world.fiefs || []).length} fief plots in the lands past level 20.</div>`;
+  this.dialog('Fief plot', body, [{ label: st.lvlOk && st.standOk ? 'Claim this fief (construction coming soon)' : 'Claim this fief (locked)', disabled: true }, { label: 'Close', fn: () => UI.close() }]);
+};
+Object.assign(INTERIOR_ACTIONS, { fiefpost: o => UI.fiefInfo(o.fief), fiefstake: o => UI.fiefInfo(o.fief) });
+// fief plots are big: discover them when you step onto them, not only near the centre
+const _checkDiscover113 = checkDiscover; checkDiscover = function () {
+  const P = G.player, m = curMap();
+  if (m && m.id === 'world' && m.fiefs) { const tx = P.x / CFG.TILE, ty = P.y / CFG.TILE; for (const f of m.fiefs) if (!P.discovered[f.id] && tx > f.x0 - 6 && tx < f.x0 + f.w + 6 && ty > f.y0 - 6 && ty < f.y0 + f.h + 6) { P.discovered[f.id] = true; log(`Discovered a fief plot: ${f.name} (${f.sizeName}, level ${f.level} land). Read the surveyor's post for details.`, 'gold'); addText(P.x, P.y - 50, 'Fief plot: ' + f.name, '#ffe680', 16); sfx('level'); } }
+  const before = G.lastZone; const r = _checkDiscover113.apply(this, arguments);
+  if (m && m.id === 'world' && G.lastZone !== before) { const z = ZONES.find(zz => zz.id === G.lastZone); P.zseen = P.zseen || {}; if (z) P.zseen[z.id] = 1; }
+  return r; };
+// "Entering X" shows the level range
+for (const z of ZONES) if (z.lv && z.id !== 'town' && !/\(levels/.test(z.name)) z.label = `${z.name} (levels ${z.lv[0] || 1}-${z.lv[1]})`;
+// ---- map: region labels, decluttered place names, fief outlines; opens zoomed on you ----
+const REGION_LABELS = [ // compass angle and level where each region's name is printed on the map
+  { id: 'meadow', ang: -150, lv: 4 }, { id: 'forest', ang: -30, lv: 10.5 }, { id: 'highlands', ang: 160, lv: 17 }, { id: 'taiga', ang: -110, lv: 25 }, { id: 'wastes', ang: 100, lv: 25 },
+  { id: 'duskwood', ang: 195, lv: 35 }, { id: 'dunes', ang: 25, lv: 35 }, { id: 'glacier', ang: -70, lv: 46 }, { id: 'cinder', ang: 120, lv: 46 }];
+function regionLabelPos(r) { const w = G.maps.world, [dx, dy] = posForLevel(r.ang, r.lv); return [w.town.x + dx, w.town.y + dy]; }
+function poiPriority(p) { if (p.castle) return 0; if (p.dungeon || p.lair) return 1; if (p.camp) return 2; if (p.fief) return 3; if (p.lake) return 5; return 4; }
+const _poiIcon113 = poiIcon; poiIcon = function (p) { if (p && p.camp) return '⛺'; if (p && p.fief) return '⚑'; return _poiIcon113(p); };
+const _poiColor113 = poiColor; poiColor = function (p) { if (p && p.camp) return '#ffb070'; if (p && p.fief) return '#ffe680'; return _poiColor113(p); };
+const _drawBigMap113 = drawBigMap;
+drawBigMap = function (cvs) {
+  const m = curMap(); if (m.id !== 'world') return _drawBigMap113(cvs);
+  const c = cvs.getContext('2d'), P = G.player, a = mapView(cvs), sc = a.sc, W = cvs.width, H = cvs.height;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#111'; c.fillRect(0, 0, W, H); c.save(); c.translate(-a.ox, -a.oy); c.imageSmoothingEnabled = false; c.drawImage(m.img, 0, 0, m.w * sc, m.h * sc);
+  const vis = (x, y, pad = 40) => x * sc - a.ox > -pad && x * sc - a.ox < W + pad && y * sc - a.oy > -pad && y * sc - a.oy < H + pad;
+  // fief plots: dashed outline (surveyed crown land is on every map); the name once you have found it
+  for (const f of m.fiefs || []) { if (!vis(f.cx, f.cy, 80)) continue; const found = P.discovered[f.id]; c.setLineDash(found ? [] : [3, 3]); c.lineWidth = found ? 2 : 1; c.strokeStyle = found ? 'rgba(255,230,128,0.95)' : 'rgba(255,230,128,0.55)';
+    const w = Math.max(4, f.w * sc), h = Math.max(3, f.h * sc); c.strokeRect(f.cx * sc - w / 2, f.cy * sc - h / 2, w, h); }
+  c.setLineDash([]); c.lineWidth = 1;
+  // region names (once you have set foot there), big and faint
+  P.zseen = P.zseen || {};
+  c.textAlign = 'center'; c.font = `italic bold ${Math.round(clamp(10 + sc * 3, 12, 22))}px serif`;
+  for (const r of REGION_LABELS) { if (!P.zseen[r.id]) continue; const [x, y] = regionLabelPos(r); if (!vis(x, y, 120)) continue; const z = ZONES[ZONE_IDX[r.id]]; const t = `${z.name} · ${z.lv[0] || 1}-${z.lv[1]}`;
+    c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.strokeText(t, x * sc, y * sc); c.fillStyle = 'rgba(255,245,220,0.85)'; c.fillText(t, x * sc, y * sc); }
+  // place names: most important first, skip any that would overlap (zoom in to see the rest)
+  const fs = Math.round(clamp(9 + sc * 1.2, 11, 14)); c.font = `bold ${fs}px sans-serif`; c.lineWidth = 3;
+  const placed = [], pois = Object.values(m.pois).filter(p => !p.town && (P.discovered[p.id] || p.castle)).sort((p, q) => poiPriority(p) - poiPriority(q));
+  for (const p of pois) { if (!vis(p.x, p.y)) continue; const x = p.x * sc, y = p.y * sc - 4, txt = poiIcon(p) + ' ' + p.name, tw = c.measureText(txt).width;
+    const box = [x - tw / 2 - 2, y - fs, x + tw / 2 + 2, y + 3]; const clash = placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+    if (clash) { c.fillStyle = poiColor(p); c.fillText(poiIcon(p), x, y); continue; }
+    placed.push(box); c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(txt, x, y); c.fillStyle = poiColor(p); c.fillText(txt, x, y); }
+  c.font = 'bold 13px sans-serif'; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText('Hearthvale', m.town.x * sc, m.town.y * sc - 30); c.fillStyle = '#fff'; c.fillText('Hearthvale', m.town.x * sc, m.town.y * sc - 30);
+  c.lineWidth = 1; drawEventMarks(c, null, true, sc); drawUserMarks(c, (x, y) => [x * sc, y * sc], true);
+  if (P.path && P.path.length) { c.strokeStyle = 'rgba(255,210,74,0.7)'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(P.x / CFG.TILE * sc, P.y / CFG.TILE * sc); for (const n of P.path) c.lineTo((n[0] + 0.5) * sc, (n[1] + 0.5) * sc); c.stroke(); c.setLineDash([]); }
+  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.arc(P.x / CFG.TILE * sc, P.y / CFG.TILE * sc, 5, 0, 7); c.fill(); c.stroke(); c.restore();
+  c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(4, H - 20, 210, 16); c.fillStyle = '#ddd'; c.font = '11px sans-serif'; c.textAlign = 'left';
+  const lv = Math.round(zoneLevelAt(m, P.x / CFG.TILE, P.y / CFG.TILE)); c.fillText(`Zoom ${a.v.z.toFixed(1)}× · here: level ${lv} land`, 8, H - 8);
+};
+// open the world map zoomed in around you (the whole Vale is one zoom-out away)
+const _uiMap113 = UI.map; UI.map = function () { const m = curMap(); if (m.id === 'world' && (!UI.mapView || UI.mapView.id !== 'world' || UI._mapFresh !== G.slot + ':' + G.started)) { UI.mapView = { id: 'world', z: 4, cx: G.player.x / CFG.TILE, cy: G.player.y / CFG.TILE }; UI._mapFresh = G.slot + ':' + G.started; } return _uiMap113.apply(this, arguments); };
+// hovering the map: fief plots and places, not only buildings
+const _mapHoverText113 = mapHoverText; mapHoverText = function (m, tx, ty, pad) {
+  const t = _mapHoverText113(m, tx, ty, pad); if (t || m.id !== 'world') return t; const P = G.player;
+  for (const f of m.fiefs || []) if (tx >= f.x0 - pad && tx <= f.x0 + f.w + pad && ty >= f.y0 - pad && ty <= f.y0 + f.h + pad) return P.discovered[f.id] ? `⚑ ${f.name} · ${f.sizeName} fief plot · level ${f.level} land` : '⚑ Fief plot (not yet visited)';
+  let best = null, bd = 4 + pad * 2; for (const p of Object.values(m.pois)) { if (p.town || !P.discovered[p.id]) continue; const d = Math.hypot(p.x - tx, p.y - ty); if (d < bd) { bd = d; best = p; } }
+  if (best) { const lv = Math.round(zoneLevelAt(m, best.x, best.y)); return `${poiIcon(best)} ${best.name} · level ${lv}`; }
+  return ''; };
+// ---- four more home lots just outside the walls (home ownership only; you can still own one home at a time) ----
+Object.assign(HOME_LOTS, {
+  eastgate:  { name: 'Eastgate Green', where: 'outside the east gate, north of the road', dx: 47, dy: -12, price: 1400, patrol: false, roof: '#8a4a3a' },
+  southfield:{ name: 'Southfield Croft', where: 'among the fields south of the walls', dx: -10, dy: 50, price: 1100, patrol: false, roof: '#a0703a' },
+  westbrook: { name: 'Westbrook Cottage', where: 'outside the west gate', dx: -50, dy: 12, price: 1000, patrol: false, roof: '#5a7a4a' },
+  orchard:   { name: 'Orchard Rise', where: 'on the rise south-east of town', dx: 30, dy: 50, price: 1300, patrol: false, roof: '#9a5a6a' },
+});
+// zone level shown in the HUD & tooltip comes from zoneLevelAt (unchanged)
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
 function packFog(f) { let s = ''; for (let i = 0; i < f.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (f[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); }
-function unpackFog(str, f) { const s = atob(str); for (let i = 0; i < s.length; i++) { const b = s.charCodeAt(i); for (let k = 0; k < 8; k++) if (i * 8 + k < f.length) f[i * 8 + k] = (b >> k) & 1; } }
+// v1.13: the fog is run-length encoded ("R1:" + base64 varints of alternating hidden/seen runs), so the 4x wider map still saves small
+function packFog(f) { const out = []; let cur = 0, run = 0; const put = n => { while (n >= 128) { out.push((n & 127) | 128); n = Math.floor(n / 128); } out.push(n); };
+  for (let i = 0; i < f.length; i++) { const v = f[i] ? 1 : 0; if (v === cur) run++; else { put(run); cur = v; run = 1; } } put(run);
+  let s = ''; for (let i = 0; i < out.length; i += 8192) s += String.fromCharCode.apply(null, out.slice(i, i + 8192)); return 'R1:' + btoa(s); }
+function unpackFogRLE(str, f) { const s = atob(str.slice(3)); let i = 0, pos = 0, cur = 0;
+  while (i < s.length && pos < f.length) { let n = 0, mul = 1, b; do { b = s.charCodeAt(i++); n += (b & 127) * mul; mul *= 128; } while (b & 128 && i < s.length); if (cur) f.fill(1, pos, Math.min(f.length, pos + n)); pos += n; cur ^= 1; } }
+function unpackFog(str, f) { if (!str) return; if (str.startsWith('R1:')) return unpackFogRLE(str, f); const s = atob(str); for (let i = 0; i < s.length; i++) { const b = s.charCodeAt(i); for (let k = 0; k < 8; k++) if (i * 8 + k < f.length) f[i * 8 + k] = (b >> k) & 1; } }
 function serialize() {
   const P = G.player; const w = G.maps.world;
   const p = JSON.parse(JSON.stringify(P, (k, v) => (k === 'path' || k === 'attackMove' || k === 'chasePath' || k === 'channel' || k === 'attackTarget' || k === 'interact' || k === 'dash' || k === 'st' || k === 'wpn') ? undefined : v));
@@ -5217,6 +5742,7 @@ function migrateSave(d) {
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
   if (older(v, '1.12.1')) { d.migratedFrom1121 = v; }
   if (older(v, '1.12.2')) { d.migratedFrom1122 = v; }
+  if (older(v, '1.13.0')) { d.migratedFrom113 = v; }
   if (older(v, '1.12.3')) { d.migratedFrom1123 = v; }
   if (older(v, '1.12.0')) { d.migratedFrom112 = v; }
   if (older(v, '1.11.1')) { d.migratedFrom1111 = v; }
@@ -5261,6 +5787,7 @@ function applySave(d, slot) {
   P.bank.items = (P.bank.items || []).concat(new Array(Math.max(0, CFG.BANK_SLOTS - (P.bank.items || []).length)).fill(null));
   while (P.inv.length < CFG.INV_SLOTS) P.inv.push(null);
   G.player = P; grantSpellImplicitsOnPlayer(P, !!d.migratedFrom1111); P.map = 'world'; recalc(P); royal();
+  if (d.migratedFrom113 && typeof migrateWorld113 === 'function') migrateWorld113(d, P); // v1.13: old 240x240 positions and fog -> the bigger Vale
   { const w = G.maps.world; if (inCastle(w, P.x, P.y, 3) || w.solidPx(P.x, P.y)) { P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; d.movedOut = true; } }
   G.time = d.time || 0; unpackFog(d.fog, G.maps.world.fog); rebuildMapImage(G.maps.world);
   for (const s of d.plots || []) { const pl = G.maps.world.plots[s.idx]; if (pl && s.crop) { pl.crop = s.crop; pl.plantedAt = G.time - s.age; pl.growDur = s.growDur; } }
@@ -5271,6 +5798,7 @@ function applySave(d, slot) {
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
+  if (d.migratedFrom113) log(`New in v1.13.0: the Frontier. The Vale is much bigger: the level 1-20 lands are about ten times larger and the lands past level 20 about twenty times, climbing smoothly to level 50 at the mountains on the rim. Five new regions (Frostpine Taiga, Duskwood, Sunscar Dunes, Rimeheart Glacier, Cinderfall Reach), five new bosses, the Obsidian Deep, frontier camps, new lakes, four new home lots near town, and ${(G.maps.world.fiefs || []).length} fief plots in the 20+ lands for the coming fief system. Your character, map markers, explored map and discovered places were moved to match the new map.${d.moved113 ? ' (Your old spot is now water or rock, so you were moved to open ground nearby.)' : ''}`, 'gold');
   if (d.migratedFrom1123) log('New in v1.12.3: a better-looking world. Houses, guild halls, the inn, the castle and the Mage Tower, trees, rocks, ore veins, herbs, water edges, furniture, work stations, wells, lamps and fences all have outlines, shading and more detail. Doors and resource nodes are as easy to spot as before, and gameplay is unchanged.', 'gold');
   if (d.migratedFrom1122) log('New in v1.12.2: better-looking creatures. Monsters, wildlife, bosses, your pet and your horse now have outlines, shading, and idle, walking, attack and hit animations. Champions wear a spiked crown, rare monsters show their modifier (flames, ice, drips, speed lines, stone plates), and bosses have an aura that turns red when enraged. Gameplay is unchanged.', 'gold');
   if (d.migratedFrom1121) log('New in v1.12.1: better-looking people. Your character and every townsperson now have outlines, shading, faces, hands and boots, and walk and idle animations. Armor, helmets, shields, tomes and weapons you wear show on your character, each class has its own look, and townsfolk differ in build, hair, skin shade and trade outfit. Gameplay is unchanged.', 'gold');
@@ -5305,6 +5833,65 @@ function addBackup(slot, json, why) { let d; try { d = JSON.parse(json); } catch
   for (let k = 0; k < 3; k++) { try { localStorage.setItem(BAK_KEY(slot), JSON.stringify(list)); return; } catch (e) { if (list.length <= 1) return; list.pop(); } } }
 function maybeBackup(slot, json) { const l = getBackups(slot); if (!l.length || Date.now() - l[0].at > CFG.BACKUP_EVERY_MIN * 60000) addBackup(slot, json, 'auto'); }
 function restoreBackup(slot, i) { const b = getBackups(slot)[i]; if (!b) return; const cur = localStorage.getItem(SAVE_KEY(slot)); if (cur && cur !== b.data) addBackup(slot, cur, 'before restore'); localStorage.setItem(SAVE_KEY(slot), b.data); loadGame(slot); log(`Restored slot ${slot} from the backup of ${new Date(b.at).toLocaleString()}.`, 'gold'); }
+
+// ===== 10b_migrate113.js =====
+// ============================================================
+// v1.13 save migration: saves from before the Frontier were made on the old 240x240 Vale (town centre 120,120).
+// The town and castle are unchanged, so anything in or near town just moves with the town (+360 tiles).
+// Out in the wilds, a spot keeps its compass direction and its level; near a place (lair, camp, lake...) it keeps
+// its offset from that place. The fog you uncovered is carried over the same way, plus every place you discovered.
+// ============================================================
+const OLD_WORLD = { w: 240, h: 240, c: 120 };
+function oldPlaceAnchors() { const out = [];
+  for (const [id, p] of Object.entries(POI_DEFS)) if (p.oldDx !== undefined) out.push({ id, ox: p.oldDx, oy: p.oldDy, nx: p.dx, ny: p.dy });
+  for (const L of LAKES) if (L.oldDx !== undefined) out.push({ id: L.id, ox: L.oldDx, oy: L.oldDy, nx: L.dx, ny: L.dy });
+  return out; }
+// old town-relative tile offset -> new town-relative tile offset
+function migrateRel113(dx, dy, anchors) {
+  if (inTownRel(dx, dy, 3) || inCastleRel(dx, dy, 3) || zoneDist(dx, dy) <= CFG.TOWN_RADIUS + 1) return [dx, dy];
+  let best = null, bd = 13; for (const a of anchors) { const d = Math.hypot(dx - a.ox, dy - a.oy); if (d < bd) { bd = d; best = a; } }
+  if (best) return [best.nx + (dx - best.ox), best.ny + (dy - best.oy)];
+  return posForLevel(Math.atan2(dy, dx) * 180 / Math.PI, oldLevelAtRel(dx, dy));
+}
+function migratePx113(px, py, anchors, w) {
+  const tx = px / CFG.TILE, ty = py / CFG.TILE, fx = tx - Math.floor(tx), fy = ty - Math.floor(ty);
+  const [ndx, ndy] = migrateRel113(Math.floor(tx) - OLD_WORLD.c, Math.floor(ty) - OLD_WORLD.c, anchors);
+  let x = (w.town.x + ndx + fx) * CFG.TILE, y = (w.town.y + ndy + fy) * CFG.TILE;
+  let snapped = false; if (w.solidPx(x, y)) { [x, y] = nearestOpenTile(w, x, y); snapped = true; }
+  return [x, y, snapped];
+}
+function migrateWorld113(d, P) {
+  const w = G.maps.world, anchors = oldPlaceAnchors(), shift = w.town.x - OLD_WORLD.c, rep = { moved: false };
+  // the player (and the spot you return to from an interior)
+  if (typeof P.x === 'number') { d.preMig113 = { x: P.x, y: P.y }; const [x, y, snapped] = migratePx113(P.x, P.y, anchors, w); if (snapped) { d.moved18 = true; d.moved113 = true; } rep.from = [Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE)]; P.x = x; P.y = y; rep.to = [Math.floor(x / CFG.TILE), Math.floor(y / CFG.TILE)]; rep.moved = true; }
+  if (P.retPos && typeof P.retPos.x === 'number') { const [x, y] = migratePx113(P.retPos.x, P.retPos.y, anchors, w); P.retPos = { x, y }; }
+  // map markers (tile coordinates)
+  for (const k of P.marks || []) { const [ndx, ndy] = migrateRel113(Math.round(k.x) - OLD_WORLD.c, Math.round(k.y) - OLD_WORLD.c, anchors); k.x = w.town.x + ndx; k.y = w.town.y + ndy; }
+  // guild world events: keep the ones in and around town (moved with the town); wild ones are dropped and will come again
+  if (Array.isArray(P.gev)) { const keep = [];
+    for (const e of P.gev) { const near = e.x === undefined || (Math.abs(e.x - OLD_WORLD.c) < 60 && Math.abs(e.y - OLD_WORLD.c) < 60);
+      if (!near || ['storm', 'nightbloom', 'cavein', 'deer'].includes(e.kind)) continue;
+      if (e.x !== undefined) { e.x += shift; e.y += shift; }
+      e.spots = (e.spots || []).map(s => { const t = s.slice(); t[0] += shift; t[1] += shift; return t; });
+      const fishy = e.kind === 'fish_school' || e.kind === 'icesnap';
+      if (e.spots.every(s => fishy ? w.tile(s[0], s[1]) === T.WATER : !w.solidAt(s[0], s[1]))) keep.push(e); }
+    rep.eventsDropped = P.gev.length - keep.length; P.gev = keep; if (rep.eventsDropped) P.gevNext = Math.min(P.gevNext || Infinity, (d.time || 0) + 0.3 * CFG.DAY_LENGTH_SEC); }
+  // Blightmarsh caches moved, so their "opened on day N" records no longer match: all caches start full
+  if (P.chests) for (const k of Object.keys(P.chests)) if (/^\d+,\d+$/.test(k)) delete P.chests[k];
+  // fog of war: old 240x240 bitset -> new map
+  const nf = new Uint8Array(w.w * w.h), of = new Uint8Array(OLD_WORLD.w * OLD_WORLD.h);
+  try { unpackFog(d.fog || '', of); } catch (e) { of.fill(0); }
+  const reveal = (cx, cy, r) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue; if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) nf[y * w.w + x] = 1; } };
+  let seen = 0;
+  for (let y = 0; y < OLD_WORLD.h; y++) for (let x = 0; x < OLD_WORLD.w; x++) { if (!of[y * OLD_WORLD.w + x]) continue; seen++;
+    const dx = x - OLD_WORLD.c, dy = y - OLD_WORLD.c;
+    if (inTownRel(dx, dy, 3) || inCastleRel(dx, dy, 3) || zoneDist(dx, dy) <= CFG.TOWN_RADIUS + 1) { nf[(y + shift) * w.w + x + shift] = 1; continue; }
+    const [ndx, ndy] = migrateRel113(dx, dy, anchors); reveal(w.town.x + ndx, w.town.y + ndy, 3); }
+  for (const id of Object.keys(P.discovered || {})) { const p = w.pois[id]; if (p) reveal(p.x, p.y, 12); }
+  if (rep.to) reveal(rep.to[0], rep.to[1], 12);
+  d.fog = packFog(nf); rep.fogSeen = seen;
+  d.migrate113 = rep; return rep;
+}
 
 // ===== 11_main.js =====
 // ---------- game state & main loop ----------
@@ -5466,7 +6053,7 @@ function checkDiscover() {
   const P = G.player, m = curMap(); if (m.id !== 'world') return;
   for (const p of Object.values(m.pois)) if (!P.discovered[p.id] && dist(p.x, p.y, P.x / CFG.TILE, P.y / CFG.TILE) < 9) { P.discovered[p.id] = true; log(`Discovered: ${p.name}!`, 'gold'); addText(P.x, P.y - 50, 'Discovered: ' + p.name, '#ffd24a', 16); sfx('level'); }
   for (const b of m.buildings) if (!b.house && !b.poi && !P.discovered[b.id] && dist(b.outX, b.outY, P.x / CFG.TILE, P.y / CFG.TILE) < 7) { P.discovered[b.id] = true; m.pois[b.id] = m.pois[b.id] || { id: b.id, x: b.outX, y: b.outY, name: b.name, town: true }; }
-  const z = m.zoneAt(P.x / CFG.TILE, P.y / CFG.TILE); if (z.id !== G.lastZone) { if (G.lastZone) log(`Entering ${z.name}${z.id === 'town' ? ' (safe)' : ''}.`, 'dim'); G.lastZone = z.id; UI.dirty = true; }
+  const z = m.zoneAt(P.x / CFG.TILE, P.y / CFG.TILE); if (z.id !== G.lastZone) { if (G.lastZone) log(`Entering ${z.label || z.name}${z.id === 'town' ? ' (safe)' : ''}.`, 'dim'); G.lastZone = z.id; UI.dirty = true; }
 }
 function updatePlayerMove(dt) {
   const P = G.player, m = curMap();
@@ -5617,7 +6204,7 @@ function render() {
   const list = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = m.tiles[m.idx(x, y)]; if (t === T.TREE || t === T.ROCK || t === T.PALISADE || t === T.SWALL || t === T.FENCE) list.push({ y: (y + 1) * TS, f: drawDeco, x, ty: y, t }); }
   for (const b of m.buildings) if (b.x + b.w >= x0 && b.x <= x1 && b.y + b.h >= y0 && b.y <= y1) list.push({ y: (b.y + b.h) * TS - 1, f: drawBuilding, b });
-  for (const o of m.objects) if (o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1 && o.type !== 'door') list.push({ y: (o.y + 1) * TS - 2 + (o.sortBias || 0), f: drawObj, o });
+  for (const o of objsInRect(m, x0, y0, x1, y1)) if (o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1 && o.type !== 'door') list.push({ y: (o.y + 1) * TS - 2 + (o.sortBias || 0), f: drawObj, o });
   for (const dr of m.drops) list.push({ y: dr.y - 20, f: drawDrop, dr });
   for (const mo of m.monsters) if (Math.abs(mo.x - P.x) < W && Math.abs(mo.y - P.y) < H) list.push({ y: mo.y, f: drawMonster, mo });
   for (const n of mapNpcs(m)) if (!n.hidden && Math.abs(n.x - P.x) < W && Math.abs(n.y - P.y) < H) list.push({ y: n.y, f: drawNpc, n });
@@ -6641,12 +7228,13 @@ function wGroundBase(m, x, y, t) {
   if (t === T.WALL) return wTone(wGrassCol(m, x, y), -0.1); if (t === T.PALISADE) return '#4e3e28'; if (t === T.SWALL) return '#6a655a';
   if (t === T.FENCE) return wGrassCol(m, x, y); return tileColor(m, x, y);
 }
+const WCH_PAD = 2;
 function wChunkGet(m, cx, cy) {
   let st = _wgc.get(m); const tv = m.tv | 0;
   if (!st || st.tv !== tv || st.w !== m.w) { st = { tv, w: m.w, ch: new Map() }; _wgc.set(m, st); }
   const key = cy * 4096 + cx; let c = st.ch.get(key);
   if (!c) {
-    const cnv = document.createElement('canvas'); cnv.width = cnv.height = WCH * CFG.TILE; const g = cnv.getContext('2d'), old = ctx; ctx = g; const dyn = [];
+    const cnv = document.createElement('canvas'); cnv.width = cnv.height = WCH * CFG.TILE + 2 * WCH_PAD; const g = cnv.getContext('2d'), old = ctx; ctx = g; const dyn = []; g.translate(WCH_PAD, WCH_PAD); // v1.13: a 2px margin so strokes at the chunk edge anti-alias exactly like anywhere else
     try { for (let ly = 0; ly < WCH; ly++) for (let lx = 0; lx < WCH; lx++) { const x = cx * WCH + lx, y = cy * WCH + ly; if (!m.in(x, y)) continue; wGroundTile(m, x, y, lx * CFG.TILE, ly * CFG.TILE); const t = m.tiles[m.idx(x, y)]; if (t === T.WATER || t === T.DEEP || t === T.LAVA) dyn.push(x, y, t, m.var[m.idx(x, y)]); } } finally { ctx = old; }
     c = { c: cnv, dyn, used: 0 }; st.ch.set(key, c);
   }
@@ -6655,7 +7243,7 @@ function wChunkGet(m, cx, cy) {
 function drawGround(m, x0, y0, x1, y1, now) {
   const TS = CFG.TILE, S = WCH * TS, cx0 = Math.floor(x0 / WCH), cx1 = Math.floor(x1 / WCH), cy0 = Math.floor(y0 / WCH), cy1 = Math.floor(y1 / WCH);
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-    const ch = wChunkGet(m, cx, cy); ctx.drawImage(ch.c, cx * S, cy * S);
+    const ch = wChunkGet(m, cx, cy); ctx.drawImage(ch.c, WCH_PAD, WCH_PAD, S, S, cx * S, cy * S, S, S);
     const d = ch.dyn;
     for (let k = 0; k < d.length; k += 4) { const x = d[k], y = d[k + 1]; if (x < x0 || x > x1 || y < y0 || y > y1) continue; wDynTile(x * TS, y * TS, d[k + 2], d[k + 3], x, y, now); }
   }
@@ -7241,6 +7829,163 @@ function drawDecor(o, px, py, now) {
   drawHomeDecor(o, px, py, now);
 }
 
+// ===== 12f_biomes.js =====
+// ============================================================
+// v1.13 FRONTIER ART: ground, trees and rocks for the five new regions, the rim crags, ice, fief plot stakes and posts,
+// and map colours. Same flat canvas style as 12d_world.js (outlines, two-tone shading, cached sprites, no images).
+// ============================================================
+const FRONTIER_ZONES = new Set(['taiga', 'duskwood', 'dunes', 'glacier', 'cinder']);
+// ---------------- ground ----------------
+const _wGroundTile113 = wGroundTile;
+wGroundTile = function (m, x, y, px, py) {
+  const i = m.idx(x, y), t = m.tiles[i], zk = ZONES[m.zone[i]].id;
+  if (t !== T.CRAG && t !== T.ICE && (!FRONTIER_ZONES.has(zk) || (t !== T.GRASS && t !== T.TREE && t !== T.ROCK))) return _wGroundTile113(m, x, y, px, py);
+  ctx.save(); ctx.beginPath(); ctx.rect(px, py, CFG.TILE, CFG.TILE); ctx.clip(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.lineWidth = 1; ctx.globalAlpha = 1; // keep every stroke inside its own tile, and never inherit line settings from the tile drawn before (chunks and direct drawing go in a different order)
+  try { if (t === T.CRAG) wCragTile(m, x, y, px, py); else if (t === T.ICE) wIceTile(m, x, y, px, py); else wFrontierGround(m, x, y, px, py, t, zk); } finally { ctx.restore(); }
+};
+function wFrontierGround(m, x, y, px, py, t, zk) {
+  const i = m.idx(x, y);
+  const TS = CFG.TILE, v = m.var[i], sd = wHs(x, y), base = wGroundBase(m, x, y, t);
+  ctx.fillStyle = base; ctx.fillRect(px, py, TS, TS);
+  const r = k => srnd(sd, k);
+  if (zk === 'taiga' || zk === 'glacier') { // snow / ice field: soft drifts, sparkles, a few dark twigs or cracks
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(px + 6 + r(1) * 20, py + 8 + r(2) * 16, 7 + r(3) * 6, 2.5 + r(4) * 2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(90,120,150,0.12)'; ctx.beginPath(); ctx.ellipse(px + 8 + r(5) * 16, py + 12 + r(6) * 14, 8, 2.2, 0, 0, 7); ctx.fill();
+    if (v < 40) { ctx.fillStyle = '#fff'; ctx.fillRect(px + (r(7) * 28 | 0), py + (r(8) * 28 | 0), 1, 1); ctx.fillRect(px + (r(9) * 28 | 0), py + (r(10) * 28 | 0), 1, 1); }
+    if (zk === 'taiga' && v < 18) { ctx.strokeStyle = 'rgba(70,50,30,0.6)'; ctx.lineWidth = 1; const tx = px + 6 + r(11) * 18, ty = py + 10 + r(12) * 14; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + 5, ty - 3); ctx.moveTo(tx + 3, ty - 1); ctx.lineTo(tx + 4, ty + 2); ctx.stroke(); }
+    if (zk === 'glacier' && v < 30) { ctx.strokeStyle = 'rgba(70,110,150,0.35)'; ctx.lineWidth = 1; const tx = px + 4 + r(13) * 20; ctx.beginPath(); ctx.moveTo(tx, py + 6); ctx.lineTo(tx + 5, py + 14); ctx.lineTo(tx + 2, py + 22); ctx.stroke(); }
+  } else if (zk === 'duskwood') { // dark moss, fallen leaves, glowing mushrooms
+    ctx.fillStyle = 'rgba(20,10,40,0.18)'; ctx.fillRect(px + (r(1) * 14 | 0), py + (r(2) * 14 | 0), 12 + (r(3) * 10 | 0), 9 + (r(4) * 8 | 0));
+    wGrassTufts(m, x, y, px, py, base, sd, 1 + (v % 2));
+    if (v < 26) { const lx = px + 4 + r(5) * 22, ly = py + 6 + r(6) * 20; ctx.fillStyle = v % 2 ? '#5a3a5a' : '#4a3a2a'; ctx.beginPath(); ctx.ellipse(lx, ly, 2.6, 1.4, r(7) * 3, 0, 7); ctx.fill(); }
+    if (v < 7) { const fx = px + 8 + r(8) * 16, fy = py + 14 + r(9) * 12; ctx.fillStyle = '#d8d0e0'; ctx.fillRect(fx + 1, fy, 1, 3); ctx.fillStyle = v % 2 ? '#b07aff' : '#7affd8'; ctx.beginPath(); ctx.ellipse(fx + 1.5, fy, 3, 1.8, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = 'rgba(200,160,255,0.25)'; ctx.beginPath(); ctx.arc(fx + 1.5, fy, 5, 0, 7); ctx.fill(); }
+  } else if (zk === 'dunes') { // rippled sand, pebbles, bleached bones now and then
+    ctx.strokeStyle = 'rgba(150,110,50,0.22)'; ctx.lineWidth = 1; for (let k = 0; k < 3; k++) { const ry = py + 6 + k * 9 + r(20 + k) * 4; ctx.beginPath(); ctx.moveTo(px, ry); ctx.quadraticCurveTo(px + 16, ry - 3, px + TS, ry); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,245,210,0.25)'; ctx.fillRect(px + (r(1) * 16 | 0), py + (r(2) * 24 | 0), 12, 1);
+    if (v < 6) { const bx = px + 8 + r(3) * 14, by = py + 16 + r(4) * 8; ctx.fillStyle = '#f0e8d8'; ctx.fillRect(bx, by, 7, 1.6); ctx.beginPath(); ctx.arc(bx, by + 0.8, 1.4, 0, 7); ctx.arc(bx + 7, by + 0.8, 1.4, 0, 7); ctx.fill(); }
+    else if (v < 20) { wEl(px + 6 + r(5) * 20, py + 8 + r(6) * 18, 1.8, 1.2, '#a88a5a'); }
+  } else if (zk === 'cinder') { // ash, glowing cracks, cinders
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(px + (r(1) * 14 | 0), py + (r(2) * 14 | 0), 12 + (r(3) * 10 | 0), 8 + (r(4) * 8 | 0));
+    if (v < 34) { ctx.strokeStyle = v < 12 ? 'rgba(255,110,30,0.75)' : 'rgba(20,10,8,0.6)'; ctx.lineWidth = 1; const cx = px + 4 + r(5) * 20, cy = py + 4 + r(6) * 18; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 4, cy + 5); ctx.lineTo(cx + 2, cy + 10); ctx.moveTo(cx + 4, cy + 5); ctx.lineTo(cx + 9, cy + 6); ctx.stroke(); }
+    if (v > 240) { ctx.fillStyle = '#ffb060'; ctx.fillRect(px + (r(7) * 28 | 0), py + (r(8) * 28 | 0), 1, 1); }
+  }
+  // soft edges against water / lava / ice
+  const N = [m.tile(x, y - 1), m.tile(x + 1, y), m.tile(x, y + 1), m.tile(x - 1, y)];
+  for (let s = 0; s < 4; s++) { const n = N[s]; if (n === T.WATER || n === T.DEEP || n === T.LAVA) { ctx.fillStyle = n === T.LAVA ? 'rgba(30,10,4,0.45)' : 'rgba(50,36,14,0.3)'; if (s === 0) ctx.fillRect(px, py, TS, 3); else if (s === 1) ctx.fillRect(px + TS - 3, py, 3, TS); else if (s === 2) ctx.fillRect(px, py + TS - 3, TS, 3); else ctx.fillRect(px, py, 3, TS); } }
+}
+function wIceTile(m, x, y, px, py) {
+  const TS = CFG.TILE, sd = wHs(x, y), v = m.var[m.idx(x, y)];
+  ctx.fillStyle = v % 3 === 0 ? '#c4e0f0' : v % 3 === 1 ? '#cce6f4' : '#bcdaec'; ctx.fillRect(px, py, TS, TS);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(px + (srnd(sd, 1) * 16 | 0), py + (srnd(sd, 2) * 24 | 0), 10, 1); ctx.fillRect(px + (srnd(sd, 3) * 20 | 0), py + (srnd(sd, 4) * 24 | 0), 6, 1);
+  if (v < 60) { ctx.strokeStyle = 'rgba(80,130,170,0.4)'; ctx.lineWidth = 1; const cx = px + 6 + srnd(sd, 5) * 18, cy = py + 6 + srnd(sd, 6) * 18; ctx.beginPath(); ctx.moveTo(cx - 6, cy - 2); ctx.lineTo(cx, cy); ctx.lineTo(cx + 5, cy + 6); ctx.moveTo(cx, cy); ctx.lineTo(cx + 2, cy - 7); ctx.stroke(); }
+  const N = [m.tile(x, y - 1), m.tile(x + 1, y), m.tile(x, y + 1), m.tile(x - 1, y)];
+  for (let s = 0; s < 4; s++) { const n = N[s]; if (n === T.ICE || n === T.WATER || n === T.DEEP) continue; ctx.fillStyle = 'rgba(255,255,255,0.55)'; if (s === 0) ctx.fillRect(px, py, TS, 2); else if (s === 1) ctx.fillRect(px + TS - 2, py, 2, TS); else if (s === 2) ctx.fillRect(px, py + TS - 2, TS, 2); else ctx.fillRect(px, py, 2, TS); }
+}
+function wCragTile(m, x, y, px, py) { // the impassable mountains at the edge of the world
+  const TS = CFG.TILE, sd = wHs(x, y), v = m.var[m.idx(x, y)], zk = ZONES[m.zone[m.idx(x, y)]].id;
+  const snowy = y < m.cy - 120 && (zk === 'glacier' || zk === 'taiga' || zk === 'highlands'), hot = zk === 'cinder';
+  const base = hot ? '#2e2624' : snowy ? '#6a7078' : zk === 'dunes' ? '#8a6a48' : '#55504a';
+  ctx.fillStyle = base; ctx.fillRect(px, py, TS, TS);
+  const pk = 6 + srnd(sd, 1) * 20, ph = 10 + srnd(sd, 2) * 14;
+  ctx.fillStyle = wTone(base, 0.18); ctx.beginPath(); ctx.moveTo(px + pk - 12, py + TS); ctx.lineTo(px + pk, py + TS - ph - 6); ctx.lineTo(px + pk + 2, py + TS); ctx.fill();
+  ctx.fillStyle = wTone(base, -0.22); ctx.beginPath(); ctx.moveTo(px + pk + 2, py + TS); ctx.lineTo(px + pk, py + TS - ph - 6); ctx.lineTo(px + pk + 13, py + TS); ctx.fill();
+  if (snowy || v < 50) { ctx.fillStyle = hot ? 'rgba(255,110,40,0.5)' : 'rgba(240,246,255,0.85)'; ctx.beginPath(); ctx.moveTo(px + pk - 3, py + TS - ph); ctx.lineTo(px + pk, py + TS - ph - 6); ctx.lineTo(px + pk + 4, py + TS - ph + 1); ctx.fill(); }
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(px + (srnd(sd, 3) * 20 | 0), py + (srnd(sd, 4) * 20 | 0), 8, 2);
+}
+// ---------------- trees and rocks ----------------
+function wSnowPine(a, ice) {
+  const col = ice ? (a % 2 ? '#5a8aa8' : '#6a9ab8') : (a % 2 ? '#1f4a36' : '#24543c'), sc = 0.9 + (a % 4) * 0.06, flip = (a >> 2) & 1, snow = 0.7 + ((a * 3) % 5) * 0.06;
+  ctx.save(); if (flip) { ctx.translate(32, 0); ctx.scale(-1, 1); }
+  wShadowE(16, 29, 12); wR(14, 22, 4, 9, ice ? '#5a6a7a' : '#4a2e18'); wR(16, 23, 2, 8, ice ? '#4a5868' : '#3a2412');
+  ctx.translate(16, 31); ctx.scale(1, sc); ctx.translate(-16, -31);
+  [[26, 13.5, 10], [17, 11, 0], [9, 8.5, -12]].forEach((t, i) => { const [b, hw, tip] = t, c = wTone(col, 0.08 * i - 0.12);
+    wPoly([16 - hw, b, 16, tip, 16 + hw, b], c); ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.moveTo(16, b); ctx.lineTo(16, tip); ctx.lineTo(16 + hw, b); ctx.fill();
+    ctx.fillStyle = ice ? `rgba(220,245,255,${snow})` : `rgba(248,252,255,${snow + 0.15})`; ctx.beginPath(); ctx.moveTo(16 - hw + 1, b - 1); ctx.lineTo(16, tip + 1); ctx.lineTo(16 + hw * (0.3 + snow * 0.5), b - 3); ctx.lineTo(16 + 2, b - 4); ctx.lineTo(16 - 3, b - 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.ellipse(16 - hw * 0.5, b - 1.5, 2.5 + (a % 3), 1.3, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = WOL; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(16 - hw, b); ctx.lineTo(16, tip); ctx.lineTo(16 + hw, b); ctx.stroke(); });
+  if (ice) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(10, 6, 2, 2); ctx.fillRect(21, 15, 2, 2); ctx.fillRect(14, -5, 2, 2); wCir(9 + (a % 3) * 3, 20, 1.6, 'rgba(190,240,255,0.9)'); }
+  ctx.restore();
+  wEl(10 + (a % 4) * 3, 30, 4, 1.4, 'rgba(255,255,255,0.8)');
+}
+function wDuskTree(a) { // twisted dark tree with violet leaves and hanging web
+  wOak('duskwood', a, false, wTone(a % 2 ? '#3a3462' : '#2e4a4a', ((a * 5) % 7 - 3) * 0.03));
+  ctx.strokeStyle = 'rgba(230,225,240,0.55)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(6, 14); ctx.lineTo(9, 22); ctx.lineTo(12, 14); ctx.moveTo(7.5, 18); ctx.lineTo(10.5, 18); ctx.stroke();
+  if (a & 1) { wCir(22, 26, 1.6, '#b07aff'); wCir(22, 26, 3.5, 'rgba(176,122,255,0.25)'); }
+}
+function wCactus(a) {
+  const col = ['#4a8a4a', '#558f4a', '#5a9a52', '#4a7f44'][a % 4], dk = wTone(col, -0.28), lt = wTone(col, 0.22), h = 18 + (a % 3) * 4;
+  wShadowE(16, 30, 9); wEl(10, 30, 3, 1.2, '#c8a870'); wEl(24, 30, 2.4, 1, '#a88a5a');
+  const arm = (x, y, w, hh) => { wRO(x, y, w, hh, col); ctx.fillStyle = lt; ctx.fillRect(x + 1, y + 1, 1, hh - 2); ctx.fillStyle = dk; ctx.fillRect(x + w - 2, y + 1, 1, hh - 2); wEl(x + w / 2, y, w / 2, 1.6, col, true); };
+  arm(13, 30 - h, 7, h); ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(16, 31 - h, 1, h - 2);
+  if (a & 2) { arm(5, 14, 5, 9); wRO(5, 20, 9, 4, col); } if (a & 4) { arm(23, 10, 5, 10); wRO(19, 17, 9, 4, col); }
+  ctx.fillStyle = 'rgba(255,255,230,0.75)'; for (let k = 0; k < 6; k++) ctx.fillRect(13 + (k % 3) * 3, 31 - h + 3 + k * 3, 1, 1);
+  if (a === 3 || a === 6 || a === 1) { wCir(16.5, 30 - h, 2.2, ['#e86aa8', '#ffd24a', '#ff8a5a'][a % 3], true); wCir(16.5, 30 - h, 0.8, '#fff6c0'); }
+}
+function wCharredTree(a) {
+  ctx.save(); if (a & 1) { ctx.translate(32, 0); ctx.scale(-1, 1); }
+  wShadowE(16, 29, 12); const tc = ['#241c1a', '#2c2220', '#1e1816', '#302624'][(a >> 1) & 3], h = (a >> 2) & 1 ? 3 : 0;
+  wEl(16, 30, 9, 2.4, 'rgba(60,50,46,0.55)'); // ash ring
+  wPoly([12, 31, 14, 22, 15, 8 + h, 18, 6 + h, 18, 22, 21, 31], tc); wR(15, 10 + h, 1, 14, '#3e3230'); wR(17, 14, 1, 10, 'rgba(0,0,0,0.3)');
+  const br = (a >> 1) & 1 ? [[16, 12, 6, 3], [17, 8, 25, 1], [16, 16, 7, 9], [18, 4, 12, -3]] : [[16, 13, 5, 6], [17, 9, 26, 4], [17, 17, 24, 12], [16, 6 + h, 19, -4]]; ctx.lineCap = 'round';
+  for (const [x1, y1, x2, y2] of br) { wLn(x1, y1, x2, y2, 3, WOL); wLn(x1, y1, x2, y2, 1.8, tc); }
+  ctx.lineCap = 'butt'; ctx.fillStyle = '#ff7a2a'; ctx.fillRect(16, 18, 1, 3); ctx.fillRect(15, 12 + h, 1, 2); if (a & 2) ctx.fillRect(20, 6, 1, 1);
+  ctx.fillStyle = '#ffc060'; if (a & 4) ctx.fillRect(16, 19, 1, 1); ctx.fillStyle = 'rgba(255,120,40,0.35)'; ctx.fillRect(14, 26, 5, 2);
+  ctx.restore();
+}
+function wRockTinted(base, a, top) {
+  const R = W_ROCKS[a & 3], flip = (a >> 2) & 1;
+  ctx.save(); if (flip) { ctx.translate(32, 0); ctx.scale(-1, 1); }
+  wShadowE(16, 30, 15); wPoly(R[0], base);
+  const P = R[0], n = P.length / 2; ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.moveTo(P[Math.floor(n / 2) * 2] + 2, P[Math.floor(n / 2) * 2 + 1]); for (let k = Math.floor(n / 2) + 1; k < n; k++) ctx.lineTo(P[k * 2], P[k * 2 + 1]); ctx.lineTo(P[0] + 14, P[1]); ctx.fill();
+  wPoly(R[1], top || wTone(base, 0.26), false); wPoly(R[0], 'rgba(0,0,0,0)');
+  ctx.restore();
+}
+function wFrontierRock(zk, a) {
+  if (zk === 'taiga') return wRockTinted('#767c84', a, 'rgba(246,250,255,0.95)');
+  if (zk === 'duskwood') { wRockTinted('#4a4858', a); ctx.fillStyle = 'rgba(90,140,90,0.6)'; ctx.fillRect(9, 14, 6, 2); return; }
+  if (zk === 'dunes') { wRockTinted('#b88a5a', a, '#d8aa74'); ctx.strokeStyle = 'rgba(110,70,30,0.4)'; ctx.beginPath(); ctx.moveTo(4, 24); ctx.lineTo(28, 24); ctx.moveTo(5, 19); ctx.lineTo(27, 19); ctx.stroke(); return; }
+  if (zk === 'glacier') { wRockTinted('#8ab8d8', a, 'rgba(235,248,255,0.9)'); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(10, 12, 2, 8); return; }
+  if (zk === 'cinder') { wRockTinted('#2a2228', a, '#463a42'); ctx.strokeStyle = 'rgba(255,110,30,0.85)'; ctx.beginPath(); ctx.moveTo(12, 16); ctx.lineTo(16, 22); ctx.lineTo(14, 28); ctx.stroke(); return; }
+}
+const _drawDeco113 = drawDeco;
+drawDeco = function (it, now) {
+  if (it.t !== T.TREE && it.t !== T.ROCK) return _drawDeco113(it, now);
+  const m = curMap(), i = m.idx(it.x, it.ty), zk = ZONES[m.zone[i]].id; if (!FRONTIER_ZONES.has(zk)) return _drawDeco113(it, now);
+  const TS = CFG.TILE, px = it.x * TS, py = it.ty * TS, v = m.var[i], a = v & 7, b = v >> 3;
+  if (it.t === T.TREE) {
+    const kind = zk === 'taiga' ? 'snowpine' : zk === 'duskwood' ? (b % 4 === 0 ? 'snowless' : 'dusk') : zk === 'dunes' ? (b % 5 === 0 ? 'dead' : 'cactus') : zk === 'glacier' ? 'icepine' : 'charred';
+    wBlit(wSpr('tree|' + zk + '|' + kind + '|' + a, 64, 96, 16, 60, () => { if (kind === 'snowpine') wSnowPine(a, false); else if (kind === 'icepine') wSnowPine(a, true); else if (kind === 'dusk') wDuskTree(a); else if (kind === 'snowless') wPine('forest', a); else if (kind === 'cactus') wCactus(a); else if (kind === 'dead') wDeadTree(a, false); else wCharredTree(a); }), px, py);
+  } else wBlit(wSpr('rock|' + zk + '|' + (v & 7), 48, 56, 8, 16, () => wFrontierRock(zk, v & 7)), px, py);
+};
+// ---------------- fief plot pieces ----------------
+Object.assign(WDEC, {
+  fiefstake(o, px, py) { wDS('fiefstake', px, py, () => { wShadowE(16, 30, 6); wRO(14, 8, 4, 22, '#7a5a34'); wR(15, 9, 1, 20, 'rgba(255,230,170,0.3)'); wPoly([13, 8, 16, 2, 19, 8], '#6a4a2a'); wPoly([18, 9, 28, 12, 18, 15], '#c03a2a'); wR(19, 11, 7, 1, 'rgba(255,255,255,0.3)'); }); },
+  fiefpost(o, px, py) { wDS('fiefpost', px, py, () => { wShadowE(16, 30, 9); wRO(14, 10, 4, 20, '#6a4a2a'); wR(15, 11, 1, 18, 'rgba(255,230,170,0.25)'); wRO(1, 0, 30, 13, '#e8dcb0'); wR(2, 1, 28, 1, '#fff'); ctx.fillStyle = '#2a4a8a'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('FIEF', 16, 6.5); ctx.fillStyle = '#7a2020'; ctx.fillText('LAND', 16, 12); wCir(28, 2, 3, '#ffd24a', true); }); },
+});
+// faint boundary line around fief plots in the world view (only near the player)
+function drawFiefBounds(now) {
+  const P = G.player, m = curMap(); if (!m || m.id !== 'world' || !m.fiefs) return; const TS = CFG.TILE, tx = P.x / TS, ty = P.y / TS;
+  ctx.save(); ctx.setLineDash([8, 6]);
+  for (const f of m.fiefs) { if (Math.abs(f.cx - tx) > 50 || Math.abs(f.cy - ty) > 40) continue; // dark edge + gold core: shows on snow, sand, ash and grass alike
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(50,30,10,0.45)'; ctx.strokeRect(f.x0 * TS + 4, f.y0 * TS + 4, f.w * TS - 8, f.h * TS - 8);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,215,110,0.85)'; ctx.strokeRect(f.x0 * TS + 4, f.y0 * TS + 4, f.w * TS - 8, f.h * TS - 8); }
+  ctx.setLineDash([]); ctx.restore();
+}
+const _drawGround113 = drawGround; drawGround = function (m, x0, y0, x1, y1, now) { _drawGround113(m, x0, y0, x1, y1, now); if (m.id === 'world') drawFiefBounds(now); };
+// ---------------- map colours ----------------
+const MAP_TREE_COL = { taiga: '#3a5a4a', duskwood: '#2a2a44', dunes: '#6a8a4a', glacier: '#7a9ab0', cinder: '#2a201c' };
+const MAP_ROCK_COL = { taiga: '#9aa0a8', duskwood: '#5a5868', dunes: '#a8805a', glacier: '#a8c8e0', cinder: '#1e181c' };
+setMapPixel = function (m, x, y) {
+  const i = m.idx(x, y), t = m.tiles[i], zk = ZONES[m.zone[i]].id; let c;
+  if (t === T.TREE) c = MAP_TREE_COL[zk] || '#2f5a28'; else if (t === T.ROCK) c = MAP_ROCK_COL[zk] || '#77736a'; else if (t === T.WALL) c = '#8a5a40';
+  else if (t === T.CRAG) c = zk === 'cinder' ? '#2a2220' : '#4e4a46'; else c = tileColor(m, x, y);
+  const o = m.objAt(x, y); if (o && o.type === 'node' && o.kind === 'ore') c = '#bbb';
+  const [r, g, b] = hexToRgb(c.startsWith('#') ? c : '#555555'); const k = i * 4; m.idata.data[k] = r; m.idata.data[k + 1] = g; m.idata.data[k + 2] = b; m.idata.data[k + 3] = 255;
+};
+// only push the changed part of the map image (the world image is 960x960 now)
+updateMapImage = function (m, cx, cy, r) { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (m.in(x, y) && m.fog[m.idx(x, y)]) setMapPixel(m, x, y);
+  const x0 = Math.max(0, cx - r), y0 = Math.max(0, cy - r); m.ictx.putImageData(m.idata, 0, 0, x0, y0, Math.min(m.w - x0, 2 * r + 1), Math.min(m.h - y0, 2 * r + 1)); };
+
 // ===== 13_audio.js =====
 // v1.10 audio: Art Buddy's CC0 pack, WebAudio after first gesture, settings, music/ambience/SFX.
 // sfx() is the single hook; this file replaces the placeholder beeps in 11_main.js.
@@ -7714,6 +8459,18 @@ document.addEventListener('mouseover', e => {
 
 loadAudioSettings();
 setInterval(() => { if (!G.started) { try { audioTick(0.25); } catch (e) {} } }, 250);
+
+// ===== 13y_frontier_perf.js =====
+// v1.13: ambient sound looks only at objects near you (the world has ~15k objects now)
+audioNearKind = function (pred, maxR) {
+  const P = G.player, m = typeof curMap === 'function' ? curMap() : null;
+  if (!P || !m || !m.objects) return 0;
+  const TS = CFG.TILE, px = P.x / TS, py = P.y / TS, R = Math.ceil(maxR) + 1;
+  let best = maxR + 1;
+  for (const o of objsInRect(m, Math.floor(px - R), Math.floor(py - R), Math.ceil(px + R), Math.ceil(py + R))) if (pred(o)) { const d = Math.hypot(o.x + 0.5 - px, o.y + 0.5 - py); if (d < best) best = d; }
+  if (best > maxR) return 0;
+  return Math.max(0, 1 - best / maxR);
+};
 
 // ===== 13z_audiopack.js =====
 // Generated by build.js from audio_src/*.ogg. Do not edit.
