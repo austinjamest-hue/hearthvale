@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.14.0',
+  VERSION: '1.14.1',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -762,7 +762,7 @@ function genEquip(base, ilvl, opts = {}) {
   const lv = opts.lean && ITEMS[opts.lean]; // v1.14 regional material: a small extra stat
   if (lv && lv.lean) { const k = lv.lean; let v = AFFIXES[k].roll(ilvl) * 0.6; v = v < 1 ? +v.toFixed(3) : Math.max(1, Math.round(v)); it.stats[k] = +((it.stats[k] || 0) + v).toFixed(3); it.lean = opts.lean; }
   it.maxDur = Math.round((40 + ilvl * 2) * (crafted ? 1.25 : 1)); it.dur = it.maxDur;
-  it.req = Math.max(1, ilvl - 3);
+  it.req = Math.min(CFG.MAX_LEVEL, Math.max(1, ilvl - 3)); // v1.14.1: level 50 can always wear the best gear
   // name
   const mat = (lv && lv.lean && lv.vmat) || materialName(base, tier);
   if (!crafted && it.rarity === 4) it.name = b.name + ' of ' + pick(LEGENDARY_NAMES);
@@ -977,8 +977,13 @@ function applyRelic(it, setId) {
   return it;
 }
 // what a finished recipe produces (used by crafting and the recipe preview)
+// v1.14.1: tier 5 crafted gear is item level 55-58 (by slot), but a Masterwork result (or a Superior one from a crafter at the
+// top trade rank) is tempered to item level 60, the same as the royal Ashforged set.
+Object.assign(CFG, { APEX_BASE_ILVL: 55, APEX_ILVL: 60 });
+function craftIlvl(r, q) { const il = r.out.ilvl; if (r.out.tier !== 5 || r.out.relic || il < CFG.APEX_BASE_ILVL || il >= CFG.APEX_ILVL) return il;
+  const rk = G.player && G.player.jobs[r.job] ? G.player.jobs[r.job].rank : 0; return q >= 3 || (q >= 2 && rk >= CFG.JOB_RANK_MAX) ? CFG.APEX_ILVL : il; }
 function craftEquipOut(r, q, lean) {
-  const it = genEquip(r.out.equip, r.out.ilvl, { quality: Math.max(q, r.out.minQ || 0), tier: r.out.tier, lean });
+  const it = genEquip(r.out.equip, craftIlvl(r, q), { quality: Math.max(q, r.out.minQ || 0), tier: r.out.tier, lean });
   return r.out.relic ? applyRelic(it, r.out.relic) : it;
 }
 // gear that suits each class (boss drops pick from here)
@@ -4137,9 +4142,10 @@ const HELP_HTML = `<table class="help">
 <p class="small"><b>Hearthvale Keep</b> (north of town): the outer bailey is open to all. Do favors for courtiers (look for ! marks) and see the Steward at her desk to earn an Inner Bailey Pass, then an audience with the King, then Freedom of the Keep. Your progress is under <b>Royal Standing</b> in the Journal (J). Tournament every Thornsday, feast every Sunday.</p><p class="small">Start: talk to the <b>Elder</b> in the town square for rumors, then explore. Class trainers and trade teachers are spread around the world. Death costs 20% of your carried gold and 10% gear durability — bank your gold and repair at the Smithy.</p><p class="small"><b>Bosses</b> (☠ on the map) each have a trick. Read signs, notes and townsfolk gossip, and hover a monster you have beaten to see what it resists. A beaten boss stays down for 3 in-game days, then returns stronger. Its trophy lets crafters make relic gear, the best gear for that level. <b>Favors:</b> townsfolk with a <b>!</b> over their head want help. Favors, gifts and daily chats raise friendship.</p>`;
 
 function craftPreview(r) { const ln = typeof leanPreview === 'function' ? leanPreview(r) : null, lo = craftEquipOut(r, 0, ln), hi = craftEquipOut(r, 3, ln); const qn = QUALITIES[lo.quality].name;
+  const apex = r.out.tier === 5 && !r.out.relic && r.out.ilvl >= CFG.APEX_BASE_ILVL && r.out.ilvl < CFG.APEX_ILVL ? `<div class="tt-dim" style="color:#ffcf4a">Masterwork (or Superior at trade rank ${CFG.JOB_RANK_MAX}) is tempered to item level ${CFG.APEX_ILVL}</div>` : '';
   const rel = r.out.relic ? `<div class="gold">Relic gear (${esc(MONSTERS[BOSSES[RELIC_BY_ID[r.out.relic].boss].mon].name)} trophy): always Fine or better, +12% power and a signature bonus</div>` : '';
-  if (lo.dmg) return `<div class="tt-big">${lo.dmg[0]}-${lo.dmg[1]} (${qn}) → ${hi.dmg[0]}-${hi.dmg[1]} (Masterwork) ${lo.dtype} damage</div>${rel}<div class="tt-dim">+1 to 4 random bonus stats by quality</div>`;
-  if (lo.def) return `<div class="tt-big">${lo.def} (${qn}) → ${hi.def} (Masterwork) Armor</div>${rel}<div class="tt-dim">+1 to 4 random bonus stats by quality</div>`;
+  if (lo.dmg) return `<div class="tt-big">${lo.dmg[0]}-${lo.dmg[1]} (${qn}) → ${hi.dmg[0]}-${hi.dmg[1]} (Masterwork) ${lo.dtype} damage</div>${rel}${apex}<div class="tt-dim">+1 to 4 random bonus stats by quality</div>`;
+  if (lo.def) return `<div class="tt-big">${lo.def} (${qn}) → ${hi.def} (Masterwork) Armor</div>${rel}${apex}<div class="tt-dim">+1 to 4 random bonus stats by quality</div>`;
   return rel + '<div class="tt-dim">2 to 5 random bonus stats by quality</div>'; }
 
 function statTooltip(P, k) {
@@ -5901,7 +5907,7 @@ Object.assign(HOME_LOTS, {
 // ===== 09m_fief.js =====
 // ---------- v1.14 PHASE B: your fief. Claim a plot, invite townsfolk, build a Manor Hall and a village ----------
 // State lives on the player (G.player.fief) so it saves with the character. World objects are rebuilt from it.
-Object.assign(CFG, { FIEF_CLAIM_GOLD: 2500, FIEF_MAX: 1, FIEF_WORKER_AFF: 30, FIEF_SETTLER_AFF: 60, FIEF_NEAR_TILES: 70, FIEF_TOWN_GUARDS_MIN: 3 });
+Object.assign(CFG, { FIEF_TAX: 5, FIEF_RENT: 10, FIEF_CLAIM_GOLD: 2500, FIEF_MAX: 1, FIEF_WORKER_AFF: 30, FIEF_SETTLER_AFF: 60, FIEF_NEAR_TILES: 70, FIEF_TOWN_GUARDS_MIN: 3 });
 defItem('stone_block', { name: 'Cut Stone', value: 6, color: '#b8b4a8', tier: 0, icon: 'bar', stack: 99, desc: 'Squared building stone. Fief construction uses it. Sold at the Market Hall; miners also chip some off ore veins, and a fief quarry cuts it.' });
 if (SHOPS.general && !SHOPS.general.stock.includes('stone_block')) SHOPS.general.stock.push('stone_block');
 // construction materials: anything in the family counts (lowest tiers are used first)
@@ -5976,7 +5982,7 @@ function fiefRecruit(n, role) { const why = fiefRecruitCheck(n, role); if (why) 
   F.people.push({ id: n.id, role, since: gameDay() }); n.atFief = role; n.fiefT = null; n.path = null; n.hidden = true;
   fiefLog(`${n.name} moved in as a ${role}.`); log(`${n.name} packs up and heads for ${F.name} as a ${role}${role === 'worker' ? ' (builds, then staffs your workshops)' : ' (pays rent once there are cottages)'}.`, 'gold');
   npcSay(n, role === 'worker' ? 'I\'ll bring my tools!' : 'A new home? Gladly!'); UI.dirty = true; return true; }
-function fiefDismiss(n) { const F = fief(); if (!F) return; F.people = F.people.filter(p => p.id !== n.id); n.atFief = null; n.hidden = false; n.path = null; n.act = null;
+function fiefDismiss(n) { const F = fief(); if (!F) return; const pp = F.people.find(p => p.id === n.id); if (pp && pp.gear) { if (!invFree(G.player.inv)) return log(`Make room in your bag first: ${n.name} hands back the ${pp.gear.name}.`, 'warn'); invAddEquip(G.player.inv, pp.gear); } F.people = F.people.filter(p => p.id !== n.id); n.atFief = null; n.hidden = false; n.path = null; n.act = null;
   if (n.home) { n.x = (n.home.outX + 0.5) * CFG.TILE; n.y = (n.home.outY + 0.5) * CFG.TILE; } F.dismissed[n.id] = gameDay(); fiefLog(`${n.name} moved back to town.`); log(`${n.name} moves back to Hearthvale.`, 'dim'); UI.dirty = true; }
 function fiefNpcButtons(n, btns) { const F = fief(); if (!F || !n || n.trainer || n.court || n.crown) return;
   if (n.atFief) { const other = n.atFief === 'worker' ? 'settler' : 'worker';
@@ -6049,9 +6055,11 @@ function fiefRates() { const F = fief(), r = { food: 0, eat: 0, gold: 0, items: 
   for (const b of on('farm')) r.food += 14 * (b.fine ? 1.4 : 1);
   const hall = fiefDone('hall')[0]; if (hall) r.food += 3; // the Hall's kitchen garden
   if (hall) { const cotCap = fiefDone('cottage').reduce((a, b) => a + 3 + (b.fine ? 1 : 0), 0); const housed = Math.min(settlers, cotCap);
-    let g = people * 4 * (1 + 0.25 * (hall.fine || 0)) + housed * 8; const mk = on('market')[0]; if (mk) g *= 1.3 + (mk.fine ? 0.15 : 0); r.gold = g * mult; r.housed = housed; if (settlers > housed) r.notes.push(`${settlers - housed} settler(s) have no cottage and pay no rent.`); }
+    const gathering = new Set(fiefPeople('settler').filter(q => q.task && gatherAvailable(q.task)).map(q => q.id)); const payers = Math.max(0, Math.min(settlers - gathering.size, cotCap)); const housedPay = Math.min(payers, cotCap);
+    let g = people * CFG.FIEF_TAX * (1 + 0.25 * (hall.fine || 0)) + housedPay * CFG.FIEF_RENT; const mk = on('market')[0]; if (mk) g *= 1.3 + (mk.fine ? 0.15 : 0); r.gold = g * mult; r.housed = housedPay; if (settlers > housed) r.notes.push(`${settlers - housed} settler(s) have no cottage and pay no rent.`); }
   for (const b of on('lumber')) { const id = fiefLocalItem('tree', b.fine); r.items[id] = (r.items[id] || 0) + 8 * (b.fine ? 1.25 : 1) * mult; }
   for (const b of on('quarry')) { r.items.stone_block = (r.items.stone_block || 0) + 6 * (b.fine ? 1.25 : 1) * mult; const id = fiefLocalItem('ore', b.fine); r.items[id] = (r.items[id] || 0) + 3 * (b.fine ? 1.25 : 1) * mult; }
+  fiefGatherRates(r, mult);
   const sm = on('smithy')[0]; if (sm) r.smelt = (sm.fine ? 8 : 4) * mult;
   if (people && !r.food) r.notes.push('No staffed farm: your people eat what is stored, then go hungry (output halves).');
   return r; }
@@ -6093,6 +6101,8 @@ function fiefNpcUpdate(n, dt) { const f = fiefPlot(), P = G.player, m = G.maps.w
   const s = fiefSpot(n, false); n.path = findPath(m, Math.floor(n.x / TS), Math.floor(n.y / TS), s[0], s[1], 1500) || null; n.waitT = randf(4, 10); n.act = 'work';
   if (chance(0.25)) npcSay(n, pick(fiefBuilding() && n.atFief === 'worker' ? ['Another beam up!', 'Hold that plank!', 'Mind the scaffold!', 'Nearly there.'] : ['Good soil here.', 'Fine day for it.', 'The hall looks grand.', 'I like it out here.']), 3); }
 function fiefSpot(n, first) { const f = fiefPlot(), F = fief(), D = k => FIEF_BLD[k]; const seed = ((seedOf(n.id) >>> 0) + (first ? 0 : Math.floor(G.time / 7))) >>> 0;
+  const pp = F.people.find(q => q.id === n.id); if (pp && pp.role === 'settler' && pp.task && gatherAvailable(pp.task)) { // out gathering: along the edge of the plot
+    const sd = seed % 4, a2 = (seed >> 2) % 1000, ex = 2 + (seed >> 4) % 2; return sd === 0 ? [f.x0 + 2 + a2 % (f.w - 4), f.y0 + ex] : sd === 1 ? [f.x0 + 2 + a2 % (f.w - 4), f.y0 + f.h - 1 - ex] : sd === 2 ? [f.x0 + ex, f.y0 + 2 + a2 % (f.h - 4)] : [f.x0 + f.w - 1 - ex, f.y0 + 2 + a2 % (f.h - 4)]; }
   const bld = fiefBuilding(), mine = F.blds.filter(b => b.done && !FIEF_BLD[b.kind].auto);
   let b = null; if (n.atFief === 'worker' && bld && !FIEF_BLD[bld.kind].auto) b = bld; else if (mine.length) b = mine[seed % mine.length];
   if (b) { const d = D(b.kind), side = seed % 3; return side === 0 ? [b.x + (seed % d.w), b.y + d.h] : side === 1 ? [b.x - 1, b.y + (seed % d.h)] : [b.x + d.w, b.y + ((seed >> 2) % d.h)]; }
@@ -6133,7 +6143,7 @@ UI.fiefInfo = function (id) {
 UI.fief = function (tab) {
   const F = fief(), P = G.player; if (!F) return log('You hold no fief yet. Find a staked fief plot past the level 20 lands and claim it (level 20, Royal Standing 60).', 'warn');
   this._fiefTab = tab || this._fiefTab || 'overview'; const f = fiefPlot(), r = fiefRates(), S = F.store, cap = fiefCap(), bld = fiefBuilding();
-  const tabs = [['overview', 'Overview'], ['build', 'Construction'], ['people', 'People'], ['stock', 'Stockpile']].map(([k, n]) => `<button data-ft="${k}" ${k === this._fiefTab ? 'class="sel" disabled' : ''}>${n}</button>`).join('');
+  const tabs = [['overview', 'Overview'], ['build', 'Construction'], ['people', 'People'], ['gather', 'Gathering'], ['stock', 'Stockpile']].map(([k, n]) => `<button data-ft="${k}" ${k === this._fiefTab ? 'class="sel" disabled' : ''}>${n}</button>`).join('');
   let html = `<div class="small dim">${esc(f.sizeName)} fief in ${esc(ZONES[ZONE_IDX[f.zone]].name)} · ${esc(dirFromTown(f.cx, f.cy))}. Claimed day ${F.claimDay + 1}. Press <b>F</b> to open this panel.</div><div style="margin:6px 0">${tabs}</div>`;
   const prog = b => { const D = FIEF_BLD[b.kind], p = b.prog / D.hours; return `${Math.floor(p * 100)}% · ${p < 0.4 ? 'foundations' : 'scaffolding'}${b.stalled ? ' · <span class="bad">stalled: needs ' + D.workers + ' workers</span>' : ` · ~${Math.max(0, D.hours - b.prog).toFixed(1)} h left`}`; };
   if (this._fiefTab === 'overview') {
@@ -6161,6 +6171,7 @@ UI.fief = function (tab) {
     const cands = G.npcs.filter(n => !n.atFief && (P.affinity[n.id] || 0) >= CFG.FIEF_WORKER_AFF && !fiefRecruitCheck(n, 'worker')).slice(0, 12);
     if (cands.length) html += `<h3>Friends who would come</h3>` + cands.map(n => `<div class="small">${esc(n.name)} (${JOBS[n.job] ? JOBS[n.job].name : n.job}, ${P.affinity[n.id]}) <button data-fr="${n.id}|worker">Invite as worker</button>${!fiefRecruitCheck(n, 'settler') ? ` <button data-fr="${n.id}|settler">as settler</button>` : ''}</div>`).join('');
     else html += '<div class="small dim">No townsfolk are close enough friends yet. Talk, do favors and give gifts in Hearthvale.</div>';
+  } else if (this._fiefTab === 'gather') { html += UI.fiefGatherHtml();
   } else {
     html += `<div class="small">Bring materials from your bag. Any kind counts: lower tiers go in first. Higher-tier regional materials (Adamant, Ebonwood, Sunsteel…) are used by the fine-finish upgrades, straight from your bag.</div>`;
     for (const [c, T] of Object.entries(FIEF_MATS)) { const inBag = fiefBagCount(c); html += `<div class="rec">${T.icon} <b>${esc(T.name)}</b>: ${F.stock[c] || 0} in the stockpile · ${inBag} in your bag <button data-fs="${c}|10" ${inBag ? '' : 'disabled'}>Deposit 10</button><button data-fs="${c}|999" ${inBag ? '' : 'disabled'}>Deposit all</button></div>`; }
@@ -6173,6 +6184,9 @@ UI.fief = function (tab) {
   root.querySelectorAll('[data-fd]').forEach(el => el.onclick = () => { const b = F.blds.find(x => x.k === +el.dataset.fd); if (b) UI.choose('Pull it down?', `The ${esc(FIEF_BLD[b.kind].name)} comes down. You get half the labor gold back; materials are lost.`, [{ label: 'Pull it down', danger: true, fn: () => { fiefDemolish(b); UI.fief(); } }], () => UI.fief()); });
   root.querySelectorAll('[data-fp]').forEach(el => el.onclick = () => { const n = fiefNpc(el.dataset.fp); if (n) fiefDismiss(n); UI.fief(); });
   root.querySelectorAll('[data-fr]').forEach(el => el.onclick = () => { const [id, role] = el.dataset.fr.split('|'); const n = fiefNpc(id); if (n) fiefRecruit(n, role); UI.fief(); });
+  root.querySelectorAll('[data-fgt]').forEach(el => el.onchange = () => { fiefSetTask(el.dataset.fgt, el.value); UI.fief(); });
+  root.querySelectorAll('[data-fge]').forEach(el => el.onchange = () => { if (el.value !== '') fiefGearEquip(el.dataset.fge, +el.value); UI.fief(); });
+  root.querySelectorAll('[data-fgu]').forEach(el => el.onclick = () => { fiefGearRemove(el.dataset.fgu); UI.fief(); });
   root.querySelectorAll('[data-fs]').forEach(el => el.onclick = () => { const [c, q] = el.dataset.fs.split('|'); fiefDeposit(c, +q); UI.fief(); });
 };
 // clicking a fief building
@@ -6208,6 +6222,72 @@ function drawFiefOnMap(c, sc) { const F = fief(); if (!F) return; for (const b o
   const f = fiefPlot(); if (f && fiefHas('palisade')) { c.strokeStyle = '#8a5a30'; c.lineWidth = Math.max(1, sc * 0.8); c.strokeRect(f.x0 * sc, f.y0 * sc, f.w * sc, f.h * sc); c.lineWidth = 1; } }
 const _mapHoverText114 = mapHoverText; mapHoverText = function (m, tx, ty, pad) { const F = fief(); if (F && m.id === 'world') for (const b of F.blds) { const D = FIEF_BLD[b.kind]; if (D.auto) continue; if (tx >= b.x - pad && tx <= b.x + D.w + pad && ty >= b.y - pad && ty <= b.y + D.h + pad) return `🏰 ${D.name}${b.done ? '' : ' (building)'} · ${F.name}`; }
   const t = _mapHoverText114.apply(this, arguments); if (F && t && t.includes(F.name)) return `🏰 ${F.name} · your fief · ${F.people.length} people, ${F.blds.filter(b => b.done).length} buildings`; return t; };
+
+// ===== 09n_fief_gather.js =====
+// ---------- v1.14.1: retainers (settlers) gather materials for the fief ----------
+// A settler can be sent to cut wood, mine, forage herbs, hunt or fish. The haul comes from the biome
+// around the plot (standard and regional variants, tier by tier), is scaled by tier, and lands in the
+// storehouse (capped like everything else there). One piece of gear per retainer sets the highest
+// material tier they can gather: no gear or tier 1-2 gear = basic materials (tier 0-2) only.
+const GATHER_TASKS = { wood: { name: 'Woodcutting', kind: 'tree', icon: '🪓' }, mine: { name: 'Mining', kind: 'ore', icon: '⛏' }, herb: { name: 'Foraging herbs', kind: 'herb', icon: '🌿' },
+  hunt: { name: 'Hunting and skinning', kind: 'hide', icon: '🏹' }, fish: { name: 'Fishing', kind: 'fish', icon: '🎣' } };
+const GATHER_BASE = { tree: [10, 9, 8, 6, 4, 3], ore: [8, 7, 6, 4, 3, 2], herb: [8, 7, 6, 4, 3, 2], hide: [5, 5, 4, 3, 2, 2], fish: [7, 6, 6, 4, 3, 2] }; // per retainer per day, by material tier
+const GATHER_GEAR_BONUS = 0.05; // +5% per gear tier
+const GATHER_BASIC_TIER = 2;    // what an ungeared (or tier 1-2) retainer can reach
+const GATHER_JOB_FIT = { tree: ['carpenter', 'laborer'], ore: ['blacksmith', 'laborer'], herb: ['herbalist', 'alchemist'], hide: ['tailor'], fish: ['cook'] };
+const HIDE_TIER = { meadow: 0, forest: 1, highlands: 2, taiga: 2, wastes: 3, duskwood: 4, dunes: 4, glacier: 5, cinder: 5 };
+const GATHER_PRE = { tree: 'log_', ore: 'ore_', herb: 'herb_', fish: 'fish_', hide: '' };
+function fiefPerson(id) { const F = fief(); return F ? F.people.find(p => p.id === id) : null; }
+function gearOk(it) { return !!(it && it.kind === 'equip' && EQUIP_BASES[it.base] && !EQUIP_BASES[it.base].jewel); }
+function gearTier(it) { return it ? Math.max(0, Math.min(5, it.tier || 0)) : -1; }
+function gatherCap(p) { return Math.max(GATHER_BASIC_TIER, gearTier(p && p.gear)); }
+function gatherAvailable(task) { const f = fiefPlot(); return !!GATHER_TASKS[task] && (task !== 'fish' || !!(f && f.water)); }
+// the tiers a plot's land offers for a kind: [[tier, share], ...]
+function gatherTiers(kind) { const f = fiefPlot(), z = f && ZONES[ZONE_IDX[f.zone]]; if (!f) return [];
+  if (kind === 'hide') return [[HIDE_TIER[f.zone] !== undefined ? HIDE_TIER[f.zone] : 2, 1]];
+  const arr = (z && z.nodes && z.nodes[kind]) || [2], top = Math.max(...arr), low = Math.min(...arr); return top === low ? [[top, 1]] : [[top, 0.6], [low, 0.4]]; }
+function gatherTopTier(task) { const t = gatherTiers(GATHER_TASKS[task].kind); return t.length ? Math.max(...t.map(x => x[0])) : 0; }
+// items for a material tier in this biome: regional kinds of the zone get a share each, the standard kind joins at half weight
+function gatherItems(kind, tier) { const f = fiefPlot(), list = (VARIANTS[kind] || [])[tier] || []; if (!list.length) return [];
+  const match = list.filter(v => v.zones.includes(f.zone)), out = [];
+  if (!match.length) out.push([list[0], 1]); else { for (const v of match) out.push([v, 1]); if (!match.includes(list[0])) out.push([list[0], 0.5]); }
+  const tot = out.reduce((a, x) => a + x[1], 0), res = [];
+  for (const [v, w] of out) { const id = kind === 'hide' ? v.key : GATHER_PRE[kind] + v.key; if (ITEMS[id]) res.push([id, w / tot]); } return res; }
+// one retainer's daily haul: { items: {id: qty}, cap, top, limited, bonus }
+function gatherYield(p, mult) { const F = fief(), n = fiefNpc(p.id), out = { items: {}, cap: 0, top: 0, limited: false, bonus: 1, ok: false };
+  if (!p || p.role !== 'settler' || !p.task || !gatherAvailable(p.task)) return out;
+  const T = GATHER_TASKS[p.task], cap = gatherCap(p); out.ok = true; out.cap = cap; out.top = gatherTopTier(p.task); out.limited = cap < out.top;
+  const gb = 1 + GATHER_GEAR_BONUS * Math.max(0, gearTier(p.gear)), fit = n && (GATHER_JOB_FIT[T.kind] || []).includes(n.job) ? 1.25 : 1; out.bonus = gb * fit; out.fit = fit > 1;
+  for (const [t, share] of gatherTiers(T.kind)) { const et = Math.min(t, cap); for (const [id, w] of gatherItems(T.kind, et)) out.items[id] = (out.items[id] || 0) + GATHER_BASE[T.kind][et] * share * w * out.bonus * (mult === undefined ? 1 : mult); }
+  if (p.task === 'mine') out.items.stone_block = (out.items.stone_block || 0) + 2 * out.bonus * (mult === undefined ? 1 : mult);
+  return out; }
+function fiefGatherRates(r, mult) { r.gath = []; const F = fief(); if (!F) return;
+  for (const p of F.people) { if (p.role !== 'settler' || !p.task) continue; const y = gatherYield(p, mult); if (!y.ok) continue; r.gath.push({ id: p.id, task: p.task, y });
+    for (const [id, q] of Object.entries(y.items)) r.items[id] = (r.items[id] || 0) + q; } }
+function fiefSetTask(id, task) { const p = fiefPerson(id); if (!p || p.role !== 'settler') return false; if (task && !gatherAvailable(task)) return false; p.task = task || null; UI.dirty = true; return true; }
+function fiefGearEquip(id, bagIdx) { const P = G.player, p = fiefPerson(id), it = P.inv[bagIdx]; if (!p || p.role !== 'settler') return false; if (!gearOk(it)) { log('That cannot be used as gathering gear. Pick armor or a weapon.', 'warn'); return false; }
+  const old = p.gear; P.inv[bagIdx] = null; p.gear = it; if (old) { if (!invAddEquip(P.inv, old)) { P.inv[bagIdx] = old; } }
+  const n = fiefNpc(id); log(`${n ? n.name : 'Your retainer'} takes the ${it.name} (tier ${gearTier(it)} gear: can gather tier ${gatherCap(p)} materials).`, 'gold'); UI.dirty = true; return true; }
+function fiefGearRemove(id) { const P = G.player, p = fiefPerson(id); if (!p || !p.gear) return false; if (!invFree(P.inv)) { log('Your bag is full.', 'warn'); return false; }
+  invAddEquip(P.inv, p.gear); delete p.gear; UI.dirty = true; return true; }
+function gatherNeedText(p) { const y = gatherYield(p); if (!y.ok) return ''; if (!y.limited) return `Gears up for tier ${y.top} here: full haul.`;
+  return `Needs tier ${y.top} gear to gather here (${p.gear ? 'has tier ' + gearTier(p.gear) : 'no gear'}): bringing back tier ${Math.min(y.cap, y.top)} materials for now.`; }
+function gatherLine(y) { const e = Object.entries(y.items).sort((a, b) => b[1] - a[1]); return e.map(([id, q]) => `${q.toFixed(1)} ${esc(ITEMS[id].name)}`).join(', ') || 'nothing'; }
+function gatherEligibleGear() { const P = G.player, out = []; P.inv.forEach((it, i) => { if (gearOk(it)) out.push([i, it]); }); return out.sort((a, b) => gearTier(a[1]) - gearTier(b[1]) || (a[1].ilvl || 0) - (b[1].ilvl || 0)).slice(0, 40); }
+UI.fiefGatherHtml = function () { const F = fief(), r = fiefRates(), S = F.store, setl = fiefPeople('settler'), gear = gatherEligibleGear();
+  const total = {}; for (const g of r.gath) for (const [id, q] of Object.entries(g.y.items)) total[id] = (total[id] || 0) + q;
+  const stored = Object.entries(S.items).filter(([, q]) => q >= 1);
+  let h = `<div class="small">Settlers who are not building or running a workshop can gather for the fief. Each brings its haul to the storehouse every day (${fiefHas('storehouse') ? 'the storehouse keeps ' + fiefStoreDays() + ' days of it' : 'with no storehouse they only hold about 2 days of it'}). It is slower than gathering yourself. <b>Gear sets how high they can go:</b> with no gear, or tier 1-2 gear, they only bring back basic (tier 0-2) materials. Tier 3, 4 and 5 materials need tier 3, 4 or 5 gear. Better gear also adds +${GATHER_GEAR_BONUS * 100}% per tier. Gathering settlers are too busy to pay rent. Gear stays on them until you take it off.</div>`;
+  h += `<div class="quest"><b>Daily haul:</b> ${Object.keys(total).length ? Object.entries(total).sort((a, b) => b[1] - a[1]).map(([id, q]) => `${q.toFixed(1)} ${esc(ITEMS[id].name)}`).join(', ') : 'nobody is gathering yet'}${r.hungry ? ' · <span class="bad">hungry: halved</span>' : ''}<br>
+    <b>Waiting in the storehouse:</b> <span class="gold">${Math.floor(S.gold)}g</span>${stored.map(([id, q]) => ` · ${Math.floor(q)}× ${esc(ITEMS[id].name)}`).join('')}<br><button data-fc="1" ${Math.floor(S.gold) || stored.length ? '' : 'disabled'}>Collect everything</button></div>`;
+  if (!setl.length) return h + '<div class="small dim">No settlers yet. Invite Close Friends (60 friendship) as settlers from the People tab.</div>';
+  for (const p of setl) { const n = fiefNpc(p.id); if (!n) continue; const y = gatherYield(p);
+    const opts = ['<option value="">Idle</option>'].concat(Object.entries(GATHER_TASKS).filter(([k]) => gatherAvailable(k)).map(([k, T]) => `<option value="${k}" ${p.task === k ? 'selected' : ''}>${T.icon} ${T.name}</option>`)).join('');
+    const gopts = `<option value="">${p.gear ? 'Swap gear…' : 'Equip gear from your bag…'}</option>` + gear.map(([i, it]) => `<option value="${i}">${esc(it.name)} · tier ${gearTier(it)} · ilvl ${it.ilvl}</option>`).join('');
+    h += `<div class="rec"><b>${esc(n.name)}</b> <span class="small dim">${esc(JOBS[n.job] ? JOBS[n.job].name : n.job)}</span> <select data-fgt="${p.id}">${opts}</select><br>
+      <span class="small">Gear: ${p.gear ? `<b>${esc(p.gear.name)}</b> (tier ${gearTier(p.gear)}, can gather tier ${gatherCap(p)}) <button data-fgu="${p.id}">Take gear off</button>` : '<span class="dim">none (basic materials only)</span>'} <select data-fge="${p.id}">${gopts}</select></span>
+      ${y.ok ? `<br><span class="small">Brings back per day: ${gatherLine(y)}${y.fit ? ' <span class="dim">(+25%: suits their trade)</span>' : ''}</span><br><span class="small ${y.limited ? 'bad' : ''}" style="${y.limited ? '' : 'color:#9fd7f5'}">${esc(gatherNeedText(p))}</span>` : (p.task ? '<br><span class="small bad">Nothing to gather here.</span>' : '')}</div>`; }
+  return h; };
 
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
@@ -6250,6 +6330,7 @@ function migrateSave(d) {
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
   if (older(v, '1.12.1')) { d.migratedFrom1121 = v; }
   if (older(v, '1.12.2')) { d.migratedFrom1122 = v; }
+  if (older(v, '1.14.1')) { d.migratedFrom1141 = v; for (const it of (p.inv || []).concat(Object.values(p.equip || {}), p.bank && p.bank.items || [])) if (it && it.kind === 'equip' && it.req > CFG.MAX_LEVEL) it.req = CFG.MAX_LEVEL; if (p.fief && p.fief.people) for (const q of p.fief.people) { if (q.gear && q.gear.req > CFG.MAX_LEVEL) q.gear.req = CFG.MAX_LEVEL; } } // v1.14.1: level-50 gear requirement, fief retainers
   if (older(v, '1.14.0')) { d.migratedFrom114 = v; if (p.fief && !p.fief.blds) delete p.fief; p.craftPick = p.craftPick || {}; } // v1.14: fiefs + regional materials (old item ids are the standard variants, unchanged)
   if (older(v, '1.13.0')) { d.migratedFrom113 = v; }
   if (older(v, '1.12.3')) { d.migratedFrom1123 = v; }
@@ -6307,6 +6388,7 @@ function applySave(d, slot) {
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
+  if (d.migratedFrom1141) log('New in v1.14.1: your fief settlers can now gather for you (press F, Gathering tab): woodcutting, mining, herbs, hunting and fishing, with regional materials from the land around your plot. Give them gear from your bag: it sets the highest material tier they can gather. A full village now earns about 250-300g a day. Tier 5 crafted gear that comes out Masterwork (or Superior at trade rank 50) is item level 60, and gear above item level 53 can now be worn at level 50.', 'gold');
   if (d.migratedFrom114) log('New in v1.14.0: fiefs and construction. At level 20 with Royal Standing 60 you can claim a staked fief plot (2,500g), invite townsfolk who are your Friends as workers or settlers, and build a Manor Hall and a village (press F). Every land now has its own regional ores, woods, herbs, fish and hides, each with its own bonus, and there are tier 4 and 5 materials and recipes for the level 30-50 lands. Your old materials are the standard kinds and still work.', 'gold');
   if (d.migratedFrom113) log(`New in v1.13.0: the Frontier. The Vale is much bigger: the level 1-20 lands are about ten times larger and the lands past level 20 about twenty times, climbing smoothly to level 50 at the mountains on the rim. Five new regions (Frostpine Taiga, Duskwood, Sunscar Dunes, Rimeheart Glacier, Cinderfall Reach), five new bosses, the Obsidian Deep, frontier camps, new lakes, four new home lots near town, and ${(G.maps.world.fiefs || []).length} fief plots in the 20+ lands for the coming fief system. Your character, map markers, explored map and discovered places were moved to match the new map.${d.moved113 ? ' (Your old spot is now water or rock, so you were moved to open ground nearby.)' : ''}`, 'gold');
   if (d.migratedFrom1123) log('New in v1.12.3: a better-looking world. Houses, guild halls, the inn, the castle and the Mage Tower, trees, rocks, ore veins, herbs, water edges, furniture, work stations, wells, lamps and fences all have outlines, shading and more detail. Doors and resource nodes are as easy to spot as before, and gameplay is unchanged.', 'gold');
