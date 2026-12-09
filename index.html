@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.13.0',
+  VERSION: '1.14.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -319,15 +319,18 @@ const TIERS = [
   { ilvl: 13, rank: 10, ore: 'iron',   wood: 'oak',   herb: 'sunpetal',   fish: 'trout',  plate: 'Iron', leather: 'Wolfhide', cloth: 'Silk', wpn: 'Iron' },
   { ilvl: 21, rank: 20, ore: 'silver', wood: 'ash',   herb: 'frostcap',   fish: 'pike',   plate: 'Silversteel', leather: 'Trollhide', cloth: 'Spellweave', wpn: 'Silversteel' },
   { ilvl: 30, rank: 30, ore: 'mithril',wood: 'elder', herb: 'nightbloom', fish: 'glowfin',plate: 'Mithril', leather: 'Drakescale', cloth: 'Shadowsilk', wpn: 'Mithril' },
+  // v1.14 tier 4-5 (Duskwood/Sunscar 30-40, Rimeheart/Cinderfall 40-50)
+  { ilvl: 43, rank: 38, ore: 'adamant', wood: 'ebonwood', herb: 'gloomcap', fish: 'duskcarp', plate: 'Adamant', leather: 'Chitin', cloth: 'Duskweave', wpn: 'Adamant' },
+  { ilvl: 55, rank: 44, ore: 'starsteel', wood: 'rimewood', herb: 'rimebloom', fish: 'frostjaw', plate: 'Starsteel', leather: 'Rimescale', cloth: 'Starweave', wpn: 'Starsteel' },
 ];
-const DROP_TIER_NAMES = ['Crude', 'Sturdy', 'Fine-forged', 'Ancient', 'Mythic'];
+const DROP_TIER_NAMES = ['Crude', 'Sturdy', 'Fine-forged', 'Ancient', 'Mythic', 'Starborn'];
 
 // ---- stackable items (materials, consumables, seeds) ----
 // value = base shop price in gold
 const ITEMS = {};
 function defItem(id, o) { ITEMS[id] = Object.assign({ id, stack: 99, value: 1, type: 'mat', color: '#ccc', tier: 0 }, o); }
-const ORE_COL = ['#c8773e', '#9aa0a8', '#d8dde6', '#7fd8d0'], WOOD_COL = ['#c9a36a', '#a8783e', '#d8c8a0', '#6e4c8a'];
-const HERB_COL = ['#7ccf5a', '#f2d34b', '#9fd7f5', '#b45fd0'], FISH_COL = ['#b8c4cc', '#d8906a', '#6f8f5a', '#5ff0e0'];
+const ORE_COL = ['#c8773e', '#9aa0a8', '#d8dde6', '#7fd8d0', '#5a6a8a', '#cfd8ff'], WOOD_COL = ['#c9a36a', '#a8783e', '#d8c8a0', '#6e4c8a', '#3a2e2a', '#bcd4e0'];
+const HERB_COL = ['#7ccf5a', '#f2d34b', '#9fd7f5', '#b45fd0', '#6a7a4a', '#d8f0ff'], FISH_COL = ['#b8c4cc', '#d8906a', '#6f8f5a', '#5ff0e0', '#5a4a6a', '#9ac8e8'];
 TIERS.forEach((t, i) => {
   const N = s => s[0].toUpperCase() + s.slice(1);
   defItem('ore_' + t.ore, { name: N(t.ore) + ' Ore', value: 3 + i * 6, color: ORE_COL[i], tier: i, desc: 'Mined from ' + t.ore + ' veins.' });
@@ -369,6 +372,9 @@ for (const [id, c] of Object.entries(CROPS)) {
   ['potion_mp1', 'Minor Mana Potion', 15, '#4070e0', { mana: 50 }],
   ['potion_mp2', 'Mana Potion', 45, '#3080ff', { mana: 140 }],
   ['potion_mp3', 'Greater Mana Potion', 120, '#60a0ff', { mana: 300 }],
+  ['potion_mp4', 'Superior Mana Potion', 260, '#90c0ff', { mana: 520 }],
+  ['potion_hp5', 'Dusk Healing Draught', 420, '#d06080', { heal: 1500 }], ['potion_mp5', 'Dusk Mana Draught', 420, '#7a70ff', { mana: 760 }],
+  ['potion_hp6', 'Rimeheart Healing Draught', 640, '#ffb0c0', { heal: 2100 }], ['potion_mp6', 'Rimeheart Mana Draught', 640, '#b0d8ff', { mana: 1000 }],
   ['oil_fire', 'Fire Oil', 30, '#ff8a3d', { buff: { id: 'oil_fire', dur: 120, addDmg: { fire: 0.5 } } }, 'Coats your weapon: attacks deal +50% bonus fire damage for 2 min.'],
   ['oil_frost', 'Frost Oil', 30, '#8fd3ff', { buff: { id: 'oil_frost', dur: 120, addDmg: { frost: 0.4 }, onHitSlow: 0.3 } }, 'Coats your weapon: +40% frost damage and slows for 2 min.'],
   ['holy_water', 'Holy Water', 25, '#ffe680', { holyNova: { mult: 2.5, radius: 120 }, buff: { id: 'blessed', dur: 60, addDmg: { holy: 0.25 } } }, 'Shatter to burst holy light around you, then +25% holy damage for 60s.'],
@@ -380,6 +386,8 @@ for (const [id, c] of Object.entries(CROPS)) {
   ['trout_stew', 'Trout & Carrot Stew', 24, '#c08050', { heal: 160, buff: { id: 'fed', dur: 400, regen: 4, stats: { vit: 5, int: 3 } } }, 'Well Fed: +4 HP/s, +5 Vit, +3 Int.'],
   ['pumpkin_pie', 'Pumpkin Pie', 45, '#f0a040', { heal: 300, buff: { id: 'fed', dur: 500, regen: 6, stats: { vit: 8, dex: 5 } } }, 'Well Fed: +6 HP/s, +8 Vit, +5 Dex.'],
   ['glowfin_feast', 'Glowfin Feast', 90, '#5ff0e0', { heal: 600, buff: { id: 'fed', dur: 600, regen: 10, stats: { str: 8, dex: 8, int: 8, vit: 8 } } }, 'Well Fed: +10 HP/s, +8 all stats for 10 min.'],
+  ['duskcarp_stew', 'Duskcarp Stew', 140, '#7a6a8a', { heal: 900, buff: { id: 'fed', dur: 600, regen: 14, stats: { str: 11, dex: 11, int: 11, vit: 11 } } }, 'Well Fed: +14 HP/s, +11 all stats for 10 min.'],
+  ['frostjaw_chowder', 'Frostjaw Chowder', 200, '#c8e0f0', { heal: 1300, buff: { id: 'fed', dur: 600, regen: 18, stats: { str: 14, dex: 14, int: 14, vit: 14 } } }, 'Well Fed: +18 HP/s, +14 all stats for 10 min.'],
 ].forEach(([id, name, value, color, use, desc]) => defItem(id, { name, value, color, type: 'consumable', use, icon: 'potion', stack: 20, desc: desc || '' }));
 
 // ---- equipment bases ----
@@ -546,6 +554,104 @@ const SHOPS = {
   inn: { name: 'The Hearth & Kettle', stock: ['bread', 'grilled_fish', 'potion_hp1'], gear: [] },
 };
 
+// ===== 02b_variants.js =====
+// ---------- v1.14 regional material variants ----------
+// Every tier of every gathering trade has 2-3 variants tied to a region. The first one is the
+// "standard" item (the old id, unchanged). Recipes accept any variant of a material group; a
+// regional variant adds a small extra stat ("lean") to crafted gear, or has its own dish/tonic.
+// [kind, tier, key, name, lean, zones, color, gear-name]
+const VARIANT_DEFS = [
+  // ore -> bars (smithing: weapons, plate, shields, jewelry)
+  ['ore', 0, 'copper', null, null, ['meadow']], ['ore', 0, 'tin', 'Tin', 'hp', ['forest'], '#b8b8a8', 'Tin'],
+  ['ore', 1, 'iron', null, null, ['forest']], ['ore', 1, 'coldiron', 'Cold Iron', 'def', ['highlands'], '#8aa4c0', 'Cold-Iron'],
+  ['ore', 2, 'silver', null, null, ['highlands']], ['ore', 2, 'rimesilver', 'Rimesilver', 'frostPct', ['taiga'], '#c8e8ff', 'Rimesilver'], ['ore', 2, 'blacksilver', 'Blacksilver', 'physPct', ['wastes'], '#6a6a7a', 'Blacksilver'],
+  ['ore', 3, 'mithril', null, null, ['wastes', 'taiga', 'dunes']], ['ore', 3, 'gloomsteel', 'Gloomsteel', 'aspd', ['duskwood'], '#6a5a9a', 'Gloomsteel'],
+  ['ore', 4, 'adamant', null, null, ['duskwood', 'glacier']], ['ore', 4, 'sunsteel', 'Sunsteel', 'crit', ['dunes', 'cinder'], '#f0c860', 'Sunsteel'],
+  ['ore', 5, 'starsteel', null, null, ['glacier']], ['ore', 5, 'emberite', 'Emberite', 'firePct', ['cinder'], '#ff7a3a', 'Emberite'],
+  // wood -> planks (carpentry: bows, staves, wands; handles)
+  ['tree', 0, 'pine', null, null, ['meadow']], ['tree', 0, 'birch', 'Birch', 'aspd', ['forest'], '#e8e0c8', 'Birchwood'],
+  ['tree', 1, 'oak', null, null, ['forest']], ['tree', 1, 'yew', 'Yew', 'crit', ['highlands'], '#8a5a3a', 'Yew'],
+  ['tree', 2, 'ash', null, null, ['highlands', 'wastes']], ['tree', 2, 'frostpine', 'Frostpine', 'frostPct', ['taiga'], '#a8c8b8', 'Frostpine'],
+  ['tree', 3, 'elder', null, null, ['wastes', 'taiga', 'dunes']], ['tree', 3, 'duskelm', 'Duskelm', 'mana', ['duskwood'], '#4a3a5a', 'Duskelm'],
+  ['tree', 4, 'ebonwood', null, null, ['duskwood', 'glacier']], ['tree', 4, 'palmheart', 'Palmheart', 'move', ['dunes', 'cinder'], '#d8b070', 'Palmheart'],
+  ['tree', 5, 'rimewood', null, null, ['glacier']], ['tree', 5, 'cinderbark', 'Cinderbark', 'firePct', ['cinder'], '#5a2a1a', 'Cinderbark'],
+  // herbs (alchemy; rings and amulets take the herb's lean; each regional herb has its own tonic)
+  ['herb', 0, 'meadowleaf', null, null, ['meadow']], ['herb', 0, 'thistle', 'Thistle', 'regen', ['forest'], '#b090d0'],
+  ['herb', 1, 'sunpetal', null, null, ['forest']], ['herb', 1, 'stoneroot', 'Stoneroot', 'def', ['highlands'], '#a89070'],
+  ['herb', 2, 'frostcap', null, null, ['highlands', 'taiga']], ['herb', 2, 'bloodmoss', 'Bloodmoss', 'physPct', ['wastes'], '#a03a3a'],
+  ['herb', 3, 'nightbloom', null, null, ['wastes', 'taiga', 'dunes']], ['herb', 3, 'duskthorn', 'Duskthorn', 'aspd', ['duskwood'], '#5a3a6a'],
+  ['herb', 4, 'gloomcap', null, null, ['duskwood', 'glacier']], ['herb', 4, 'sunbloom', 'Sunbloom', 'crit', ['dunes', 'cinder'], '#ffd040'],
+  ['herb', 5, 'rimebloom', null, null, ['glacier']], ['herb', 5, 'fireblossom', 'Fireblossom', 'firePct', ['cinder'], '#ff6a30'],
+  // fish (cooking; each regional fish has its own dish)
+  ['fish', 0, 'minnow', null, null, ['meadow']], ['fish', 0, 'perch', 'Perch', 'dex', ['forest'], '#a8b070'],
+  ['fish', 1, 'trout', null, null, ['forest']], ['fish', 1, 'char', 'Greyridge Char', 'str', ['highlands'], '#d07060'],
+  ['fish', 2, 'pike', null, null, ['highlands']], ['fish', 2, 'whitefish', 'Whitefish', 'vit', ['taiga'], '#e8eef0'],
+  ['fish', 3, 'glowfin', null, null, ['wastes', 'taiga', 'dunes']], ['fish', 3, 'eel', 'Mire Eel', null, ['marsh']], ['fish', 3, 'gloomgar', 'Gloomgar', 'int', ['duskwood'], '#4a5a7a'],
+  ['fish', 4, 'duskcarp', null, null, ['duskwood', 'glacier']], ['fish', 4, 'sunscale', 'Sunscale', 'dex', ['dunes', 'cinder'], '#e8b040'],
+  ['fish', 5, 'frostjaw', null, null, ['glacier']], ['fish', 5, 'magmafin', 'Magmafin', 'str', ['cinder'], '#e05a2a'],
+  // hides -> leather (tailoring: leather armor). std = the old monster drop; regional ones come from a
+  // hunter's bonus finds in that region, or from that region's beasts.
+  ['hide', 0, 'hide_boar', null, null, ['meadow']], ['hide', 0, 'pelt_hare', 'Hare Pelt', 'move', ['meadow'], '#c8b090', 'Harehide'],
+  ['hide', 1, 'pelt_wolf', null, null, ['forest']], ['hide', 1, 'pelt_lynx', 'Lynx Pelt', 'crit', ['forest'], '#c09a60', 'Lynxhide'],
+  ['hide', 2, 'hide_troll', null, null, ['highlands']], ['hide', 2, 'hide_ram', 'Ram Hide', 'def', ['highlands'], '#b0a080', 'Ramhide'], ['hide', 2, 'hide_yeti', 'Yeti Hide', 'frostPct', ['taiga'], '#eef2f4', 'Yetihide'],
+  ['hide', 3, 'scale_drake', null, null, ['wastes']], ['hide', 3, 'hide_mire', 'Mire Strider Hide', 'regen', ['wastes'], '#5a6a3a', 'Mirehide'],
+  ['hide', 4, 'chitin_dune', 'Dune Chitin', null, ['dunes'], '#c08a3a'], ['hide', 4, 'pelt_dusk', 'Dusk Pelt', 'crit', ['duskwood'], '#4a3e66', 'Duskhide'],
+  ['hide', 5, 'scale_frost', 'Frost Drake Scale', null, ['glacier'], '#78acd8'], ['hide', 5, 'scale_cinder', 'Cinder Drake Scale', 'firePct', ['cinder'], '#a8301c', 'Emberscale'],
+];
+const LEATHER_OF = { hide_boar: 'leather_rough', pelt_wolf: 'leather_wolf', hide_troll: 'leather_troll', scale_drake: 'leather_drake', chitin_dune: 'leather_chitin', scale_frost: 'leather_rime' };
+const VARIANTS = { ore: [[], [], [], [], [], []], tree: [[], [], [], [], [], []], herb: [[], [], [], [], [], []], fish: [[], [], [], [], [], []], hide: [[], [], [], [], [], []] };
+const MAT_GROUPS = {}; // std id -> [std, variant...]
+function grpOf(id) { const I = ITEMS[id]; return (I && I.group) || id; }
+function grpMembers(id) { return MAT_GROUPS[grpOf(id)] || [id]; }
+function invCountG(inv, id) { let n = 0; for (const v of grpMembers(id)) n += invCount(inv, v); return n; }
+(function () {
+  const vk = { ore: 'ore_', tree: 'log_', herb: 'herb_', fish: 'fish_' };
+  const add = (std, v) => { (MAT_GROUPS[std] = MAT_GROUPS[std] || [std]); if (v !== std && !MAT_GROUPS[std].includes(v)) MAT_GROUPS[std].push(v); ITEMS[v].group = std; };
+  for (const [kind, tier, key, name, lean, zones, col, vmat] of VARIANT_DEFS) {
+    const list = VARIANTS[kind][tier], std = list.length === 0; list.push({ key, name, lean, zones, col, vmat, std });
+    const s0 = list[0].key, val = (base, k) => Math.round(base * (std ? 1 : 1.1));
+    if (kind === 'hide') {
+      if (!ITEMS[key]) defItem(key, { name, tier, color: col, value: 4 + tier * 9, icon: 'mat', desc: 'A hide from the ' + zones.join('/') + ' region. Tailors turn it into leather.' });
+      const lid = LEATHER_OF[key] || 'leather_' + key.split('_')[1];
+      if (!ITEMS[lid]) defItem(lid, { name: (vmat ? vmat.replace(/hide|scale$/i, '') : name.split(' ')[0]) + (std ? ' Leather' : ' Leather'), color: col, tier, value: 7 + tier * 14, icon: 'bar', desc: 'Processed tailoring material.' });
+      ITEMS[key].hideTier = tier; LEATHER_OF[key] = lid;
+      if (!std) { ITEMS[key].lean = lean; ITEMS[key].vmat = vmat; ITEMS[lid].lean = lean; ITEMS[lid].vmat = vmat; add(s0, key); add(LEATHER_OF[s0], lid); }
+      ITEMS[lid].region = zones; ITEMS[key].region = zones; continue;
+    }
+    if (std) { for (const p of kind === 'ore' ? ['ore_', 'bar_'] : kind === 'tree' ? ['log_', 'plank_'] : [vk[kind]]) if (ITEMS[p + key]) ITEMS[p + key].region = zones; continue; }
+    const t = TIERS[tier], stdId = vk[kind] + s0;
+    if (kind === 'ore') {
+      defItem('ore_' + key, { name: name + ' Ore', value: val(3 + tier * 6), color: col, tier, desc: 'Mined in the ' + zones.join(' and ') + '. Smelt it into ' + name + ' bars.' });
+      defItem('bar_' + key, { name: name + ' Bar', value: val(8 + tier * 15), color: col, tier, icon: 'bar', desc: 'Smelted ' + name + '. Gear forged from it gains ' + AFFIXES[lean].name + '.' });
+      add('ore_' + s0, 'ore_' + key); add('bar_' + s0, 'bar_' + key); for (const p of ['ore_', 'bar_']) Object.assign(ITEMS[p + key], { lean, vmat, region: zones });
+    } else if (kind === 'tree') {
+      defItem('log_' + key, { name: name + ' Log', value: val(2 + tier * 5), color: col, tier, desc: 'Chopped in the ' + zones.join(' and ') + '.' });
+      defItem('plank_' + key, { name: name + ' Plank', value: val(6 + tier * 12), color: col, tier, icon: 'bar', desc: 'Sawn ' + name + '. Bows, staves and wands made from it gain ' + AFFIXES[lean].name + '.' });
+      add('log_' + s0, 'log_' + key); add('plank_' + s0, 'plank_' + key); for (const p of ['log_', 'plank_']) Object.assign(ITEMS[p + key], { lean, vmat, region: zones });
+    } else if (kind === 'herb') {
+      if (!ITEMS['herb_' + key]) defItem('herb_' + key, { name, value: val(3 + tier * 6), color: col, tier, icon: 'herb', desc: 'An alchemical herb from the ' + zones.join(' and ') + '. Rings and amulets made with it gain ' + AFFIXES[lean].name + '.' + (tier === 3 ? ' Only blooms at night.' : '') });
+      add(stdId, 'herb_' + key); Object.assign(ITEMS['herb_' + key], { lean, region: zones });
+    } else if (kind === 'fish') {
+      if (!ITEMS['fish_' + key]) defItem('fish_' + key, { name, value: val(3 + tier * 7), color: col, tier, icon: 'fish', desc: 'A fish from the ' + zones.join(' and ') + '.' + (tier === 3 ? ' Bites only at night.' : '') });
+      add(stdId, 'fish_' + key); Object.assign(ITEMS['fish_' + key], { dishStat: lean, region: zones });
+    }
+  }
+})();
+// v1.14 tier 4-5 monster materials (cloth and secondary parts)
+[['silk_dusk', 'Duskweaver Silk', 4, '#6a5a9a'], ['fang_dusk', 'Dusk Fang', 4, '#d8d0f0'], ['hex_charm', 'Hex Charm', 4, '#8a4ab0'], ['heart_gloom', 'Gloomheart', 4, '#3a5a3a'], ['feather_sun', 'Sun Feather', 4, '#ffd060'],
+ ['core_ice', 'Rime Core', 5, '#9ad8ff'], ['core_magma', 'Magma Core', 5, '#ff6a2a'], ['ash_sigil', 'Ash Sigil', 5, '#6a5a50'], ['mote_rime', 'Rime Mote', 5, '#d8f4ff']]
+  .forEach(([id, name, tier, color]) => defItem(id, { name, tier, color, value: 4 + tier * 9, icon: 'mat', desc: 'Taken from monsters. Used in crafting.' }));
+[['duskweave', 'Duskweave', '#5a4a8a', 4], ['starweave', 'Starweave', '#d8e8ff', 5]].forEach(([id, name, color, tier]) => defItem(id, { name, color, tier, value: 7 + tier * 14, icon: 'bar', desc: 'Processed tailoring material.' }));
+MAT_GROUPS.core_ice = ['core_ice', 'core_magma']; ITEMS.core_magma.group = 'core_ice';
+// tonics (regional herbs) and dishes (regional fish)
+const LEAN_STAT = { hp: 'vit', def: 'vit', regen: 'vit', frostPct: 'int', firePct: 'int', mana: 'int', physPct: 'str', crit: 'dex', aspd: 'dex', move: 'dex' };
+for (const k of ['herb', 'fish']) VARIANTS[k].forEach((list, tier) => list.forEach(v => {
+  if (v.std || !v.lean && k === 'herb') return; if (k === 'fish' && !v.lean) return;
+  const n = 4 + tier * 3;
+  if (k === 'herb') { const st = LEAN_STAT[v.lean]; defItem('tonic_' + v.key, { name: v.name + ' Tonic', value: 20 + tier * 30, color: v.col, type: 'consumable', icon: 'potion', stack: 20, use: { buff: { id: 'tonic', dur: 600, stats: { [st]: n + 2 }, regen: v.lean === 'regen' ? 2 + tier * 2 : 0 } }, desc: `+${n + 2} ${STAT_NAMES[st]}${v.lean === 'regen' ? ` and +${2 + tier * 2} HP/s` : ''} for 10 min. One tonic at a time.`, tier }); }
+  else defItem('dish_' + v.key, { name: v.name + ' Platter', value: 16 + tier * 30, color: v.col, type: 'consumable', icon: 'potion', stack: 20, use: { heal: 60 + tier * 220, buff: { id: 'fed', dur: 500, regen: 2 + tier * 3, stats: { [v.lean]: n * 2, vit: n } } }, desc: `Well Fed: +${2 + tier * 3} HP/s, +${n * 2} ${STAT_NAMES[v.lean]}, +${n} Vit for ~8 min.`, tier });
+}));
+
 // ===== 03_items.js =====
 // ---------- recipes (generated from tiers, data-driven) ----------
 const STATIONS = { forge: 'blacksmith', workbench: 'carpenter', loom: 'tailor', stove: 'cook', alembic: 'alchemist' };
@@ -553,21 +659,21 @@ const STATION_NAMES = { forge: 'Forge & Anvil', workbench: 'Workbench', loom: 'L
 const RECIPES = [];
 function defRecipe(o) { o.id = o.id || ('r' + RECIPES.length); o.time = o.time || 1.2; o.xp = o.xp || 8; RECIPES.push(o); }
 const SEC = {
-  smith: ['gel_slime', 'fang_wolf', 'core_golem', 'scale_drake'],
-  leather: ['tail_rat', 'badge_bandit', 'feather_harpy', 'scale_lurker'],
-  cloth: ['rag_goblin', 'bark_living', 'dust_bone', 'sigil_cultist'],
-  wood: ['gel_slime', 'bark_living', 'feather_harpy', 'ecto'],
+  smith: ['gel_slime', 'fang_wolf', 'core_golem', 'scale_drake', 'fang_dusk', 'core_ice'],
+  leather: ['tail_rat', 'badge_bandit', 'feather_harpy', 'scale_lurker', 'feather_sun', 'ember_shard'],
+  cloth: ['rag_goblin', 'bark_living', 'dust_bone', 'sigil_cultist', 'hex_charm', 'ash_sigil'],
+  wood: ['gel_slime', 'bark_living', 'feather_harpy', 'ecto', 'heart_gloom', 'mote_rime'],
 };
-const CLOTH_IDS = ['linen', 'silk', 'spellweave', 'shadowsilk'], LEATHER_IDS = ['leather_rough', 'leather_wolf', 'leather_troll', 'leather_drake'];
+const CLOTH_IDS = ['linen', 'silk', 'spellweave', 'shadowsilk', 'duskweave', 'starweave'], LEATHER_IDS = ['leather_rough', 'leather_wolf', 'leather_troll', 'leather_drake', 'leather_chitin', 'leather_rime'];
 TIERS.forEach((t, i) => {
   const xpT = 1 + i * 1.2;
   // processing
-  defRecipe({ job: 'blacksmith', station: 'forge', rank: t.rank, inputs: [['ore_' + t.ore, 2]], out: { item: 'bar_' + t.ore, qty: 1 }, xp: 5 * xpT, time: 0.8 });
-  defRecipe({ job: 'carpenter', station: 'workbench', rank: t.rank, inputs: [['log_' + t.wood, 2]], out: { item: 'plank_' + t.wood, qty: 1 }, xp: 5 * xpT, time: 0.8 });
-  const clothIn = [[['crop_flax', 3]], [['silk_spider', 3]], [['silk', 2], ['feather_harpy', 1]], [['silk', 2], ['ecto', 1]]][i];
-  defRecipe({ job: 'tailor', station: 'loom', rank: t.rank, inputs: clothIn, out: { item: CLOTH_IDS[i], qty: 1 }, xp: 5 * xpT, time: 0.8 });
-  const leatherIn = [[['hide_boar', 2]], [['pelt_wolf', 2]], [['hide_troll', 2]], [['scale_drake', 2]]][i];
-  defRecipe({ job: 'tailor', station: 'loom', rank: t.rank, inputs: leatherIn, out: { item: LEATHER_IDS[i], qty: 1 }, xp: 5 * xpT, time: 0.8 });
+  defRecipe({ job: 'blacksmith', station: 'forge', rank: t.rank, inputs: [['ore_' + t.ore, 2]], out: { item: 'bar_' + t.ore, qty: 1 }, xp: 5 * xpT, time: 0.8, exact: true });
+  defRecipe({ job: 'carpenter', station: 'workbench', rank: t.rank, inputs: [['log_' + t.wood, 2]], out: { item: 'plank_' + t.wood, qty: 1 }, xp: 5 * xpT, time: 0.8, exact: true });
+  const clothIn = [[['crop_flax', 3]], [['silk_spider', 3]], [['silk', 2], ['feather_harpy', 1]], [['silk', 2], ['ecto', 1]], [['silk_dusk', 3]], [['duskweave', 2], ['mote_rime', 1]]][i];
+  defRecipe({ job: 'tailor', station: 'loom', rank: t.rank, inputs: clothIn, out: { item: CLOTH_IDS[i], qty: 1 }, xp: 5 * xpT, time: 0.8, exact: true });
+  const leatherIn = [[['hide_boar', 2]], [['pelt_wolf', 2]], [['hide_troll', 2]], [['scale_drake', 2]], [['chitin_dune', 2]], [['scale_frost', 2]]][i];
+  defRecipe({ job: 'tailor', station: 'loom', rank: t.rank, inputs: leatherIn, out: { item: LEATHER_IDS[i], qty: 1 }, xp: 5 * xpT, time: 0.8, exact: true });
   // equipment: [base, main qty, rank offset]
   const bar = 'bar_' + t.ore, plank = 'plank_' + t.wood;
   [['dagger', 3, 0], ['sword', 4, 1], ['mace', 4, 2], ['spear', 4, 2], ['axe', 5, 3], ['polearm', 5, 3], ['greatsword', 6, 4], ['shield', 4, 2], ['plate_hands', 2, 1], ['plate_feet', 3, 2], ['plate_head', 3, 3], ['plate_legs', 5, 4], ['plate_chest', 6, 5], ['ring', 2, 6], ['amulet', 3, 7]]
@@ -591,22 +697,25 @@ TIERS.forEach((t, i) => {
   ['potion_hp2', 10, [['herb_sunpetal', 2], ['herb_meadowleaf', 1]], 2], ['potion_mp2', 12, [['herb_sunpetal', 2], ['bark_living', 1]], 2],
   ['oil_frost', 15, [['herb_sunpetal', 2], ['fish_trout', 1]], 1], ['elixir_might', 18, [['herb_sunpetal', 2], ['meat_raw', 2], ['fang_wolf', 1]], 1], ['elixir_mind', 18, [['herb_sunpetal', 2], ['silk_spider', 2], ['gel_slime', 1]], 1],
   ['potion_hp3', 20, [['herb_frostcap', 2], ['herb_sunpetal', 1]], 2], ['potion_mp3', 22, [['herb_frostcap', 2], ['feather_harpy', 1]], 2],
-  ['potion_hp4', 30, [['herb_nightbloom', 2], ['herb_frostcap', 1]], 2],
+  ['potion_hp4', 30, [['herb_nightbloom', 2], ['herb_frostcap', 1]], 2], ['potion_mp4', 32, [['herb_nightbloom', 2], ['ecto', 1]], 2],
+  ['potion_hp5', 38, [['herb_gloomcap', 2], ['herb_nightbloom', 1]], 2], ['potion_mp5', 40, [['herb_gloomcap', 2], ['silk_dusk', 1]], 2],
+  ['potion_hp6', 44, [['herb_rimebloom', 2], ['herb_gloomcap', 1]], 2], ['potion_mp6', 46, [['herb_rimebloom', 2], ['mote_rime', 1]], 2],
 ].forEach(([id, r, inputs, q]) => defRecipe({ job: 'alchemist', station: 'alembic', rank: r, inputs, out: { item: id, qty: q }, xp: 8 + r * 1.1 }));
 [ // cooking
   ['bread', 1, [['crop_wheat', 3]], 2], ['grilled_fish', 1, [['fish_minnow', 1]], 1], ['hunters_roast', 6, [['meat_raw', 2], ['crop_carrot', 1]], 1],
   ['trout_stew', 12, [['fish_trout', 1], ['crop_carrot', 2]], 2], ['pumpkin_pie', 18, [['crop_pumpkin', 1], ['crop_wheat', 2]], 2], ['glowfin_feast', 30, [['fish_glowfin', 1], ['crop_moonmelon', 1], ['meat_raw', 2]], 1],
+  ['duskcarp_stew', 38, [['fish_duskcarp', 1], ['crop_pumpkin', 1], ['meat_raw', 2]], 1], ['frostjaw_chowder', 44, [['fish_frostjaw', 1], ['crop_moonmelon', 1], ['crop_carrot', 2]], 1],
 ].forEach(([id, r, inputs, q]) => defRecipe({ job: 'cook', station: 'stove', rank: r, inputs, out: { item: id, qty: q }, xp: 7 + r * 1.1 }));
 
 // ---------- equipment generation ----------
-function tierForIlvl(ilvl) { return ilvl >= 30 ? 3 : ilvl >= 21 ? 2 : ilvl >= 13 ? 1 : 0; }
+function tierForIlvl(ilvl) { return ilvl >= 55 ? 5 : ilvl >= 43 ? 4 : ilvl >= 30 ? 3 : ilvl >= 21 ? 2 : ilvl >= 13 ? 1 : 0; }
 function materialName(base, tier) {
   const b = EQUIP_BASES[base], T = TIERS[tier];
   if (b.weight === 'leather') return T.leather.replace('Rough Leather', 'Leather');
   if (b.weight === 'cloth') return T.cloth;
   if (b.weight === 'plate') return T.plate;
-  if (base === 'bow' || base === 'crossbow' || base === 'staff' || base === 'wand') return ['Pine', 'Oak', 'Ashwood', 'Elderwood'][tier];
-  if (base === 'tome') return ['Linen-bound', 'Silken', 'Spellwoven', 'Shadowbound'][tier];
+  if (base === 'bow' || base === 'crossbow' || base === 'staff' || base === 'wand') return ['Pine', 'Oak', 'Ashwood', 'Elderwood', 'Ebonwood', 'Rimewood'][tier];
+  if (base === 'tome') return ['Linen-bound', 'Silken', 'Spellwoven', 'Shadowbound', 'Duskbound', 'Starbound'][tier];
   return T.wpn;
 }
 function rollAffixes(n, ilvl, mult, exclude = []) {
@@ -650,10 +759,12 @@ function genEquip(base, ilvl, opts = {}) {
   const aff = rollAffixes(nAff, ilvl, m, exclude);
   for (const [k, v] of Object.entries(aff)) it.stats[k] = +((it.stats[k] || 0) + v).toFixed(3);
   it.affixKeys = Object.keys(aff);
+  const lv = opts.lean && ITEMS[opts.lean]; // v1.14 regional material: a small extra stat
+  if (lv && lv.lean) { const k = lv.lean; let v = AFFIXES[k].roll(ilvl) * 0.6; v = v < 1 ? +v.toFixed(3) : Math.max(1, Math.round(v)); it.stats[k] = +((it.stats[k] || 0) + v).toFixed(3); it.lean = opts.lean; }
   it.maxDur = Math.round((40 + ilvl * 2) * (crafted ? 1.25 : 1)); it.dur = it.maxDur;
   it.req = Math.max(1, ilvl - 3);
   // name
-  const mat = materialName(base, tier);
+  const mat = (lv && lv.lean && lv.vmat) || materialName(base, tier);
   if (!crafted && it.rarity === 4) it.name = b.name + ' of ' + pick(LEGENDARY_NAMES);
   else if (b.jewel) it.name = (crafted ? mat + ' ' : (DROP_TIER_NAMES[tier] + ' ')) + b.name + (it.affixKeys[0] ? ' of ' + AFFIXES[it.affixKeys[0]].name : '');
   else it.name = mat + ' ' + b.name + (!crafted && it.affixKeys[0] ? ' of ' + AFFIXES[it.affixKeys[0]].name : '');
@@ -838,10 +949,10 @@ const RELIC_SETS = [
   { id: 'rot', boss: 'rotmother', prefix: 'Blightward', trophy: 'heart_rotmother', ilvl: 37, tier: 3, rank: 34, essence: 2, sig: 'vit', extra: 'vine_rot', marsh: true },
   // v1.13 frontier relics (tier-3 materials, higher item level; ranks stay within the rank-50 cap)
   { id: 'rimeking', boss: 'hrimgar', prefix: 'Rimeking', trophy: 'mane_hrimgar', ilvl: 41, tier: 3, rank: 36, essence: 2, sig: 'frostPct', sig2: 'hp', extra: 'hide_troll' },
-  { id: 'duskwoven', boss: 'nyxara', prefix: 'Duskwoven', trophy: 'gland_nyxara', ilvl: 45, tier: 3, rank: 39, essence: 2, sig: 'crit', sig2: 'aspd', extra: 'silk_spider' },
-  { id: 'sunscarred', boss: 'khepra', prefix: 'Sunscarred', trophy: 'carapace_khepra', ilvl: 48, tier: 3, rank: 42, essence: 3, sig: 'def', sig2: 'physPct', extra: 'scale_lurker' },
-  { id: 'rimescale', boss: 'vorthrax', prefix: 'Rimescale', trophy: 'heart_vorthrax', ilvl: 52, tier: 3, rank: 45, essence: 3, sig: 'frostPct', sig2: 'int', extra: 'scale_drake' },
-  { id: 'ashforged', boss: 'azgorath', prefix: 'Ashforged', trophy: 'core_azgorath', ilvl: 56, tier: 3, rank: 48, essence: 4, sig: 'firePct', sig2: 'str', extra: 'ember_shard' },
+  { id: 'duskwoven', boss: 'nyxara', prefix: 'Duskwoven', trophy: 'gland_nyxara', ilvl: 45, tier: 4, rank: 39, essence: 2, sig: 'crit', sig2: 'aspd', extra: 'silk_dusk' },
+  { id: 'sunscarred', boss: 'khepra', prefix: 'Sunscarred', trophy: 'carapace_khepra', ilvl: 48, tier: 4, rank: 42, essence: 3, sig: 'def', sig2: 'physPct', extra: 'feather_sun' },
+  { id: 'rimescale', boss: 'vorthrax', prefix: 'Rimescale', trophy: 'heart_vorthrax', ilvl: 52, tier: 5, rank: 45, essence: 3, sig: 'frostPct', sig2: 'int', extra: 'scale_frost' },
+  { id: 'ashforged', boss: 'azgorath', prefix: 'Ashforged', trophy: 'core_azgorath', ilvl: 56, tier: 5, rank: 48, essence: 4, sig: 'firePct', sig2: 'str', extra: 'ember_shard' },
 ];
 const RELIC_BY_ID = {}; RELIC_SETS.forEach(s => RELIC_BY_ID[s.id] = s);
 RELIC_SETS.forEach(s => {
@@ -866,8 +977,8 @@ function applyRelic(it, setId) {
   return it;
 }
 // what a finished recipe produces (used by crafting and the recipe preview)
-function craftEquipOut(r, q) {
-  const it = genEquip(r.out.equip, r.out.ilvl, { quality: Math.max(q, r.out.minQ || 0), tier: r.out.tier });
+function craftEquipOut(r, q, lean) {
+  const it = genEquip(r.out.equip, r.out.ilvl, { quality: Math.max(q, r.out.minQ || 0), tier: r.out.tier, lean });
   return r.out.relic ? applyRelic(it, r.out.relic) : it;
 }
 // gear that suits each class (boss drops pick from here)
@@ -946,7 +1057,7 @@ const LORE_BOOKS = [
 function applyRoyal(it) { it.royal = true; if (it.dmg) it.dmg = it.dmg.map(v => Math.round(v * 1.1)); if (it.def) it.def = Math.round(it.def * 1.1);
   const s = RELIC_BY_ID[it.relic]; if (s) it.name = it.name.replace(s.prefix, 'Royal ' + s.prefix); it.value = Math.round(it.value * 1.5); return it; }
 const _craftEquipOutRelic = craftEquipOut;
-craftEquipOut = function (r, q) { const it = _craftEquipOutRelic(r, q); return r.out.royal ? applyRoyal(it) : it; };
+craftEquipOut = function (r, q, lean) { const it = _craftEquipOutRelic(r, q, lean); return r.out.royal ? applyRoyal(it) : it; };
 
 // ===== 03d_frontier.js =====
 // ============================================================
@@ -1029,6 +1140,87 @@ Object.assign(BOSSES, {
 });
 BOSSES.oldtusk.lairR = 10; // lair clearing radius grows with the boss level (see buildLair)
 SHOPS.camp = { name: 'Frontier Quartermaster', stock: ['bread', 'grilled_fish', 'potion_hp2', 'potion_hp3', 'potion_hp4', 'potion_mp2', 'oil_fire', 'oil_frost', 'holy_water'], gear: [], repair: true };
+
+// ===== 03e_variants.js =====
+// ---------- v1.14 regional variants: recipes, drops, node placement ----------
+for (const [std, list] of Object.entries(MAT_GROUPS)) for (const v of list) if (v !== std && ITEMS[v]) ITEMS[v].group = std; // items redefined later keep their group
+Object.assign(ITEMS.leather_chitin, { name: 'Chitin Leather' }); Object.assign(ITEMS.leather_rime, { name: 'Rimescale Leather' });
+VARIANTS.hide.forEach(list => list.forEach(v => { if (ITEMS[v.key]) ITEMS[v.key].region = v.zones; }));
+// processing recipes for every regional variant (exact: frost ore makes frost bars)
+VARIANTS.ore.forEach((list, i) => list.forEach(v => { if (v.std) return; const t = TIERS[i], xpT = 1 + i * 1.2;
+  defRecipe({ job: 'blacksmith', station: 'forge', rank: t.rank, inputs: [['ore_' + v.key, 2]], out: { item: 'bar_' + v.key, qty: 1 }, xp: 5 * xpT, time: 0.8, exact: true, variant: true }); }));
+VARIANTS.tree.forEach((list, i) => list.forEach(v => { if (v.std) return; const t = TIERS[i], xpT = 1 + i * 1.2;
+  defRecipe({ job: 'carpenter', station: 'workbench', rank: t.rank, inputs: [['log_' + v.key, 2]], out: { item: 'plank_' + v.key, qty: 1 }, xp: 5 * xpT, time: 0.8, exact: true, variant: true }); }));
+VARIANTS.hide.forEach((list, i) => list.forEach(v => { if (v.std) return; const t = TIERS[i], xpT = 1 + i * 1.2;
+  defRecipe({ job: 'tailor', station: 'loom', rank: t.rank, inputs: [[v.key, 2]], out: { item: LEATHER_OF[v.key], qty: 1 }, xp: 5 * xpT, time: 0.8, exact: true, variant: true }); }));
+VARIANTS.herb.forEach((list, i) => list.forEach(v => { if (v.std || !v.lean) return; const r = TIERS[i].rank + 2;
+  defRecipe({ job: 'alchemist', station: 'alembic', rank: r, inputs: [['herb_' + v.key, 3], [CROPS && ITEMS.crop_flax ? 'crop_flax' : 'herb_meadowleaf', 1]], out: { item: 'tonic_' + v.key, qty: 2 }, xp: 8 + r * 1.1, exact: true, variant: true }); }));
+VARIANTS.fish.forEach((list, i) => list.forEach(v => { if (v.std || !v.lean) return; const r = TIERS[i].rank + 2;
+  defRecipe({ job: 'cook', station: 'stove', rank: r, inputs: [['fish_' + v.key, 2], [['crop_wheat', 'crop_carrot', 'crop_carrot', 'crop_pumpkin', 'crop_pumpkin', 'crop_moonmelon'][i], 1]], out: { item: 'dish_' + v.key, qty: 2 }, xp: 7 + r * 1.1, exact: true, variant: true }); }));
+// a recipe input counts every variant of its group, unless the recipe is exact
+function recipeHas(r, id, q) { return (r.exact ? invCount(G.player.inv, id) : invCountG(G.player.inv, id)) >= q; }
+function recipeHave(r, id) { return r.exact ? invCount(G.player.inv, id) : invCountG(G.player.inv, id); }
+// which variant to use first: the player's pick for that group, else the standard one, else whatever they have
+function variantOrder(id) { const P = G.player, g = grpMembers(id), pk = P.craftPick && P.craftPick[grpOf(id)]; return pk && g.includes(pk) ? [pk, ...g.filter(x => x !== pk)] : g; }
+function removeRecipeInputs(r) { const P = G.player, used = {};
+  for (const [id, q] of r.inputs) { let left = q; for (const v of r.exact ? [id] : variantOrder(id)) { if (left <= 0) break; const a = Math.min(left, invCount(P.inv, v)); if (a > 0) { invRemove(P.inv, v, a); used[v] = (used[v] || 0) + a; left -= a; } } }
+  return used; }
+// the regional material that flavours crafted gear: the variant (with a lean) used in the largest amount
+function leanFrom(used) { let best = null, bq = 0; for (const [id, q] of Object.entries(used)) if (ITEMS[id] && ITEMS[id].lean && q > bq) { best = id; bq = q; } return best; }
+function leanPreview(r) { if (r.exact || !r.out.equip) return null; const P = G.player, used = {};
+  for (const [id, q] of r.inputs) { let left = q; for (const v of variantOrder(id)) { if (left <= 0) break; const a = Math.min(left, invCount(P.inv, v)); if (a > 0) { used[v] = a; left -= a; } } }
+  return leanFrom(used); }
+// v1.14 drops for the tier 4-5 lands
+(function () {
+  const D = (mon, ...drops) => { if (MONSTERS[mon]) MONSTERS[mon].drops = (MONSTERS[mon].drops || []).concat(drops); };
+  D('dusk_stalker', ['pelt_dusk', 0.55, 1, 2], ['fang_dusk', 0.35, 1, 1]); D('duskweaver', ['silk_dusk', 0.6, 1, 2]); D('hexer', ['hex_charm', 0.4, 1, 1]); D('gloom_treant', ['heart_gloom', 0.5, 1, 1]);
+  D('dune_scorpion', ['chitin_dune', 0.6, 1, 2]); D('sand_wurm', ['chitin_dune', 0.6, 1, 2]); D('sun_harpy', ['feather_sun', 0.5, 1, 2]); D('dune_raider', ['feather_sun', 0.15, 1, 1], ['fang_dusk', 0.1, 1, 1]);
+  D('ice_golem', ['core_ice', 0.5, 1, 1]); D('frost_drake', ['scale_frost', 0.6, 1, 2]); D('rime_wisp', ['mote_rime', 0.5, 1, 1]); D('rime_wraith', ['mote_rime', 0.3, 1, 1]); D('yeti_elder', ['scale_frost', 0.2, 1, 1]);
+  D('cinder_drake', ['scale_cinder', 0.6, 1, 2]); D('magma_golem', ['core_magma', 0.5, 1, 1]); D('ash_zealot', ['ash_sigil', 0.45, 1, 1]); D('ember_imp', ['ash_sigil', 0.15, 1, 1], ['mote_rime', 0.05, 1, 1]);
+  D('yeti', ['hide_yeti', 0.4, 1, 1]);
+  // node tiers per land (old lands gain their lower-tier regional variants; new lands gain tiers 4-5)
+  const Z = id => ZONES.find(z => z.id === id);
+  const set = (id, o) => { const z = Z(id); if (z && z.nodes) Object.assign(z.nodes, o); };
+  set('forest', { fish: [1, 1, 0] }); set('highlands', { tree: [2, 1], herb: [2, 1], fish: [2, 2, 1] }); set('wastes', { tree: [2, 3], herb: [2, 3] });
+  for (const id of ['duskwood', 'dunes']) set(id, { ore: [3, 4], tree: [3, 4], herb: [3, 4], fish: [4, 4, 3] });
+  for (const id of ['glacier', 'cinder']) set(id, { ore: [4, 5, 5], tree: [4, 5, 5], herb: [4, 5, 5], fish: [5, 5, 4] });
+})();
+// pick the regional variant for a gathering node at its spot
+function variantFor(kind, tier, zid, h) { const list = (VARIANTS[kind] || [])[tier]; if (!list || !list.length) return null;
+  const c = list.filter(v => v.zones.includes(zid)); if (!c.length) return list[0]; return c[Math.floor(h * c.length) % c.length]; }
+function applyNodeVariant(o, zid, h) {
+  const v = variantFor(o.kind, o.tier, zid, h || 0); if (!v || v.std) return o;
+  const pre = { ore: 'ore_', tree: 'log_', herb: 'herb_', fish: 'fish_' }[o.kind], it = ITEMS[pre + v.key]; if (!it) return o;
+  o.item = pre + v.key; o.col = v.col; o.variant = v.key;
+  o.name = o.kind === 'ore' ? v.name + ' Vein' : o.kind === 'tree' ? v.name + ' Tree' : o.kind === 'fish' ? 'Fishing Spot (' + it.name + ')' : it.name;
+  return o; }
+function assignNodeVariants(m) { if (!m.zone) return 0; let n = 0;
+  // Cinderfall lava pools hold magmafin: a few fishing spots on lava next to solid ground
+  if (T.LAVA !== undefined) { const ci = ZONES.findIndex(z => z.id === 'cinder'); let added = 0;
+    for (let y = 4; y < m.h - 4 && added < 60; y += 1) for (let x = 4; x < m.w - 4; x++) { const i = m.idx(x, y); if (m.zone[i] !== ci || m.tiles[i] !== T.LAVA || hash2(x, y, 1409) > 0.03 || m.objAt(x, y)) continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const t = m.tile(x + a, y + b); return t !== T.LAVA && !TILE_DEF[t].solid; })) { const o = makeNode('fish', 5, x, y); o.lava = true; m.addObj(o); added++; } } }
+  for (const o of m.objects) { if (o.type !== 'node' || o.variant || o.ev || !VARIANTS[o.kind]) continue; if (o.item === 'fish_eel') continue;
+    const z = ZONES[m.zone[m.idx(o.x, o.y)]]; if (!z) continue; applyNodeVariant(o, z.id, hash2(o.x, o.y, 1407)); if (o.variant) n++; }
+  return n; }
+// hunters find the region's own hides on beasts (tiers 0-3; tiers 4-5 come straight from the lands' beasts)
+const REGION_HIDE = { meadow: 'pelt_hare', forest: 'pelt_lynx', highlands: 'hide_ram', taiga: 'hide_yeti', wastes: 'hide_mire' };
+function regionalHideDrop(mo) { const P = G.player; if (!mo || !mo.def || mo.def.type !== 'beast' || !P.jobs.hunter) return null;
+  const m = curMap(); if (!m || !m.zone) return null; const z = ZONES[m.zone[m.idx(Math.floor(mo.x / CFG.TILE), Math.floor(mo.y / CFG.TILE))]]; const id = z && REGION_HIDE[z.id]; if (!id) return null;
+  if (!chance(0.14 + jobRank(P, 'hunter') * 0.003)) return null; return id; }
+// trade rank -> material tier (tiers 4 and 5 open at ranks 38 and 44, matching TIERS)
+function tierForRank(rk) { let t = 0; for (let i = 0; i < TIERS.length; i++) if (rk >= TIERS[i].rank) t = i; return t; }
+// ---- crafting window helpers: "4× Iron Bar (any) · using Cold Iron" with a button to switch ----
+function grpLabel(r, id) { return !r.exact && grpMembers(id).length > 1 ? ITEMS[id].name.replace(/^\S+ /, m => m) + ' (any kind)' : ITEMS[id].name; }
+function craftInputLabel(r, id, q) { const have = recipeHave(r, id); let s = `<span class="${have >= q ? '' : 'bad'}">${q}× ${esc(grpLabel(r, id))} (${have})</span>`;
+  if (!r.exact && grpMembers(id).length > 1) { const P = G.player, own = grpMembers(id).filter(v => invCount(P.inv, v) > 0); if (own.length > 1 || (own.length === 1 && own[0] !== id)) { const first = variantOrder(id).find(v => invCount(P.inv, v) > 0); s += ` <button class="small" data-vp="${grpOf(id)}" title="Choose which kind to use first">use: ${esc(ITEMS[first].name)}</button>`; } }
+  return s; }
+function craftLeanNote(r) { const l = leanPreview(r); if (!l) return ''; const k = ITEMS[l].lean; return `<br><span class="small" style="color:#9fd7f5">${esc(ITEMS[l].name)}: +${esc(AFFIXES[k].name)} (${esc(AFFIXES[k].fmt(AFFIXES[k].roll(r.out.ilvl) * 0.6 < 1 ? +(AFFIXES[k].roll(r.out.ilvl) * 0.6).toFixed(3) : Math.max(1, Math.round(AFFIXES[k].roll(r.out.ilvl) * 0.6))))})</span>`; }
+function cycleCraftPick(g) { const P = G.player; P.craftPick = P.craftPick || {}; const own = (MAT_GROUPS[g] || [g]).filter(v => invCount(P.inv, v) > 0); if (!own.length) return;
+  const cur = variantOrder(g).find(v => invCount(P.inv, v) > 0); P.craftPick[g] = own[(own.indexOf(cur) + 1) % own.length]; }
+// ---- bag sorting: consumables, then materials grouped by family and tier (variants side by side) ----
+const BAG_FAMILY = [['ore_', 1], ['bar_', 2], ['log_', 3], ['plank_', 4], ['herb_', 5], ['fish_', 6], ['crop_', 7], ['leather_', 9]];
+function bagFamily(id) { const I = ITEMS[id]; if (!I) return 99; if (I.type === 'consumable') return 0; for (const [p, f] of BAG_FAMILY) if (id.startsWith(p)) return f; if (I.hideTier !== undefined) return 8; if (CLOTH_IDS.includes(id)) return 10; return I.type === 'mat' ? 11 : 20; }
+function bagSortCmp(a, b) { const A = ITEMS[a] || {}, B = ITEMS[b] || {}; return bagFamily(a) - bagFamily(b) || (A.tier || 0) - (B.tier || 0) || grpOf(a).localeCompare(grpOf(b)) || (A.group ? 1 : 0) - (B.group ? 1 : 0) || a.localeCompare(b); }
 
 // ===== 04_world.js =====
 // ---------- tiles ----------
@@ -1201,7 +1393,7 @@ function genOverworld() {
   for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) {
     if (m.tile(x, y) !== T.WATER) continue; const z = ZONES[m.zone[m.idx(x, y)]]; if (!z.nodes) continue;
     let land = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!TILE_DEF[m.tile(x + a, y + b)].solid) land = true;
-    if (land && hash2(x, y, S + 91) < 0.07) m.addObj(makeNode('fish', z.nodes.fish[0], x, y));
+    if (land && hash2(x, y, S + 91) < 0.07) m.addObj(makeNode('fish', z.nodes.fish[Math.floor(hash2(x, y, S + 92) * z.nodes.fish.length)], x, y));
   }
   // v1.8: every named lake gets guaranteed fishing spots (Mirror Lake is in town, so it has no wild ones)
   for (const L of LAKES) { if (L.lava) continue; const lx = cx + L.dx, ly = cy + L.dy, want = L.town ? 8 : 4; const edge = [];
@@ -1213,6 +1405,7 @@ function genOverworld() {
   // guarantee minnow spots at the dock
   const dp = m.pois.dock; for (let k = 0; k < 3; k++) { const x = dp.x + 8, y = dp.y - 1 + k * 1; if (!m.objAt(x, y)) { m.set(x, y, T.WATER); m.addObj(makeNode('fish', 0, x, y)); } }
   populateMarsh(m);
+  assignNodeVariants(m); // v1.14 regional materials (03e_variants.js)
   placeFiefs(m); // v1.13 fief plots (04d_frontier.js)
   return m;
 }
@@ -2382,6 +2575,7 @@ function killMonster(mo) {
   const huntB = mo.def.type === 'beast' ? jobRank(P, 'hunter') * 0.02 : 0;
   for (const [id, ch, a, b] of mo.def.drops) if (chance(Math.min(1, ch * (1 + huntB) * (mo.rare ? 2 : mo.elite ? 1.5 : 1)))) drop({ item: { id, qty: randi(a, b) + (huntB && chance(huntB) ? 1 : 0) + (mo.rare ? 1 : 0) } });
   const zone = m.id === 'world' ? m.zoneAt(mo.x / CFG.TILE, mo.y / CFG.TILE) : null;
+  { const rh = m.id === 'world' ? regionalHideDrop(mo) : null; if (rh) drop({ item: { id: rh, qty: 1 } }); }
   if (zone && ZONE_LOOT[zone.id] && !mo.def.totem) for (const [id, ch, a, b] of ZONE_LOOT[zone.id]) if (chance(ch * (mo.rare ? 3 : 1))) drop({ item: { id, qty: randi(a, b) } });
   if (mo.rare) { drop({ item: { id: 'essence_rare', qty: randi(1, 2) } }); drop({ item: randomDrop(mo.level + 2, P.luck, 2) }); log(`${mo.name} falls! Rare loot spills out.`, 'gold'); }
   if (mo.mods && mo.mods.splitter) { log(`${mo.name} splits apart!`, 'warn'); for (let k = 0; k < 3; k++) { const s2 = makeMonster(mo.key, Math.max(1, mo.level - 2), mo.x + randf(-30, 30), mo.y + randf(-30, 30), { noElite: true }); s2.size *= 0.8; s2.state = 'chase'; s2.target = 'player'; if (!m.solidPx(s2.x, s2.y)) m.monsters.push(s2); } }
@@ -3443,6 +3637,7 @@ function finishGather(c) {
     gainJobXp(P, o.job, 7 + o.tier * 9 + (o.kind === 'fish' ? 3 : 0));
     // rare finds
     if (o.kind === 'ore' && chance(0.02)) { const gem = genEquip(pick(['ring', 'amulet']), TIERS[o.tier].ilvl, { rarity: 1 + (chance(0.25) ? 1 : 0) }); if (invAddEquip(P.inv, gem)) log(`You found ${gem.name} in the rock!`, 'gold'); }
+    if (o.kind === 'ore' && chance(0.2) && ITEMS.stone_block) invAdd(P.inv, 'stone_block', 1); // v1.14: building stone
     if (o.kind === 'fish' && chance(0.03)) { invAdd(P.inv, 'potion_hp2', 1); log('You fished up a sealed potion bottle!', 'gold'); }
     onGatherForTasks(o.item, qty);
     if (chance(CFG.GATHER_SURPRISE)) gatherSurprise(o);
@@ -3460,7 +3655,7 @@ function updateNodes(m, dt) { // v1.13: only depleted nodes are walked (the big 
 
 // ---- crafting ----
 function recipeOutName(r) { return r.out.item ? ITEMS[r.out.item].name + (r.out.qty > 1 ? ' x' + r.out.qty : '') : (r.out.relic ? (r.out.royal ? '♛ Royal ' : '★ ') + RELIC_BY_ID[r.out.relic].prefix : materialName(r.out.equip, r.out.tier)) + ' ' + EQUIP_BASES[r.out.equip].name; }
-function canCraft(r) { const P = G.player; return r.inputs.every(([id, q]) => invCount(P.inv, id) >= q); }
+function canCraft(r) { return r.inputs.every(([id, q]) => recipeHas(r, id, q)); } // v1.14: any variant of a material group counts
 // crafting needs the matching station within reach (town, castle or home)
 function nearStation(st) { const P = G.player, m = curMap(), R = 3.5 * CFG.TILE; return m.objects.find(o => o.type === 'station' && o.station === st && dist((o.x + 0.5) * CFG.TILE, (o.y + 0.5) * CFG.TILE, P.x, P.y) < R) || null; }
 function startCraft(r, count) {
@@ -3476,9 +3671,9 @@ function finishCraft(c) {
   const P = G.player, r = c.recipe;
   if (!canCraft(r)) { log('Missing materials.', 'warn'); P.channel = null; return; }
   if (r.out.equip && !invFree(P.inv)) { log('Inventory full!', 'bad'); P.channel = null; return; }
-  for (const [id, q] of r.inputs) invRemove(P.inv, id, q);
+  const used = removeRecipeInputs(r), lean = leanFrom(used);
   if (r.out.item) { invAdd(P.inv, r.out.item, r.out.qty); addText(P.x, P.y - 34, '+' + r.out.qty + ' ' + ITEMS[r.out.item].name, '#e8e8e8', 12); chat('loot', `Crafted ${r.out.qty}× ${esc(ITEMS[r.out.item].name)}`, ''); onCraftForTasks(r.out.item, r.out.qty); }
-  else { const q = craftQuality(jobRank(P, r.job), r.rank); const it = craftEquipOut(r, q); invAddEquip(P.inv, it); log(`Crafted: ${it.name}`, it.quality >= 2 ? 'gold' : 'job', 'loot'); addText(P.x, P.y - 40, QUALITIES[it.quality].name + '!', QUALITIES[it.quality].color, q >= 2 ? 16 : 12); }
+  else { const q = craftQuality(jobRank(P, r.job), r.rank); const it = craftEquipOut(r, q, lean); invAddEquip(P.inv, it); log(`Crafted: ${it.name}`, it.quality >= 2 ? 'gold' : 'job', 'loot'); addText(P.x, P.y - 40, QUALITIES[it.quality].name + '!', QUALITIES[it.quality].color, q >= 2 ? 16 : 12); }
   gainJobXp(P, r.job, r.xp); sfx('craft');
   c.left--; if (c.left > 0 && canCraft(r)) { c.t = 0; } else P.channel = null;
   UI.dirty = true; UI.refreshOpen();
@@ -3537,7 +3732,7 @@ function genTasks() {
       const z = zoneForLevel(P.level + randi(-1, 1)); const pool = z.monsters.length ? z.monsters : ZONES[1].monsters; const mon = pick(pool); const n = randi(5, 10);
       const lvl = Math.max(1, P.level); out.push({ id: uid(), kind: 'kill', job: 'guard', mon, need: n, have: 0, gold: Math.round((8 + lvl * 4) * n * 0.5), xp: (10 + lvl * 3) * n * 0.6, title: `Bounty: slay ${n} ${MONSTERS[mon].name}s`, where: z.name });
     } else {
-      const j = pick(learned); const J = JOBS[j]; const rk = ranks(j); const tier = clamp(Math.floor(rk / 10), 0, 3);
+      const j = pick(learned); const J = JOBS[j]; const rk = ranks(j); const tier = tierForRank(rk);
       if (J.kind === 'gather' && j !== 'hunter') {
         const t = TIERS[tier]; const item = { miner: 'ore_' + t.ore, woodcutter: 'log_' + t.wood, herbalist: 'herb_' + t.herb, fisher: 'fish_' + t.fish, farmer: 'crop_' + pick(Object.keys(CROPS).filter(c => CROPS[c].rank <= rk)) }[j];
         const n = randi(6, 14); out.push({ id: uid(), kind: 'deliver', job: j, item, need: n, gold: Math.round(ITEMS[item].value * n * 1.6 + 10), xp: 12 + n * (4 + tier * 5), title: `${J.name} order: ${n} ${ITEMS[item].name}` });
@@ -3622,7 +3817,7 @@ const UI = {
   },
   sortInv() { const P = G.player; const items = P.inv.filter(Boolean); const st = items.filter(i => i.kind !== 'equip'), eq = items.filter(i => i.kind === 'equip');
     const merged = []; for (const s of st) { const ex = merged.find(m => m.id === s.id && m.qty < ITEMS[s.id].stack); if (ex) { const a = Math.min(s.qty, ITEMS[s.id].stack - ex.qty); ex.qty += a; s.qty -= a; if (s.qty) merged.push(s); } else merged.push(s); }
-    merged.sort((a, b) => (ITEMS[a.id].type > ITEMS[b.id].type ? 1 : -1) || a.id.localeCompare(b.id)); eq.sort((a, b) => b.ilvl - a.ilvl);
+    merged.sort((a, b) => bagSortCmp(a.id, b.id)); eq.sort((a, b) => b.ilvl - a.ilvl); // v1.14: by kind, then material family, then tier
     const all = eq.concat(merged); P.inv = new Array(CFG.INV_SLOTS).fill(null); all.forEach((x, i) => P.inv[i] = x); if (this.open === 'shop') this.shop(this._shop); else if (this.open === 'char') this.char(); else this.inv(); },
   // ----- character -----
   char() {
@@ -3738,6 +3933,7 @@ const UI = {
     btns.push({ label: info.giftDay === day ? 'Gift given today' : '🎀 Give a gift', disabled: info.giftDay === day, fn: () => this.giftPicker(n) });
     const elig = Party.eligible(n);
     if (!n.crown && !n.trainer && n.job !== 'elder') { const isComp = P.companion && P.companion.npcId === n.id; btns.push({ label: isComp ? '🤝 Already your companion' : '🤝 Ask to be my companion', disabled: isComp || !elig, tt: elig ? `${n.name} would gladly travel with you.` : `Needs ${CFG.RECRUIT_AFFINITY} friendship (Close Friend). You have ${aff}.`, fn: () => recruitCompanion(n) }); }
+    if (typeof fiefNpcButtons === 'function') fiefNpcButtons(n, btns); // v1.14 fief invitations
     btns.push({ label: 'Goodbye', fn: () => UI.close() });
     const hearts = Math.floor(aff / 10);
     this.dialog(n.name, `<div><b>${esc(n.name)}</b> · ${RACES[n.race].name} ${n.court ? esc(n.title) : n.job === 'laborer' ? 'Laborer' : (JOBS[n.job] ? JOBS[n.job].name : n.job[0].toUpperCase() + n.job.slice(1))} · Level ${n.level}</div>
@@ -3795,16 +3991,17 @@ const UI = {
     const P = G.player; this._station = st; const job = STATIONS[st]; const rk = jobRank(P, job);
     const list = RECIPES.filter(r => r.station === st).sort((a, b) => a.rank - b.rank);
     const cap = this._homeCap || 0; const rows = list.map((r, i) => { const capL = cap && r.rank > cap; const can = canCraft(r) && rk >= r.rank && !capL; const lock = rk < r.rank || capL;
-      return `<div class="rec ${lock ? 'dim' : ''}" data-tt="1" data-ri="${RECIPES.indexOf(r)}"><b>${esc(recipeOutName(r))}</b> <span class="small dim">rank ${r.rank}${r.out.equip ? ' · iLvl ' + r.out.ilvl : ''}${capL ? ' · needs a guild hall/Royal station' : ''}</span><br><span class="small">${r.inputs.map(([id, q]) => `<span class="${invCount(P.inv, id) >= q ? '' : 'bad'}">${q}× ${esc(ITEMS[id].name)} (${invCount(P.inv, id)})</span>`).join(', ')}</span>
+      return `<div class="rec ${lock ? 'dim' : ''}" data-tt="1" data-ri="${RECIPES.indexOf(r)}"><b>${esc(recipeOutName(r))}</b> <span class="small dim">rank ${r.rank}${r.out.equip ? ' · iLvl ' + r.out.ilvl : ''}${capL ? ' · needs a guild hall/Royal station' : ''}</span><br><span class="small">${r.inputs.map(([id, q]) => craftInputLabel(r, id, q)).join(', ')}</span>${craftLeanNote(r)}
       ${lock ? '' : `<br><button data-c1="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>Craft</button><button data-c5="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>x5</button><button data-ca="${RECIPES.indexOf(r)}" ${can ? '' : 'disabled'}>All</button>`}</div>`; }).join('');
     const filt = this._craftFilter || 'all';
     this.show('craft', `${STATION_NAMES[st]} — ${JOBS[job].name} rank ${rk}`, `<div class="dim small">Higher rank than the recipe = better odds of Fine / Superior / Masterwork quality (Masterwork beats most Epic drops). Gear needs gathered materials plus monster parts.</div><div class="recs">${rows}</div>`, true);
     const root = $('#panel');
     root.querySelectorAll('[data-ri]').forEach(el => { const r = RECIPES[+el.dataset.ri]; el._tt = () => r.out.item ? itemTooltip({ id: r.out.item, qty: r.out.qty }) : `<div class="tt-name">${esc(recipeOutName(r))}</div><div class="tt-sub">Crafted ${EQUIP_BASES[r.out.equip].name} · iLvl ${r.out.ilvl}</div>${craftPreview(r)}<div class="tt-desc">Quality rolls: Standard / Fine / Superior / Masterwork. Your rank ${rk} vs recipe ${r.rank}.</div>`; });
     const go = (i, n) => { UI.close(); startCraft(RECIPES[i], n); };
-    root.querySelectorAll('.rec[data-ri]').forEach(el => el.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') return; const r = RECIPES[+el.dataset.ri]; if (rk < r.rank) return log(`Needs ${JOBS[job].name} rank ${r.rank}.`, 'warn'); const max = Math.min(...r.inputs.map(([id, q]) => Math.floor(invCount(P.inv, id) / q)));
-      UI.choose('Craft ' + recipeOutName(r), max ? `You have materials for <b>${max}</b>.` : '<span class="bad">You are missing materials.</span><br>' + r.inputs.map(([id, q]) => `${q}× ${esc(ITEMS[id].name)} (have ${invCount(P.inv, id)})`).join('<br>'),
+    root.querySelectorAll('.rec[data-ri]').forEach(el => el.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') return; const r = RECIPES[+el.dataset.ri]; if (rk < r.rank) return log(`Needs ${JOBS[job].name} rank ${r.rank}.`, 'warn'); const max = Math.min(...r.inputs.map(([id, q]) => Math.floor(recipeHave(r, id) / q)));
+      UI.choose('Craft ' + recipeOutName(r), max ? `You have materials for <b>${max}</b>.` : '<span class="bad">You are missing materials.</span><br>' + r.inputs.map(([id, q]) => `${q}× ${esc(grpLabel(r, id))} (have ${recipeHave(r, id)})`).join('<br>'),
         [1, 5, 10].map(n => ({ label: 'Craft ' + n, disabled: max < n, fn: () => go(+el.dataset.ri, n) })).concat([{ label: 'Craft all (' + max + ')', disabled: !max, fn: () => go(+el.dataset.ri, max) }]), () => UI.craft(st)); }));
+    root.querySelectorAll('[data-vp]').forEach(el => el.onclick = e => { e.stopPropagation(); cycleCraftPick(el.dataset.vp); UI.craft(st); });
     root.querySelectorAll('[data-c1]').forEach(el => el.onclick = () => go(+el.dataset.c1, 1));
     root.querySelectorAll('[data-c5]').forEach(el => el.onclick = () => go(+el.dataset.c5, 5));
     root.querySelectorAll('[data-ca]').forEach(el => el.onclick = () => go(+el.dataset.ca, 999));
@@ -3939,7 +4136,7 @@ const HELP_HTML = `<table class="help">
 <p class="small"><b>Sound:</b> music, ambience and effects by Art Buddy (original work, CC0 / public domain). Open Sound settings from the Esc menu, the Sound button, or the title screen: Master, Music, Ambience, Effects, and Mute all. N mutes or unmutes everything. Volumes are remembered.</p><p class="small"><b>Home:</b> buy a cottage on one of three lots (For Sale signs, or the Steward). Bed, storage, furniture, home stations and a garden; a weekly property tax of 10% of the purchase price (turn on Auto-Pay at the bank). Your House Key takes you home once a day.</p>
 <p class="small"><b>Hearthvale Keep</b> (north of town): the outer bailey is open to all. Do favors for courtiers (look for ! marks) and see the Steward at her desk to earn an Inner Bailey Pass, then an audience with the King, then Freedom of the Keep. Your progress is under <b>Royal Standing</b> in the Journal (J). Tournament every Thornsday, feast every Sunday.</p><p class="small">Start: talk to the <b>Elder</b> in the town square for rumors, then explore. Class trainers and trade teachers are spread around the world. Death costs 20% of your carried gold and 10% gear durability — bank your gold and repair at the Smithy.</p><p class="small"><b>Bosses</b> (☠ on the map) each have a trick. Read signs, notes and townsfolk gossip, and hover a monster you have beaten to see what it resists. A beaten boss stays down for 3 in-game days, then returns stronger. Its trophy lets crafters make relic gear, the best gear for that level. <b>Favors:</b> townsfolk with a <b>!</b> over their head want help. Favors, gifts and daily chats raise friendship.</p>`;
 
-function craftPreview(r) { const lo = craftEquipOut(r, 0), hi = craftEquipOut(r, 3); const qn = QUALITIES[lo.quality].name;
+function craftPreview(r) { const ln = typeof leanPreview === 'function' ? leanPreview(r) : null, lo = craftEquipOut(r, 0, ln), hi = craftEquipOut(r, 3, ln); const qn = QUALITIES[lo.quality].name;
   const rel = r.out.relic ? `<div class="gold">Relic gear (${esc(MONSTERS[BOSSES[RELIC_BY_ID[r.out.relic].boss].mon].name)} trophy): always Fine or better, +12% power and a signature bonus</div>` : '';
   if (lo.dmg) return `<div class="tt-big">${lo.dmg[0]}-${lo.dmg[1]} (${qn}) → ${hi.dmg[0]}-${hi.dmg[1]} (Masterwork) ${lo.dtype} damage</div>${rel}<div class="tt-dim">+1 to 4 random bonus stats by quality</div>`;
   if (lo.def) return `<div class="tt-big">${lo.def} (${qn}) → ${hi.def} (Masterwork) Armor</div>${rel}<div class="tt-dim">+1 to 4 random bonus stats by quality</div>`;
@@ -4603,12 +4800,12 @@ const GUILDS = {
 const TRADE_HALL = {}; for (const [g, H] of Object.entries(GUILDS)) for (const t of H.trades) TRADE_HALL[t] = g;
 // what each trade's contracts ask for, by tier (0-3)
 const CONTRACT_ITEMS = {
-  miner: ['ore_copper', 'ore_iron', 'ore_silver', 'ore_mithril'], woodcutter: ['log_pine', 'log_oak', 'log_ash', 'log_elder'],
-  herbalist: ['herb_meadowleaf', 'herb_sunpetal', 'herb_frostcap', 'herb_nightbloom'], fisher: ['fish_minnow', 'fish_trout', 'fish_pike', 'fish_glowfin'],
-  farmer: ['crop_wheat', 'crop_carrot', 'crop_pumpkin', 'crop_moonmelon'], hunter: ['meat_raw', 'pelt_wolf', 'hide_troll', 'hide_troll'],
-  blacksmith: ['bar_copper', 'bar_iron', 'bar_silver', 'bar_mithril'], carpenter: ['plank_pine', 'plank_oak', 'plank_ash', 'plank_elder'],
-  tailor: ['linen', 'silk', 'spellweave', 'shadowsilk'], cook: ['bread', 'hunters_roast', 'trout_stew', 'pumpkin_pie'],
-  alchemist: ['potion_hp1', 'oil_fire', 'potion_hp2', 'elixir_might'], merchant: ['bread', 'potion_hp1', 'potion_mp1', 'potion_hp2'],
+  miner: ['ore_copper', 'ore_iron', 'ore_silver', 'ore_mithril', 'ore_adamant', 'ore_starsteel'], woodcutter: ['log_pine', 'log_oak', 'log_ash', 'log_elder', 'log_ebonwood', 'log_rimewood'],
+  herbalist: ['herb_meadowleaf', 'herb_sunpetal', 'herb_frostcap', 'herb_nightbloom', 'herb_gloomcap', 'herb_rimebloom'], fisher: ['fish_minnow', 'fish_trout', 'fish_pike', 'fish_glowfin', 'fish_duskcarp', 'fish_frostjaw'],
+  farmer: ['crop_wheat', 'crop_carrot', 'crop_pumpkin', 'crop_moonmelon', 'crop_moonmelon', 'crop_moonmelon'], hunter: ['meat_raw', 'pelt_wolf', 'hide_troll', 'hide_troll', 'chitin_dune', 'scale_frost'],
+  blacksmith: ['bar_copper', 'bar_iron', 'bar_silver', 'bar_mithril', 'bar_adamant', 'bar_starsteel'], carpenter: ['plank_pine', 'plank_oak', 'plank_ash', 'plank_elder', 'plank_ebonwood', 'plank_rimewood'],
+  tailor: ['linen', 'silk', 'spellweave', 'shadowsilk', 'duskweave', 'starweave'], cook: ['bread', 'hunters_roast', 'trout_stew', 'pumpkin_pie', 'glowfin_feast', 'duskcarp_stew'],
+  alchemist: ['potion_hp1', 'oil_fire', 'potion_hp2', 'elixir_might', 'potion_hp4', 'potion_hp5'], merchant: ['bread', 'potion_hp1', 'potion_mp1', 'potion_hp2', 'potion_hp3', 'potion_hp3'],
 };
 // trade secrets (shown in the hall and the journal); effects are coded below
 const SECRETS = {
@@ -4724,7 +4921,7 @@ function addRep(t, n, why) { const S = gstate(), g = TRADE_HALL[t]; if (!g || !S
   UI.dirty = true; return n; }
 
 // ---------- contracts ----------
-function tierFor(t) { return clamp(Math.floor(jobRank(G.player, t) / 10), 0, 3); }
+function tierFor(t) { return tierForRank(jobRank(G.player, t)); }
 function makeContract(g, t, premium) { const maxT = tierFor(t), tier = randi(0, maxT), id = CONTRACT_ITEMS[t][tier];
   const qty = (t === 'merchant' ? 20 : 10) + randi(0, 3) * 5 + (premium ? 5 : 0), days = randi(2, 5);
   const val = ITEMS[id].value, hard = tier + (qty >= 20 ? 1 : 0) + (days <= 2 ? 1 : 0);
@@ -4791,7 +4988,7 @@ const _startCraftGuild = startCraft; startCraft = function (r, count) { const P 
   const res = _startCraftGuild(r, count); if (P.channel && P.channel.kind === 'craft') { const k = guildRank(r.job); if (k >= 1) P.channel.dur *= k >= 2 ? 0.7 : 0.85; } return res; };
 const _finishCraftGuild = finishCraft; finishCraft = function (c) { const r = c.recipe, P = G.player; const had = r.out.item ? invCount(P.inv, r.out.item) : 0; const res = _finishCraftGuild(c);
   if (r.out.item && invCount(P.inv, r.out.item) > had && guildRank(r.job) >= 2 && chance(0.1)) { invAdd(P.inv, r.out.item, 1); log(`Guild know-how: a bonus ${ITEMS[r.out.item].name}!`, 'gold'); } return res; };
-const _craftEquipOutGuild = craftEquipOut; craftEquipOut = function (r, q) { const it = _craftEquipOutGuild(r, q); it.craftedBy = r.job; return it; };
+const _craftEquipOutGuild = craftEquipOut; craftEquipOut = function (r, q, lean) { const it = _craftEquipOutGuild(r, q, lean); it.craftedBy = r.job; return it; };
 const _plantSeedGuild = plantSeed; plantSeed = function (p, seedId) { const res = _plantSeedGuild(p, seedId); const k = guildRank('farmer'); if (p.crop && p.plantedAt === G.time && k >= 1) p.growDur *= k >= 2 ? 0.65 : 0.8; return res; };
 const _sellPriceGuild = sellPrice; sellPrice = function (it) { const v = _sellPriceGuild(it), k = G.player && G.player.guild ? guildRank('merchant') : -1; return k >= 1 ? Math.round(v * (k >= 2 ? 1.08 : 1.04)) : v; };
 const _buyPriceGuild = buyPrice; buyPrice = function (v) { const p = _buyPriceGuild(v), k = G.player && G.player.guild ? guildRank('merchant') : -1; return k >= 2 ? Math.max(1, Math.round(p * 0.95)) : p; };
@@ -5663,7 +5860,7 @@ drawBigMap = function (cvs) {
   // fief plots: dashed outline (surveyed crown land is on every map); the name once you have found it
   for (const f of m.fiefs || []) { if (!vis(f.cx, f.cy, 80)) continue; const found = P.discovered[f.id]; c.setLineDash(found ? [] : [3, 3]); c.lineWidth = found ? 2 : 1; c.strokeStyle = found ? 'rgba(255,230,128,0.95)' : 'rgba(255,230,128,0.55)';
     const w = Math.max(4, f.w * sc), h = Math.max(3, f.h * sc); c.strokeRect(f.cx * sc - w / 2, f.cy * sc - h / 2, w, h); }
-  c.setLineDash([]); c.lineWidth = 1;
+  c.setLineDash([]); c.lineWidth = 1; if (typeof drawFiefOnMap === 'function') drawFiefOnMap(c, sc); // v1.14 your buildings
   // region names (once you have set foot there), big and faint
   P.zseen = P.zseen || {};
   c.textAlign = 'center'; c.font = `italic bold ${Math.round(clamp(10 + sc * 3, 12, 22))}px serif`;
@@ -5700,6 +5897,317 @@ Object.assign(HOME_LOTS, {
   orchard:   { name: 'Orchard Rise', where: 'on the rise south-east of town', dx: 30, dy: 50, price: 1300, patrol: false, roof: '#9a5a6a' },
 });
 // zone level shown in the HUD & tooltip comes from zoneLevelAt (unchanged)
+
+// ===== 09m_fief.js =====
+// ---------- v1.14 PHASE B: your fief. Claim a plot, invite townsfolk, build a Manor Hall and a village ----------
+// State lives on the player (G.player.fief) so it saves with the character. World objects are rebuilt from it.
+Object.assign(CFG, { FIEF_CLAIM_GOLD: 2500, FIEF_MAX: 1, FIEF_WORKER_AFF: 30, FIEF_SETTLER_AFF: 60, FIEF_NEAR_TILES: 70, FIEF_TOWN_GUARDS_MIN: 3 });
+defItem('stone_block', { name: 'Cut Stone', value: 6, color: '#b8b4a8', tier: 0, icon: 'bar', stack: 99, desc: 'Squared building stone. Fief construction uses it. Sold at the Market Hall; miners also chip some off ore veins, and a fief quarry cuts it.' });
+if (SHOPS.general && !SHOPS.general.stock.includes('stone_block')) SHOPS.general.stock.push('stone_block');
+// construction materials: anything in the family counts (lowest tiers are used first)
+const FIEF_MATS = {
+  planks: { name: 'Planks', icon: '🪵', test: id => id.startsWith('plank_') },
+  stone: { name: 'Cut Stone', icon: '🧱', test: id => id === 'stone_block' },
+  bars: { name: 'Metal bars', icon: '⛓', test: id => id.startsWith('bar_') },
+  cloth: { name: 'Cloth or leather', icon: '🧵', test: id => CLOTH_IDS.includes(id) || id.startsWith('leather_') },
+  herbs: { name: 'Herbs', icon: '🌿', test: id => id.startsWith('herb_') },
+};
+// the building menu. gold = labor; mats go in the construction stockpile first; workers = people needed on site; hours = in-game hours.
+// fine = optional "fine finish" upgrade that uses particular higher-tier regional materials.
+const FIEF_BLD = {
+  hall: { name: 'Manor Hall', w: 7, h: 5, gold: 800, mats: { planks: 40, stone: 30, bars: 10 }, workers: 3, hours: 10, max: 1, stone: true, keep: true, roof: '#5a5a6a',
+    func: 'The seat of your fief. Build it first: it unlocks every other building. Houses 6 people and collects 4g tax a day from each resident.',
+    fine: [{ name: 'Great Hall', gold: 600, items: { bar_adamant: 8, plank_ebonwood: 8 }, text: '+2 residents, +25% tax' }, { name: 'Starsteel Keep', gold: 1200, items: { bar_starsteel: 8, plank_rimewood: 8, starweave: 4 }, text: '+2 residents, +25% tax' }] },
+  cottage: { name: 'Cottage', w: 3, h: 3, gold: 150, mats: { planks: 12, stone: 4 }, workers: 2, hours: 3, max: 4, func: 'Houses 3 more people. Settlers living in cottages pay 8g rent a day.',
+    fine: [{ name: 'Snug Cottage', gold: 80, items: { plank_frostpine: 6 }, text: 'Frostpine walls: +1 resident' }] },
+  farm: { name: 'Farm', w: 5, h: 4, gold: 200, mats: { planks: 10, bars: 2 }, workers: 2, hours: 4, max: 2, staff: 1, func: 'Grows 14 food a day (needs 1 worker). Everyone at the fief eats 1 food a day (the Hall\'s garden gives 3); spare food is baked into bread.',
+    fine: [{ name: 'Stoneroot Fields', gold: 120, items: { herb_stoneroot: 8 }, text: '+40% food' }] },
+  lumber: { name: 'Lumber Yard', w: 4, h: 3, gold: 180, mats: { planks: 8, bars: 4 }, workers: 2, hours: 4, max: 1, staff: 1, func: 'Cuts 8 logs a day from the local woods (needs 1 worker).',
+    fine: [{ name: 'Cold-Iron Saws', gold: 120, items: { bar_coldiron: 6 }, text: '+25% logs, one tier higher' }] },
+  quarry: { name: 'Quarry', w: 4, h: 4, gold: 220, mats: { planks: 10, bars: 6 }, workers: 2, hours: 5, max: 1, staff: 1, func: 'Cuts 6 Cut Stone and digs 3 local ore a day (needs 1 worker).',
+    fine: [{ name: 'Blacksilver Picks', gold: 150, items: { bar_blacksilver: 6 }, text: '+25% output, ore one tier higher' }] },
+  storehouse: { name: 'Storehouse', w: 4, h: 3, gold: 200, mats: { planks: 14, stone: 6 }, workers: 2, hours: 3, max: 1, func: 'Your fief keeps 5 days of output instead of 2 before it stops piling up.',
+    fine: [{ name: 'Palmheart Granary', gold: 150, items: { plank_palmheart: 10 }, text: 'keeps 7 days of output' }] },
+  smithy: { name: 'Smithy', w: 4, h: 3, gold: 300, mats: { stone: 12, bars: 8, planks: 6 }, workers: 2, hours: 5, max: 1, staff: 1, stone: true, roof: '#4a3a3a',
+    func: 'A forge and anvil you can craft at, any rank. Its smith smelts 4 of the stored ore into 2 bars a day (needs 1 worker).',
+    fine: [{ name: 'Emberite Forge', gold: 300, items: { bar_emberite: 6 }, text: 'smelts twice as much' }] },
+  market: { name: 'Market', w: 5, h: 3, gold: 400, mats: { planks: 16, stone: 6, cloth: 4 }, workers: 3, hours: 6, max: 1, staff: 1, func: '+30% tax and rent, and sells spare bread for gold (needs 1 worker).',
+    fine: [{ name: 'Lynx-Leather Awnings', gold: 200, items: { leather_lynx: 6 }, text: '+15% more' }] },
+  chapel: { name: 'Chapel', w: 4, h: 4, gold: 350, mats: { stone: 20, planks: 10, herbs: 6 }, workers: 3, hours: 6, max: 1, stone: true, roof: '#6a4a3a', func: 'Room for 2 more people. Pray here once a day for the Fief Blessing (+6 to all stats and +4 HP/s for 20 min).',
+    fine: [{ name: 'Sunbloom Censers', gold: 200, items: { herb_sunbloom: 8 }, text: 'blessing +10 stats' }] },
+  tower: { name: 'Watchtower', w: 3, h: 3, gold: 300, mats: { stone: 16, bars: 8 }, workers: 2, hours: 5, max: 1, staff: 1, stone: true, tower: true, roof: '#3a4a5a', func: 'Its guard keeps monsters from spawning in and around the fief and stops thieves taking from the storehouse (needs 1 worker).',
+    fine: [{ name: 'Sunsteel Braziers', gold: 200, items: { bar_sunsteel: 6 }, text: 'guards a wider ring (40 tiles)' }] },
+  palisade: { name: 'Palisade', auto: true, gold: 250, mats: { planks: 30 }, workers: 3, hours: 5, max: 1, func: 'A wooden wall around the whole plot with four gates. Monsters can\'t wander in, and thieves take half as much.',
+    fine: [{ name: 'Ebonwood Palisade', gold: 300, items: { plank_ebonwood: 20 }, text: 'thieves take nothing' }] },
+};
+const FIEF_ORDER = ['hall', 'cottage', 'farm', 'lumber', 'quarry', 'storehouse', 'smithy', 'market', 'chapel', 'tower', 'palisade'];
+const FIEF_DAY = () => CFG.DAY_LENGTH_SEC, FIEF_HOUR = () => CFG.DAY_LENGTH_SEC / 24;
+function fief() { const P = G.player; return P && P.fief && P.fief.id ? P.fief : null; }
+function fiefPlot(F) { F = F || fief(); return F ? fiefById(F.id) : null; }
+function fiefDone(k) { const F = fief(); return F ? F.blds.filter(b => b.kind === k && b.done) : []; }
+function fiefHas(k) { return fiefDone(k).length > 0; }
+function fiefBuilding() { const F = fief(); return F ? F.blds.find(b => !b.done) : null; }
+function fiefPeople(role) { const F = fief(); return F ? F.people.filter(p => !role || p.role === role) : []; }
+function fiefCap() { const F = fief(); if (!F) return 0; const hall = fiefDone('hall')[0]; let c = hall ? 6 + (hall.fine || 0) * 2 : 4;
+  for (const b of fiefDone('cottage')) c += 3 + (b.fine ? 1 : 0); if (fiefHas('chapel')) c += 2; return c; }
+function fiefNpc(id) { return G.npcs.find(n => n.id === id); }
+// ---- claiming ----
+function fiefClaimCheck(f) { const P = G.player, st = fiefUnlockState(), F = fief();
+  if (F) return F.id === f.id ? 'This is already your fief.' : `You already hold ${F.name}. One fief per noble for now.`;
+  if (!st.lvlOk) return `Reach level ${CFG.FIEF_MIN_LEVEL} first.`; if (!st.standOk) return `Raise your Royal Standing to ${CFG.FIEF_MIN_STANDING} first.`;
+  if (P.gold < CFG.FIEF_CLAIM_GOLD) return `The Crown's fee is ${fmt(CFG.FIEF_CLAIM_GOLD)}g. You have ${fmt(P.gold)}g.`; return null; }
+function claimFief(id) { const f = fiefById(id), P = G.player; if (!f) return false; const why = fiefClaimCheck(f); if (why) { log(why, 'warn'); return false; }
+  P.gold -= CFG.FIEF_CLAIM_GOLD; P.fief = { id: f.id, name: f.name, claimDay: gameDay(), blds: [], stock: {}, store: { items: {}, gold: 0, food: 20 }, acc: {}, people: [], lastT: G.time, nextId: 1, log: [], pilferDay: gameDay(), dismissed: {} };
+  P.discovered[f.id] = true; fiefLog(`Claimed ${f.name} for ${fmt(CFG.FIEF_CLAIM_GOLD)}g.`);
+  log(`🏰 ${f.name} is yours! Invite townsfolk who are your Friends as workers, bring building materials, and raise a Manor Hall first.`, 'gold'); sfx('level'); UI.dirty = true; return true; }
+function fiefLog(t) { const F = fief(); if (!F) return; F.log.unshift(`Day ${gameDay() + 1}: ${t}`); F.log.length = Math.min(F.log.length, 12); }
+// ---- recruiting townsfolk (favor system) ----
+function fiefRecruitCheck(n, role) { const P = G.player, F = fief(); if (!F) return 'You have no fief.';
+  if (!n || n.trainer || n.court || n.crown || n.job === 'elder') return 'They have duties they cannot leave.';
+  if (P.companion && P.companion.npcId === n.id) return 'They are travelling with you as your companion.';
+  if (n.atFief) return 'They already live at your fief.';
+  if (F.dismissed[n.id] !== undefined && F.dismissed[n.id] === gameDay()) return 'They only just moved back to town. Ask again tomorrow.';
+  const need = role === 'settler' ? CFG.FIEF_SETTLER_AFF : CFG.FIEF_WORKER_AFF, aff = P.affinity[n.id] || 0;
+  if (aff < need) return `Needs ${need} friendship (${affTier(need)}) to come as a ${role}. You have ${aff}.`;
+  if (F.people.length >= fiefCap()) return `Your fief has room for ${fiefCap()} people. Build ${fiefHas('hall') ? 'cottages' : 'the Manor Hall'} for more.`;
+  if (n.job === 'guard' && G.npcs.filter(x => x.job === 'guard' && !x.atFief).length <= CFG.FIEF_TOWN_GUARDS_MIN) return 'The town can\'t spare another guard.';
+  return null; }
+function fiefRecruit(n, role) { const why = fiefRecruitCheck(n, role); if (why) { log(why, 'warn'); return false; } const F = fief();
+  F.people.push({ id: n.id, role, since: gameDay() }); n.atFief = role; n.fiefT = null; n.path = null; n.hidden = true;
+  fiefLog(`${n.name} moved in as a ${role}.`); log(`${n.name} packs up and heads for ${F.name} as a ${role}${role === 'worker' ? ' (builds, then staffs your workshops)' : ' (pays rent once there are cottages)'}.`, 'gold');
+  npcSay(n, role === 'worker' ? 'I\'ll bring my tools!' : 'A new home? Gladly!'); UI.dirty = true; return true; }
+function fiefDismiss(n) { const F = fief(); if (!F) return; F.people = F.people.filter(p => p.id !== n.id); n.atFief = null; n.hidden = false; n.path = null; n.act = null;
+  if (n.home) { n.x = (n.home.outX + 0.5) * CFG.TILE; n.y = (n.home.outY + 0.5) * CFG.TILE; } F.dismissed[n.id] = gameDay(); fiefLog(`${n.name} moved back to town.`); log(`${n.name} moves back to Hearthvale.`, 'dim'); UI.dirty = true; }
+function fiefNpcButtons(n, btns) { const F = fief(); if (!F || !n || n.trainer || n.court || n.crown) return;
+  if (n.atFief) { const other = n.atFief === 'worker' ? 'settler' : 'worker';
+    btns.push({ label: `🏰 Make ${n.name} a ${other}`, disabled: other === 'settler' && (G.player.affinity[n.id] || 0) < CFG.FIEF_SETTLER_AFF, tt: other === 'settler' ? `Settlers need ${CFG.FIEF_SETTLER_AFF} friendship.` : '', fn: () => { const p = F.people.find(x => x.id === n.id); if (p) { p.role = other; n.atFief = other; fiefLog(`${n.name} is now a ${other}.`); } UI.npc(n); } });
+    btns.push({ label: `Send ${n.name} back to town`, fn: () => { fiefDismiss(n); UI.close(); } }); return; }
+  if (n.job === 'elder') return;
+  for (const role of ['worker', 'settler']) { const why = fiefRecruitCheck(n, role); btns.push({ label: `🏰 Invite to ${F.name} as a ${role}`, disabled: !!why, tt: why || (role === 'worker' ? 'Workers build, then staff farms, yards and workshops.' : 'Settlers live in cottages and pay rent.'), fn: () => { fiefRecruit(n, role); UI.npc(n); } }); } }
+// ---- materials: deposit into the construction stockpile ----
+function fiefMatInBag(cat) { const P = G.player, T = FIEF_MATS[cat], out = []; for (const s of P.inv) if (s && !s.kind && T.test(s.id)) out.push(s); return out.sort((a, b) => (ITEMS[a.id].tier || 0) - (ITEMS[b.id].tier || 0) || ITEMS[a.id].value - ITEMS[b.id].value); }
+function fiefBagCount(cat) { return fiefMatInBag(cat).reduce((a, s) => a + s.qty, 0); }
+function fiefDeposit(cat, qty) { const F = fief(); if (!F) return 0; let left = qty, got = 0; for (const s of fiefMatInBag(cat)) { if (left <= 0) break; const a = Math.min(left, s.qty); invRemove(G.player.inv, s.id, a); left -= a; got += a; }
+  F.stock[cat] = (F.stock[cat] || 0) + got; if (got) log(`Deposited ${got} ${FIEF_MATS[cat].name.toLowerCase()} in the construction stockpile.`, 'dim'); UI.dirty = true; return got; }
+// ---- can this building be started? ----
+function fiefStartCheck(kind) { const F = fief(), D = FIEF_BLD[kind], P = G.player; if (!F) return 'You have no fief.';
+  if (fiefBuilding()) return `Your workers are busy on the ${FIEF_BLD[fiefBuilding().kind].name}.`;
+  if (kind !== 'hall' && !fiefHas('hall')) return 'Build the Manor Hall first.';
+  if (F.blds.filter(b => b.kind === kind).length >= D.max) return D.max === 1 ? 'You already have one.' : `At most ${D.max}.`;
+  if (P.gold < D.gold) return `Labor costs ${fmt(D.gold)}g. You have ${fmt(P.gold)}g.`;
+  for (const [c, q] of Object.entries(D.mats)) if ((F.stock[c] || 0) < q) return `The stockpile needs ${q} ${FIEF_MATS[c].name.toLowerCase()} (has ${F.stock[c] || 0}).`;
+  const W = fiefPeople('worker').length; if (W < D.workers) return `Needs ${D.workers} workers on site. You have ${W}.`;
+  return null; }
+// placement: inside the plot (one tile in from the stakes), clear ground, and a one-tile path around other buildings
+function fiefPlaceOk(kind, x, y) { const f = fiefPlot(), D = FIEF_BLD[kind], m = G.maps.world; if (!f || !D) return 'No plot.';
+  if (x < f.x0 + 1 || y < f.y0 + 1 || x + D.w > f.x0 + f.w - 1 || y + D.h > f.y0 + f.h - 1) return 'Must fit inside the plot.';
+  let path = false; for (let yy = y - 1; yy <= y + D.h; yy++) for (let xx = x - 1; xx <= x + D.w; xx++) { const o = m.objAt(xx, yy), inner = xx >= x && xx < x + D.w && yy >= y && yy < y + D.h;
+    if (o && o.type === 'fiefb') { if (inner) return 'Overlaps another building.'; path = true; continue; }
+    if (inner && (m.solidAt(xx, yy) || o)) return 'Something is in the way.'; }
+  return path ? 'Leave a one-tile path between buildings.' : null; }
+function fiefStart(kind, x, y) { const why = fiefStartCheck(kind); if (why) { log(why, 'warn'); return false; } const F = fief(), D = FIEF_BLD[kind], f = fiefPlot();
+  if (D.auto) { x = f.x0; y = f.y0; } else { const pw = fiefPlaceOk(kind, x, y); if (pw) { log(pw, 'warn'); return false; } }
+  G.player.gold -= D.gold; for (const [c, q] of Object.entries(D.mats)) F.stock[c] -= q;
+  const b = { k: F.nextId++, kind, x, y, done: false, prog: 0, fine: 0, started: G.time }; F.blds.push(b); fiefAddObj(b);
+  fiefLog(`Started the ${D.name} (${fmt(D.gold)}g labor).`); log(`🔨 Work begins on the ${D.name}. It takes about ${D.hours} in-game hours with ${D.workers} workers (more workers go faster).`, 'gold'); sfx('craft'); UI.dirty = true; return true; }
+function fiefFineCheck(b) { const D = FIEF_BLD[b.kind], up = D.fine && D.fine[b.fine || 0], P = G.player; if (!b.done) return 'Finish building it first.'; if (!up) return 'Fully upgraded.';
+  if (P.gold < up.gold) return `Needs ${fmt(up.gold)}g.`; for (const [id, q] of Object.entries(up.items)) if (invCount(P.inv, id) < q) return `Needs ${q} ${ITEMS[id].name} (you have ${invCount(P.inv, id)}).`; return null; }
+function fiefFine(b) { const why = fiefFineCheck(b); if (why) { log(why, 'warn'); return false; } const up = FIEF_BLD[b.kind].fine[b.fine || 0], P = G.player;
+  P.gold -= up.gold; for (const [id, q] of Object.entries(up.items)) invRemove(P.inv, id, q); b.fine = (b.fine || 0) + 1; fiefLog(`Upgraded: ${up.name}.`); log(`✨ ${FIEF_BLD[b.kind].name} upgraded: ${up.name} (${up.text}).`, 'gold'); fiefRefreshObj(b); UI.dirty = true; return true; }
+function fiefDemolish(b) { const F = fief(); if (!F) return; if (b.kind === 'hall' && F.blds.length > 1) return log('Clear the other buildings before you pull down the Hall.', 'warn');
+  const D = FIEF_BLD[b.kind]; G.player.gold += Math.floor(D.gold * 0.5 * (b.done ? 1 : 1)); F.blds = F.blds.filter(x => x !== b); fiefRemoveObj(b); if (b.kind === 'palisade') fiefPalisade(false);
+  fiefLog(`Pulled down the ${D.name}.`); log(`The ${D.name} is pulled down. Half the labor money comes back (${fmt(Math.floor(D.gold * 0.5))}g); the materials are lost.`, 'dim'); UI.dirty = true; }
+// ---- world objects ----
+function fiefAddObj(b) { const m = G.maps.world, D = FIEF_BLD[b.kind]; if (!m || D.auto) { if (D.auto && b.done) fiefPalisade(true); return; }
+  for (let yy = b.y; yy < b.y + D.h; yy++) for (let xx = b.x; xx < b.x + D.w; xx++) { const o = m.objAt(xx, yy); if (o && o.type !== 'fiefb') { m.objects.splice(m.objects.indexOf(o), 1); m.objGrid.delete(m.idx(xx, yy)); m.objSolid[m.idx(xx, yy)] = 0; } }
+  const o = { type: 'fiefb', fb: b, kind: b.kind, x: b.x, y: b.y, w: D.w, h: D.h, solid: true, name: D.name, sortBias: (D.h - 1) * CFG.TILE, doorX: b.x + (D.w >> 1), doorY: b.y + D.h - 1 };
+  m.addObj(o); Object.defineProperty(b, '_o', { enumerable: false, value: o, writable: true });
+  const P = G.player, ptx = Math.floor(P.x / CFG.TILE), pty = Math.floor(P.y / CFG.TILE); if (P.map === 'world' && ptx >= b.x && ptx < b.x + D.w && pty >= b.y && pty < b.y + D.h) { P.x = (o.doorX + 0.5) * CFG.TILE; P.y = (b.y + D.h + 0.6) * CFG.TILE; } }
+function fiefRemoveObj(b) { const m = G.maps.world, o = b._o; if (!m || !o) return; const i = m.objects.indexOf(o); if (i >= 0) m.objects.splice(i, 1);
+  for (let yy = o.y; yy < o.y + o.h; yy++) for (let xx = o.x; xx < o.x + o.w; xx++) { const k = m.idx(xx, yy); if (m.objGrid.get(k) === o) { m.objGrid.delete(k); m.objSolid[k] = 0; } } b._o = null; }
+function fiefRefreshObj(b) { if (b._o) b._o.name = FIEF_BLD[b.kind].name + (b.fine ? ' · ' + FIEF_BLD[b.kind].fine[b.fine - 1].name : ''); if (b.kind === 'palisade' && b.done) fiefPalisade(true); }
+// the palisade ring: walls on the plot border with a 3-tile gate in the middle of each side (frac < 1 while it is being built)
+function fiefPalisadeTiles(f) { const out = [], gate = (i, n) => Math.abs(i - (n >> 1)) <= 1;
+  for (let x = f.x0 + 1; x < f.x0 + f.w - 1; x++) { if (!gate(x - f.x0, f.w)) { out.push([x, f.y0]); out.push([x, f.y0 + f.h - 1]); } }
+  for (let y = f.y0 + 1; y < f.y0 + f.h - 1; y++) { if (!gate(y - f.y0, f.h)) { out.push([f.x0, y]); out.push([f.x0 + f.w - 1, y]); } } return out; }
+function fiefPalisade(on, frac = 1) { const f = fiefPlot(), m = G.maps.world; if (!f || !m) return; const tl = fiefPalisadeTiles(f), n = Math.floor(tl.length * frac);
+  tl.forEach(([x, y], i) => { if (m.objAt(x, y)) return; const want = on && i < n ? T.PALISADE : T.GRASS; if (m.tile(x, y) !== want && (m.tile(x, y) === T.GRASS || m.tile(x, y) === T.PALISADE)) m.set(x, y, want); }); if (typeof wChunkInvalidateAll === 'function') wChunkInvalidateAll(m); }
+function fiefAfterLoad() { const P = G.player, m = G.maps.world; for (const n of G.npcs) { n.atFief = null; } if (!P || !P.fief || !P.fief.id || !m) return; const F = P.fief;
+  F.blds = F.blds || []; F.people = F.people || []; F.stock = F.stock || {}; F.store = F.store || { items: {}, gold: 0, food: 0 }; F.acc = F.acc || {}; F.dismissed = F.dismissed || {}; F.log = F.log || []; F.nextId = F.nextId || F.blds.length + 1; if (F.lastT === undefined || F.lastT > G.time) F.lastT = G.time;
+  for (const b of F.blds) fiefAddObj(b); const pal = F.blds.find(b => b.kind === 'palisade'); if (pal) fiefPalisade(true, pal.done ? 1 : pal.prog / FIEF_BLD.palisade.hours);
+  F.people = F.people.filter(p => { const n = fiefNpc(p.id); if (!n) return false; n.atFief = p.role; n.hidden = true; return true; }); }
+// ---- economy: per in-game day rates (modest on purpose; output stops piling up when the storehouse is full) ----
+function fiefTierFor(kind) { const f = fiefPlot(), z = f && ZONES[ZONE_IDX[f.zone]]; const arr = z && z.nodes && z.nodes[kind]; return arr ? arr[0] : 2; }
+function fiefLocalItem(kind, bump) { const f = fiefPlot(); const tier = Math.min(5, fiefTierFor(kind) + (bump ? 1 : 0)); const v = variantFor(kind, tier, f ? f.zone : '', f ? hash2(f.cx, f.cy, 1414) : 0);
+  const pre = { ore: 'ore_', tree: 'log_', herb: 'herb_', fish: 'fish_' }[kind]; return pre + (v ? v.key : TIERS[tier][kind === 'tree' ? 'wood' : kind]); }
+function fiefStoreDays() { const s = fiefDone('storehouse')[0]; return s ? (s.fine ? 7 : 5) : 2; }
+function fiefRates() { const F = fief(), r = { food: 0, eat: 0, gold: 0, items: {}, staffed: {}, notes: [] }; if (!F) return r;
+  const people = F.people.length, settlers = fiefPeople('settler').length; let freeW = fiefPeople('worker').length; const bld = fiefBuilding(); if (bld) freeW = Math.max(0, freeW - FIEF_BLD[bld.kind].workers);
+  r.eat = people; const hungry = F.store.food <= 0.01 && F.hungry; const mult = hungry ? 0.5 : 1; r.hungry = hungry;
+  for (const k of ['farm', 'tower', 'lumber', 'quarry', 'smithy', 'market']) for (const b of fiefDone(k)) { if (freeW > 0) { freeW--; r.staffed[b.k] = true; } }
+  const on = k => fiefDone(k).filter(b => r.staffed[b.k]);
+  for (const b of on('farm')) r.food += 14 * (b.fine ? 1.4 : 1);
+  const hall = fiefDone('hall')[0]; if (hall) r.food += 3; // the Hall's kitchen garden
+  if (hall) { const cotCap = fiefDone('cottage').reduce((a, b) => a + 3 + (b.fine ? 1 : 0), 0); const housed = Math.min(settlers, cotCap);
+    let g = people * 4 * (1 + 0.25 * (hall.fine || 0)) + housed * 8; const mk = on('market')[0]; if (mk) g *= 1.3 + (mk.fine ? 0.15 : 0); r.gold = g * mult; r.housed = housed; if (settlers > housed) r.notes.push(`${settlers - housed} settler(s) have no cottage and pay no rent.`); }
+  for (const b of on('lumber')) { const id = fiefLocalItem('tree', b.fine); r.items[id] = (r.items[id] || 0) + 8 * (b.fine ? 1.25 : 1) * mult; }
+  for (const b of on('quarry')) { r.items.stone_block = (r.items.stone_block || 0) + 6 * (b.fine ? 1.25 : 1) * mult; const id = fiefLocalItem('ore', b.fine); r.items[id] = (r.items[id] || 0) + 3 * (b.fine ? 1.25 : 1) * mult; }
+  const sm = on('smithy')[0]; if (sm) r.smelt = (sm.fine ? 8 : 4) * mult;
+  if (people && !r.food) r.notes.push('No staffed farm: your people eat what is stored, then go hungry (output halves).');
+  return r; }
+// advance the fief: cheap arithmetic on the time since the last tick (runs every few seconds wherever you are)
+function fiefSim() { const F = fief(); if (!F) return; const dt = G.time - F.lastT; if (dt <= 0) { F.lastT = G.time; return; } F.lastT = G.time; const day = dt / FIEF_DAY();
+  // construction
+  const b = fiefBuilding(); if (b) { const D = FIEF_BLD[b.kind], W = fiefPeople('worker').length; const sp = W >= D.workers ? Math.min(1.6, 1 + 0.15 * (W - D.workers)) : 0;
+    const before = b.prog; b.prog = Math.min(D.hours, b.prog + dt / FIEF_HOUR() * sp); b.stalled = sp === 0;
+    if (D.auto) fiefPalisade(true, b.prog / D.hours);
+    if (b.prog >= D.hours) { b.done = true; b.doneAt = G.time; fiefLog(`Finished the ${D.name}.`); log(`🏰 The ${D.name} at ${F.name} is finished!`, 'gold'); if (D.auto) fiefPalisade(true); fiefRefreshObj(b); sfx('level'); }
+    else if (Math.floor(before / D.hours * 3) !== Math.floor(b.prog / D.hours * 3)) UI.dirty = true; }
+  const r = fiefRates(), cap = fiefStoreDays(), S = F.store;
+  // food
+  S.food += (r.food - r.eat) * day; const foodCap = Math.max(r.eat * 2, 10); F.hungry = S.food <= 0 && r.eat > r.food; if (S.food < 0) S.food = 0;
+  if (S.food > foodCap) { const spare = S.food - foodCap; S.food = foodCap; if (fiefDone('market').length && r.staffed[fiefDone('market')[0].k]) r.gold += spare * 1.5 / Math.max(day, 1e-9); else F.acc.bread = (F.acc.bread || 0) + spare / 2; }
+  // gold and goods, capped by the storehouse
+  const goldCap = Math.max(50, (r.gold || 0) * cap); S.gold = Math.min(goldCap, S.gold + (r.gold || 0) * day);
+  for (const [id, rate] of Object.entries(r.items)) { F.acc[id] = (F.acc[id] || 0) + rate * day; }
+  if (r.smelt) { const ores = Object.keys(S.items).filter(id => id.startsWith('ore_') && S.items[id] >= 2); for (const id of ores) { F.acc['smelt|' + id] = (F.acc['smelt|' + id] || 0) + r.smelt * day / ores.length; } }
+  for (const k of Object.keys(F.acc)) { const whole = Math.floor(F.acc[k]); if (whole < 1) continue; F.acc[k] -= whole;
+    if (k.startsWith('smelt|')) { const ore = k.slice(6), bar = 'bar_' + ore.slice(4); const n = Math.min(whole, S.items[ore] || 0) >> 1 << 1; if (n >= 2 && ITEMS[bar]) { S.items[ore] -= n; if (!S.items[ore]) delete S.items[ore]; S.items[bar] = (S.items[bar] || 0) + n / 2; } continue; }
+    const id = k === 'bread' ? 'bread' : k, rate = k === 'bread' ? Math.max(r.food - r.eat, 1) / 2 : (r.items[k] || 0), lim = Math.ceil(rate * cap) || 0;
+    S.items[id] = Math.min(Math.max(lim, S.items[id] || 0), (S.items[id] || 0) + whole); }
+  // thieves (light): once a day without a staffed watchtower they take a share of the storehouse
+  const d = gameDay(); if (F.pilferDay !== d) { const tower = fiefDone('tower').find(t => r.staffed[t.k]); const pal = fiefDone('palisade')[0];
+    const share = tower ? 0 : pal ? (pal.fine ? 0 : 0.05) : 0.1; F.pilferDay = d;
+    if (share > 0) { let took = 0; for (const id of Object.keys(S.items)) { const n = Math.floor(S.items[id] * share); if (n > 0) { S.items[id] -= n; took += n; } } const g = Math.floor(S.gold * share); S.gold -= g; if (took || g) fiefLog(`Thieves took ${took} goods and ${g}g in the night. A staffed watchtower stops them.`); } } }
+function fiefCollect() { const F = fief(), P = G.player; if (!F) return; const S = F.store; let n = 0; const g = Math.floor(S.gold); P.gold += g; S.gold -= g;
+  for (const id of Object.keys(S.items)) { const q = Math.floor(S.items[id]); if (q <= 0) { delete S.items[id]; continue; } const left = invAdd(P.inv, id, q); n += q - left; S.items[id] = left + (S.items[id] - q); if (!S.items[id]) delete S.items[id]; }
+  log(`Collected ${g}g${n ? ` and ${n} goods` : ''} from the storehouse.${Object.keys(S.items).length ? ' (Your bag is full; the rest waits.)' : ''}`, g || n ? 'gold' : 'dim'); if (g) sfx('coin'); UI.dirty = true; }
+// ---- people at the fief: walk between their workplace and home when you are near; hidden (and free) when you are far ----
+function fiefNpcUpdate(n, dt) { const f = fiefPlot(), P = G.player, m = G.maps.world, TS = CFG.TILE; if (!f || !m) return;
+  const near = P.map === 'world' && Math.abs(P.x / TS - f.cx) < CFG.FIEF_NEAR_TILES && Math.abs(P.y / TS - f.cy) < CFG.FIEF_NEAR_TILES; if (!near) { n.hidden = true; n.fiefT = null; return; }
+  if (n.hidden || !n.fiefT) { n.hidden = false; const s = fiefSpot(n, true); n.x = (s[0] + 0.5) * TS; n.y = (s[1] + 0.5) * TS; n.fiefT = s; n.waitT = randf(1, 4); n.path = null; }
+  if (n.bubble) { n.bubble.t -= dt; if (n.bubble.t <= 0) n.bubble = null; }
+  if (n.path && n.path.length) { const [tx, ty] = n.path[0], gx = (tx + 0.5) * TS, gy = (ty + 0.5) * TS, d = dist(n.x, n.y, gx, gy); n.moving = true;
+    if (d < 3) n.path.shift(); else { const sp = (n.speed || 70) * dt; n.facing = Math.atan2(gy - n.y, gx - n.x); n.x += (gx - n.x) / d * Math.min(sp, d); n.y += (gy - n.y) / d * Math.min(sp, d); } return; }
+  n.moving = false; n.waitT = (n.waitT || 0) - dt; if (n.waitT > 0) return;
+  const s = fiefSpot(n, false); n.path = findPath(m, Math.floor(n.x / TS), Math.floor(n.y / TS), s[0], s[1], 1500) || null; n.waitT = randf(4, 10); n.act = 'work';
+  if (chance(0.25)) npcSay(n, pick(fiefBuilding() && n.atFief === 'worker' ? ['Another beam up!', 'Hold that plank!', 'Mind the scaffold!', 'Nearly there.'] : ['Good soil here.', 'Fine day for it.', 'The hall looks grand.', 'I like it out here.']), 3); }
+function fiefSpot(n, first) { const f = fiefPlot(), F = fief(), D = k => FIEF_BLD[k]; const seed = ((seedOf(n.id) >>> 0) + (first ? 0 : Math.floor(G.time / 7))) >>> 0;
+  const bld = fiefBuilding(), mine = F.blds.filter(b => b.done && !FIEF_BLD[b.kind].auto);
+  let b = null; if (n.atFief === 'worker' && bld && !FIEF_BLD[bld.kind].auto) b = bld; else if (mine.length) b = mine[seed % mine.length];
+  if (b) { const d = D(b.kind), side = seed % 3; return side === 0 ? [b.x + (seed % d.w), b.y + d.h] : side === 1 ? [b.x - 1, b.y + (seed % d.h)] : [b.x + d.w, b.y + ((seed >> 2) % d.h)]; }
+  return [f.x0 + 2 + (seed % Math.max(1, f.w - 4)), f.y0 + 2 + ((seed >> 3) % Math.max(1, f.h - 4))]; }
+// ---- hooks into the game ----
+const _updateNpc114 = updateNpc; updateNpc = function (n, m, dt) { if (n.atFief) return fiefNpcUpdate(n, dt); return _updateNpc114.apply(this, arguments); };
+let _fiefT = 0; const _homeTick114 = homeTick; homeTick = function (dt) { _homeTick114.apply(this, arguments); _fiefT -= dt; if (_fiefT <= 0) { _fiefT = 2; try { fiefSim(); } catch (e) { console.error(e); } } };
+const _applySave114 = applySave; applySave = function () { const r = _applySave114.apply(this, arguments); try { fiefAfterLoad(); } catch (e) { console.error(e); } return r; };
+// monsters keep out of a fief with a staffed watchtower (40 tiles with the upgrade) or behind a finished palisade
+function fiefGuarded(tx, ty) { const F = fief(), f = fiefPlot(); if (!F || !f) return false; const r = fiefRates(), tw = fiefDone('tower').find(t => r.staffed[t.k]);
+  if (tw) { const R = tw.fine ? 40 : 28; if (Math.abs(tx - f.cx) < R + f.w / 2 && Math.abs(ty - f.cy) < R + f.h / 2) return true; }
+  if (fiefHas('palisade') && tx >= f.x0 && tx < f.x0 + f.w && ty >= f.y0 && ty < f.y0 + f.h) return true; return false; }
+const _spawnTick114 = spawnTick; spawnTick = function (m) { const before = m.monsters.length; _spawnTick114.apply(this, arguments); if (m.id !== 'world' || !fief() || m.monsters.length === before) return;
+  for (let i = m.monsters.length - 1; i >= before; i--) { const mo = m.monsters[i]; if (!mo.raid && !mo.bossId && fiefGuarded(mo.x / CFG.TILE, mo.y / CFG.TILE)) m.monsters.splice(i, 1); } };
+// the fief smithy works as a forge (any rank) when you stand next to it
+const _nearStation114 = nearStation; nearStation = function (st) { const r = _nearStation114.apply(this, arguments); if (r || st !== 'forge') return r; const P = G.player, TS = CFG.TILE;
+  for (const b of fiefDone('smithy')) { const D = FIEF_BLD.smithy; const cx = clamp(P.x / TS, b.x, b.x + D.w), cy = clamp(P.y / TS, b.y, b.y + D.h); if (P.map === 'world' && dist(cx, cy, P.x / TS, P.y / TS) < 3) return { type: 'station', station: 'forge', fief: true }; } return null; };
+function fiefBless() { const F = fief(), P = G.player; if (!F) return; if (F.blessDay === gameDay()) return log('You have already prayed here today.', 'dim'); F.blessDay = gameDay(); const c = fiefDone('chapel')[0], n = c && c.fine ? 10 : 6;
+  addBuff(P, { id: 'fief_bless', dur: 1200, regen: 4, stats: { str: n, dex: n, int: n, vit: n } }); log(`🙏 The Fief Blessing settles on you: +${n} to all stats and +4 HP/s for 20 minutes.`, 'gold'); sfx('level'); UI.dirty = true; }
+// ---- UI: claim screen (replaces the v1.13 "coming soon" dialog) ----
+UI.fiefInfo = function (id) {
+  const f = fiefById(id); if (!f) return; const st = fiefUnlockState(), P = G.player, z = ZONES[ZONE_IDX[f.zone]], F = fief();
+  if (F && F.id === f.id) return UI.fief();
+  if (!P.discovered[f.id]) P.discovered[f.id] = true;
+  const yes = ok => ok ? '<span style="color:#7f7">✓</span>' : '<span style="color:#f77">✗</span>';
+  const res = [f.water ? 'fresh water' : null, f.wood ? 'woodland' : null, f.stone ? 'stone' : null].filter(Boolean);
+  const why = fiefClaimCheck(f), gold = P.gold >= CFG.FIEF_CLAIM_GOLD;
+  const loc = k => { const v = variantFor(k, (z && z.nodes && z.nodes[k] ? z.nodes[k][0] : 2), f.zone, hash2(f.cx, f.cy, 1414)); const pre = { ore: 'ore_', tree: 'log_' }[k]; return v ? ITEMS[pre + v.key].name : '?'; };
+  const body = `<div class="quest"><b>${esc(f.name)}</b> · ${esc(f.sizeName)} fief plot (${f.w} × ${f.h} tiles)<br>${esc(z ? z.name : f.zone)}, level ${f.level} land · ${esc(dirFromTown(f.cx, f.cy))}<br>
+    <span class="small">Nearby: ${res.length ? res.join(', ') : 'open land (bring your own materials)'} · a lumber yard here cuts <b>${esc(loc('tree'))}</b>, a quarry digs <b>${esc(loc('ore'))}</b></span></div>
+    <div class="dlg-line">Crown land, surveyed and staked by the Royal Surveyor. Pay the Crown's fee and it becomes your fief: invite townsfolk who owe you their friendship, pay for their labor, bring the materials, and raise a Manor Hall and a village around it.</div>
+    <div class="small"><b>To claim:</b> level ${CFG.FIEF_MIN_LEVEL} ${yes(st.lvlOk)} (you: ${st.level}) · Royal Standing ${CFG.FIEF_MIN_STANDING}, "${esc(standingTier(CFG.FIEF_MIN_STANDING))}" ${yes(st.standOk)} (you: ${Math.floor(st.standing)}) · fee <span class="gold">${fmt(CFG.FIEF_CLAIM_GOLD)}g</span> ${yes(gold)}</div>
+    <div class="small dim" style="margin-top:4px">${F ? `You already hold <b>${esc(F.name)}</b>. ` : ''}One fief per noble for now. ${(G.maps.world.fiefs || []).length} plots are staked out in the lands past level 20.</div>
+    ${why ? `<div class="small bad" style="margin-top:4px">${esc(why)}</div>` : ''}`;
+  this.dialog('Fief plot', body, [{ label: `⚑ Claim ${f.name} (${fmt(CFG.FIEF_CLAIM_GOLD)}g)`, disabled: !!why, fn: () => { if (claimFief(f.id)) UI.fief(); } }, { label: 'Close', fn: () => UI.close() }]);
+};
+// ---- UI: the fief panel (settlers, buildings, stockpile, income) ----
+UI.fief = function (tab) {
+  const F = fief(), P = G.player; if (!F) return log('You hold no fief yet. Find a staked fief plot past the level 20 lands and claim it (level 20, Royal Standing 60).', 'warn');
+  this._fiefTab = tab || this._fiefTab || 'overview'; const f = fiefPlot(), r = fiefRates(), S = F.store, cap = fiefCap(), bld = fiefBuilding();
+  const tabs = [['overview', 'Overview'], ['build', 'Construction'], ['people', 'People'], ['stock', 'Stockpile']].map(([k, n]) => `<button data-ft="${k}" ${k === this._fiefTab ? 'class="sel" disabled' : ''}>${n}</button>`).join('');
+  let html = `<div class="small dim">${esc(f.sizeName)} fief in ${esc(ZONES[ZONE_IDX[f.zone]].name)} · ${esc(dirFromTown(f.cx, f.cy))}. Claimed day ${F.claimDay + 1}. Press <b>F</b> to open this panel.</div><div style="margin:6px 0">${tabs}</div>`;
+  const prog = b => { const D = FIEF_BLD[b.kind], p = b.prog / D.hours; return `${Math.floor(p * 100)}% · ${p < 0.4 ? 'foundations' : 'scaffolding'}${b.stalled ? ' · <span class="bad">stalled: needs ' + D.workers + ' workers</span>' : ` · ~${Math.max(0, D.hours - b.prog).toFixed(1)} h left`}`; };
+  if (this._fiefTab === 'overview') {
+    const items = Object.entries(S.items).filter(([, q]) => q >= 1);
+    html += `<div class="quest"><b>People:</b> ${F.people.length}/${cap} (${fiefPeople('worker').length} workers, ${fiefPeople('settler').length} settlers) · <b>Buildings:</b> ${F.blds.filter(b => b.done).length}${bld ? ` · building the ${esc(FIEF_BLD[bld.kind].name)} (${prog(bld)})` : ''}<br>
+      <b>Per day:</b> <span class="gold">${Math.round(r.gold || 0)}g</span> income · food ${Math.round(r.food)} grown, ${r.eat} eaten${r.hungry ? ' · <span class="bad">hungry: output halved</span>' : ''}${Object.keys(r.items).length ? ' · ' + Object.entries(r.items).map(([id, q]) => `${q.toFixed(q % 1 ? 1 : 0)} ${esc(ITEMS[id].name)}`).join(', ') : ''}${r.smelt ? ` · smelts ${r.smelt} ore` : ''}<br>
+      <span class="small dim">The storehouse keeps ${fiefStoreDays()} days of output; past that, nothing more piles up.${fiefHas('tower') ? '' : ' Without a staffed watchtower, thieves take a share at night.'}</span>${r.notes.map(t => `<br><span class="small bad">${esc(t)}</span>`).join('')}</div>
+      <div class="quest"><b>Storehouse:</b> <span class="gold">${Math.floor(S.gold)}g</span> · food ${Math.floor(S.food)}${items.map(([id, q]) => ` · ${Math.floor(q)}× ${esc(ITEMS[id].name)}`).join('')}<br><button data-fc="1" ${Math.floor(S.gold) || items.length ? '' : 'disabled'}>Collect everything</button></div>
+      <div class="small dim">${F.log.slice(0, 5).map(esc).join('<br>')}</div>`;
+  } else if (this._fiefTab === 'build') {
+    const W = fiefPeople('worker').length;
+    html += `<div class="small">Labor is paid in gold when work starts; materials come out of the construction stockpile (see the Stockpile tab). One project at a time. Workers on site: <b>${W}</b>. Gold: <span class="gold">${fmt(P.gold)}g</span></div>`;
+    for (const k of FIEF_ORDER) { const D = FIEF_BLD[k], have = F.blds.filter(b => b.kind === k), why = fiefStartCheck(k), lockHall = k !== 'hall' && !fiefHas('hall');
+      const mats = Object.entries(D.mats).map(([c, q]) => `<span class="${(F.stock[c] || 0) >= q ? '' : 'bad'}">${q} ${esc(FIEF_MATS[c].name.toLowerCase())}</span>`).join(', ');
+      const fine = D.fine ? D.fine.map(u => `${esc(u.name)}: ${Object.entries(u.items).map(([id, q]) => q + '× ' + esc(ITEMS[id].name)).join(', ')} + ${fmt(u.gold)}g (${esc(u.text)})`).join('<br>') : '';
+      html += `<div class="rec ${lockHall ? 'dim' : ''}"><b>${esc(D.name)}</b> <span class="small dim">${D.auto ? 'whole plot border' : D.w + '×' + D.h + ' tiles'} · ${have.length}/${D.max} built · ${D.hours} h · ${D.workers} workers</span><br>
+        <span class="small">${esc(D.func)}</span><br><span class="small">Cost: <span class="gold">${fmt(D.gold)}g</span> labor + ${mats}</span>${fine ? `<br><span class="small" style="color:#9fd7f5">Fine finish: ${fine}</span>` : ''}
+        <br><button data-fb="${k}" ${why ? 'disabled' : ''} title="${esc(why || '')}">${D.auto ? 'Build' : 'Place & build'}</button>${why ? ` <span class="small dim">${esc(why)}</span>` : ''}</div>`; }
+    html += F.blds.length ? '<h3>Your buildings</h3>' + F.blds.map(b => { const D = FIEF_BLD[b.kind], up = D.fine && D.fine[b.fine || 0], fw = fiefFineCheck(b);
+      return `<div class="small">${esc(D.name)}${b.fine ? ' · ' + esc(D.fine[b.fine - 1].name) : ''} · ${b.done ? (D.staff ? (r.staffed[b.k] ? 'staffed' : '<span class="bad">no worker</span>') : 'done') : prog(b)}
+        ${up && b.done ? ` <button data-fu="${b.k}" ${fw ? 'disabled' : ''} title="${esc(fw || '')}">Upgrade: ${esc(up.name)}</button>` : ''} <button data-fd="${b.k}">Pull down</button></div>`; }).join('') : '';
+  } else if (this._fiefTab === 'people') {
+    html += `<div class="small">Invite townsfolk by talking to them in Hearthvale. <b>Workers</b> need ${CFG.FIEF_WORKER_AFF} friendship (${affTier(CFG.FIEF_WORKER_AFF)}): they build, then staff farms, yards and workshops. <b>Settlers</b> need ${CFG.FIEF_SETTLER_AFF} (${affTier(CFG.FIEF_SETTLER_AFF)}): they live in cottages and pay rent. Room for ${cap} (Hall ${fiefHas('hall') ? '6' : 'not built: 4 in tents'}, +3 per cottage, +2 for a chapel).</div>`;
+    html += F.people.length ? F.people.map(p => { const n = fiefNpc(p.id); return n ? `<div class="small">• <b>${esc(n.name)}</b> · ${RACES[n.race].name} ${JOBS[n.job] ? JOBS[n.job].name : n.job} · ${p.role} since day ${p.since + 1} · friendship ${G.player.affinity[n.id] || 0} <button data-fp="${n.id}">Send to town</button></div>` : ''; }).join('') : '<div class="small dim">Nobody lives here yet.</div>';
+    const cands = G.npcs.filter(n => !n.atFief && (P.affinity[n.id] || 0) >= CFG.FIEF_WORKER_AFF && !fiefRecruitCheck(n, 'worker')).slice(0, 12);
+    if (cands.length) html += `<h3>Friends who would come</h3>` + cands.map(n => `<div class="small">${esc(n.name)} (${JOBS[n.job] ? JOBS[n.job].name : n.job}, ${P.affinity[n.id]}) <button data-fr="${n.id}|worker">Invite as worker</button>${!fiefRecruitCheck(n, 'settler') ? ` <button data-fr="${n.id}|settler">as settler</button>` : ''}</div>`).join('');
+    else html += '<div class="small dim">No townsfolk are close enough friends yet. Talk, do favors and give gifts in Hearthvale.</div>';
+  } else {
+    html += `<div class="small">Bring materials from your bag. Any kind counts: lower tiers go in first. Higher-tier regional materials (Adamant, Ebonwood, Sunsteel…) are used by the fine-finish upgrades, straight from your bag.</div>`;
+    for (const [c, T] of Object.entries(FIEF_MATS)) { const inBag = fiefBagCount(c); html += `<div class="rec">${T.icon} <b>${esc(T.name)}</b>: ${F.stock[c] || 0} in the stockpile · ${inBag} in your bag <button data-fs="${c}|10" ${inBag ? '' : 'disabled'}>Deposit 10</button><button data-fs="${c}|999" ${inBag ? '' : 'disabled'}>Deposit all</button></div>`; }
+  }
+  this.show('fief', '🏰 ' + F.name, html, true); const root = $('#panel');
+  root.querySelectorAll('[data-ft]').forEach(el => el.onclick = () => UI.fief(el.dataset.ft));
+  root.querySelectorAll('[data-fc]').forEach(el => el.onclick = () => { fiefCollect(); UI.fief(); });
+  root.querySelectorAll('[data-fb]').forEach(el => el.onclick = () => { const k = el.dataset.fb; if (FIEF_BLD[k].auto) { fiefStart(k); UI.fief(); } else fiefBeginPlace(k); });
+  root.querySelectorAll('[data-fu]').forEach(el => el.onclick = () => { const b = F.blds.find(x => x.k === +el.dataset.fu); if (b) fiefFine(b); UI.fief(); });
+  root.querySelectorAll('[data-fd]').forEach(el => el.onclick = () => { const b = F.blds.find(x => x.k === +el.dataset.fd); if (b) UI.choose('Pull it down?', `The ${esc(FIEF_BLD[b.kind].name)} comes down. You get half the labor gold back; materials are lost.`, [{ label: 'Pull it down', danger: true, fn: () => { fiefDemolish(b); UI.fief(); } }], () => UI.fief()); });
+  root.querySelectorAll('[data-fp]').forEach(el => el.onclick = () => { const n = fiefNpc(el.dataset.fp); if (n) fiefDismiss(n); UI.fief(); });
+  root.querySelectorAll('[data-fr]').forEach(el => el.onclick = () => { const [id, role] = el.dataset.fr.split('|'); const n = fiefNpc(id); if (n) fiefRecruit(n, role); UI.fief(); });
+  root.querySelectorAll('[data-fs]').forEach(el => el.onclick = () => { const [c, q] = el.dataset.fs.split('|'); fiefDeposit(c, +q); UI.fief(); });
+};
+// clicking a fief building
+UI.fiefBuilding = function (b) { const D = FIEF_BLD[b.kind], F = fief(), r = fiefRates(), btns = [];
+  const st = b.done ? (D.staff ? (r.staffed[b.k] ? 'Staffed and working.' : 'No free worker to staff it.') : 'Finished.') : `Under construction: ${Math.floor(b.prog / D.hours * 100)}% (${b.prog / D.hours < 0.4 ? 'laying foundations' : 'scaffolding up'}).${b.stalled ? ' Stalled: not enough workers.' : ''}`;
+  if (b.kind === 'chapel' && b.done) btns.push({ label: '🙏 Pray for the Fief Blessing', disabled: F.blessDay === gameDay(), fn: () => { fiefBless(); UI.close(); } });
+  if (b.kind === 'smithy' && b.done) btns.push({ label: '⚒ Use the forge', fn: () => { if (!hasJob('blacksmith')) return needJobMsg('blacksmith'); UI._homeCap = 0; UI.craft('forge'); } });
+  if (b.kind === 'storehouse' || b.kind === 'hall') btns.push({ label: 'Collect from the storehouse', fn: () => { fiefCollect(); UI.fief('overview'); } });
+  btns.push({ label: 'Open the fief panel', fn: () => UI.fief() }, { label: 'Close', fn: () => UI.close() });
+  this.dialog(D.name + (b.fine ? ' · ' + D.fine[b.fine - 1].name : ''), `<div class="dlg-line">${esc(D.func)}</div><div class="small">${esc(st)}</div>`, btns); };
+Object.assign(INTERIOR_ACTIONS, { fiefpost: o => (fief() && fief().id === o.fief ? UI.fief() : UI.fiefInfo(o.fief)), fiefstake: o => (fief() && fief().id === o.fief ? UI.fief() : UI.fiefInfo(o.fief)) });
+// ---- placement mode: a ghost footprint follows the mouse, snapped to tiles; green = OK, red = not here ----
+function fiefBeginPlace(kind) { const f = fiefPlot(), P = G.player; if (!f) return; const TS = CFG.TILE;
+  if (P.map !== 'world' || Math.abs(P.x / TS - f.cx) > f.w / 2 + 18 || Math.abs(P.y / TS - f.cy) > f.h / 2 + 14) return log(`Go to ${f.name} to place buildings.`, 'warn');
+  UI.close(); G.fiefPlace = { kind }; log(`Placing the ${FIEF_BLD[kind].name}: click a green spot inside the plot. Right-click or Esc to cancel.`, 'job'); }
+function fiefGhostXY() { const D = FIEF_BLD[G.fiefPlace.kind], TS = CFG.TILE; return [Math.floor(G.mouse.wx / TS) - (D.w >> 1), Math.floor(G.mouse.wy / TS) - (D.h >> 1)]; }
+const _onMouseDown114 = onMouseDown; onMouseDown = function (e) { if (G.fiefPlace && G.started && !G.paused) { if (e.button === 2) { G.fiefPlace = null; log('Placement cancelled.', 'dim'); return; } if (e.button === 0) { const [x, y] = fiefGhostXY(), k = G.fiefPlace.kind, why = fiefPlaceOk(k, x, y);
+  if (why) { log(why, 'warn'); return; } if (fiefStart(k, x, y)) G.fiefPlace = null; return; } } return _onMouseDown114.apply(this, arguments); };
+const _onKey114 = onKey; onKey = function (e) { const k = (e.key || '').toLowerCase(); if (G.fiefPlace && k === 'escape') { G.fiefPlace = null; log('Placement cancelled.', 'dim'); e.preventDefault(); return; }
+  if (k === 'f' && G.started && !G.dead && !(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) && !e.ctrlKey && !e.metaKey) { if (UI.open === 'fief') UI.close(); else UI.fief(); e.preventDefault(); return; } return _onKey114.apply(this, arguments); };
+const _drawHomeWorld114 = drawHomeWorld; drawHomeWorld = function (now) { _drawHomeWorld114.apply(this, arguments); if (!G.fiefPlace || G.player.map !== 'world') return; const f = fiefPlot(); if (!f) return;
+  const TS = CFG.TILE, D = FIEF_BLD[G.fiefPlace.kind], [x, y] = fiefGhostXY(), ok = !fiefPlaceOk(G.fiefPlace.kind, x, y);
+  ctx.strokeStyle = 'rgba(255,230,128,0.8)'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.strokeRect((f.x0 + 1) * TS, (f.y0 + 1) * TS, (f.w - 2) * TS, (f.h - 2) * TS); ctx.setLineDash([]);
+  ctx.fillStyle = ok ? 'rgba(90,230,110,0.35)' : 'rgba(240,70,60,0.38)'; ctx.fillRect(x * TS, y * TS, D.w * TS, D.h * TS); ctx.strokeStyle = ok ? '#7f7' : '#f66'; ctx.strokeRect(x * TS + 1, y * TS + 1, D.w * TS - 2, D.h * TS - 2);
+  ctx.strokeStyle = ok ? 'rgba(120,255,140,0.35)' : 'rgba(255,90,80,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 1; i < D.w; i++) { ctx.moveTo((x + i) * TS + 0.5, y * TS); ctx.lineTo((x + i) * TS + 0.5, (y + D.h) * TS); } for (let j = 1; j < D.h; j++) { ctx.moveTo(x * TS, (y + j) * TS + 0.5); ctx.lineTo((x + D.w) * TS, (y + j) * TS + 0.5); } ctx.stroke();
+  ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,0.7)'; const t = D.name + (ok ? '' : ' · ' + fiefPlaceOk(G.fiefPlace.kind, x, y)), tw = ctx.measureText(t).width + 10; ctx.fillRect(x * TS + D.w * TS / 2 - tw / 2, y * TS - 22, tw, 17); ctx.fillStyle = ok ? '#bfffbf' : '#ffb0a8'; ctx.fillText(t, x * TS + D.w * TS / 2, y * TS - 9); };
+// interacting with a building
+const _doInteract114 = doInteract; doInteract = function (t) { if (t && t.kind === 'obj' && t.ref.type === 'fiefb') { const P = G.player; P.path = null; P.interact = null; P.moveGoal = null; P.holdMove = false; return UI.fiefBuilding(t.ref.fb); } return _doInteract114.apply(this, arguments); };
+const _interactRange114 = interactRange; interactRange = function (t) { if (t && t.kind === 'obj' && t.ref.type === 'fiefb') { const o = t.ref, P = G.player, TS = CFG.TILE; return [clamp(P.x, o.x * TS, (o.x + o.w) * TS), clamp(P.y, o.y * TS, (o.y + o.h) * TS), 44]; } return _interactRange114.apply(this, arguments); };
+function fiefHoverSub(o) { const b = o.fb, D = FIEF_BLD[b.kind]; if (!b.done) return `Under construction · ${Math.floor(b.prog / D.hours * 100)}% · ${b.prog / D.hours < 0.4 ? 'foundations' : 'scaffolding'}`; const r = fiefRates(); return D.staff ? (r.staffed[b.k] ? 'Your fief · staffed' : 'Your fief · needs a worker') : 'Your fief'; }
+// world map: your buildings inside the fief outline, and their names on hover
+function drawFiefOnMap(c, sc) { const F = fief(); if (!F) return; for (const b of F.blds) { const D = FIEF_BLD[b.kind]; if (D.auto) continue; c.fillStyle = b.done ? (D.stone ? '#c8c0b0' : '#b0784a') : 'rgba(200,170,120,0.6)'; c.fillRect(b.x * sc, b.y * sc, Math.max(1.5, D.w * sc), Math.max(1.5, D.h * sc)); if (sc >= 3) { c.strokeStyle = 'rgba(0,0,0,0.6)'; c.strokeRect(b.x * sc + 0.5, b.y * sc + 0.5, D.w * sc - 1, D.h * sc - 1); } }
+  const f = fiefPlot(); if (f && fiefHas('palisade')) { c.strokeStyle = '#8a5a30'; c.lineWidth = Math.max(1, sc * 0.8); c.strokeRect(f.x0 * sc, f.y0 * sc, f.w * sc, f.h * sc); c.lineWidth = 1; } }
+const _mapHoverText114 = mapHoverText; mapHoverText = function (m, tx, ty, pad) { const F = fief(); if (F && m.id === 'world') for (const b of F.blds) { const D = FIEF_BLD[b.kind]; if (D.auto) continue; if (tx >= b.x - pad && tx <= b.x + D.w + pad && ty >= b.y - pad && ty <= b.y + D.h + pad) return `🏰 ${D.name}${b.done ? '' : ' (building)'} · ${F.name}`; }
+  const t = _mapHoverText114.apply(this, arguments); if (F && t && t.includes(F.name)) return `🏰 ${F.name} · your fief · ${F.people.length} people, ${F.blds.filter(b => b.done).length} buildings`; return t; };
 
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
@@ -5742,6 +6250,7 @@ function migrateSave(d) {
   if (older(v, '1.6.0')) { d.migratedFrom16 = v; }
   if (older(v, '1.12.1')) { d.migratedFrom1121 = v; }
   if (older(v, '1.12.2')) { d.migratedFrom1122 = v; }
+  if (older(v, '1.14.0')) { d.migratedFrom114 = v; if (p.fief && !p.fief.blds) delete p.fief; p.craftPick = p.craftPick || {}; } // v1.14: fiefs + regional materials (old item ids are the standard variants, unchanged)
   if (older(v, '1.13.0')) { d.migratedFrom113 = v; }
   if (older(v, '1.12.3')) { d.migratedFrom1123 = v; }
   if (older(v, '1.12.0')) { d.migratedFrom112 = v; }
@@ -5798,6 +6307,7 @@ function applySave(d, slot) {
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
+  if (d.migratedFrom114) log('New in v1.14.0: fiefs and construction. At level 20 with Royal Standing 60 you can claim a staked fief plot (2,500g), invite townsfolk who are your Friends as workers or settlers, and build a Manor Hall and a village (press F). Every land now has its own regional ores, woods, herbs, fish and hides, each with its own bonus, and there are tier 4 and 5 materials and recipes for the level 30-50 lands. Your old materials are the standard kinds and still work.', 'gold');
   if (d.migratedFrom113) log(`New in v1.13.0: the Frontier. The Vale is much bigger: the level 1-20 lands are about ten times larger and the lands past level 20 about twenty times, climbing smoothly to level 50 at the mountains on the rim. Five new regions (Frostpine Taiga, Duskwood, Sunscar Dunes, Rimeheart Glacier, Cinderfall Reach), five new bosses, the Obsidian Deep, frontier camps, new lakes, four new home lots near town, and ${(G.maps.world.fiefs || []).length} fief plots in the 20+ lands for the coming fief system. Your character, map markers, explored map and discovered places were moved to match the new map.${d.moved113 ? ' (Your old spot is now water or rock, so you were moved to open ground nearby.)' : ''}`, 'gold');
   if (d.migratedFrom1123) log('New in v1.12.3: a better-looking world. Houses, guild halls, the inn, the castle and the Mage Tower, trees, rocks, ore veins, herbs, water edges, furniture, work stations, wells, lamps and fences all have outlines, shading and more detail. Doors and resource nodes are as easy to spot as before, and gameplay is unchanged.', 'gold');
   if (d.migratedFrom1122) log('New in v1.12.2: better-looking creatures. Monsters, wildlife, bosses, your pet and your horse now have outlines, shading, and idle, walking, attack and hit animations. Champions wear a spiked crown, rare monsters show their modifier (flames, ice, drips, speed lines, stone plates), and bosses have an aura that turns red when enraged. Gameplay is unchanged.', 'gold');
@@ -6204,7 +6714,7 @@ function render() {
   const list = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = m.tiles[m.idx(x, y)]; if (t === T.TREE || t === T.ROCK || t === T.PALISADE || t === T.SWALL || t === T.FENCE) list.push({ y: (y + 1) * TS, f: drawDeco, x, ty: y, t }); }
   for (const b of m.buildings) if (b.x + b.w >= x0 && b.x <= x1 && b.y + b.h >= y0 && b.y <= y1) list.push({ y: (b.y + b.h) * TS - 1, f: drawBuilding, b });
-  for (const o of objsInRect(m, x0, y0, x1, y1)) if (o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1 && o.type !== 'door') list.push({ y: (o.y + 1) * TS - 2 + (o.sortBias || 0), f: drawObj, o });
+  for (const o of objsInRect(m, x0 - 8, y0 - 6, x1, y1 + 2)) if (o.x + (o.w || 1) > x0 && o.x <= x1 && o.y + (o.h || 1) > y0 && o.y <= y1 + 2 && o.type !== 'door') list.push({ y: (o.y + 1) * TS - 2 + (o.sortBias || 0), f: drawObj, o });
   for (const dr of m.drops) list.push({ y: dr.y - 20, f: drawDrop, dr });
   for (const mo of m.monsters) if (Math.abs(mo.x - P.x) < W && Math.abs(mo.y - P.y) < H) list.push({ y: mo.y, f: drawMonster, mo });
   for (const n of mapNpcs(m)) if (!n.hidden && Math.abs(n.x - P.x) < W && Math.abs(n.y - P.y) < H) list.push({ y: n.y, f: drawNpc, n });
@@ -6267,7 +6777,7 @@ function drawHover(h) {
   else { const o = r; x = (o.x + (o.w || 1) / 2) * CFG.TILE; y = o.y * CFG.TILE - 8; name = o.type === 'door' ? (o.building.house ? 'House' : o.building.name) : o.name;
     if (o.type === 'node') { const P = G.player; sub = !hasJob(o.job) ? `Needs ${JOBS[o.job].name} trade` : jobRank(P, o.job) < o.rank ? `Needs ${JOBS[o.job].name} rank ${o.rank}` : o.charges <= 0 ? 'Depleted' : `${JOBS[o.job].name} · ${o.charges} left`; col = !hasJob(o.job) || jobRank(P, o.job) < o.rank ? '#f99' : '#9f9'; }
     if (o.type === 'plot') sub = o.npc ? 'Town crops' : plotState(o) === 'empty' ? 'Empty — plant seeds' : plotState(o) === 'ready' ? 'Ready to harvest!' : `${CROPS[o.crop].name} ${Math.floor((G.time - o.plantedAt) / o.growDur * 100)}%`;
-    if (o.type === 'station') sub = `${JOBS[o.job].name} station`; if (o.type === 'portal') sub = o.desc || ''; }
+    if (o.type === 'station') sub = `${JOBS[o.job].name} station`; if (o.type === 'portal') sub = o.desc || ''; if (o.type === 'fiefb') { sub = fiefHoverSub(o); y = o.y * CFG.TILE - 30; } }
   ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; const w = Math.max(ctx.measureText(name).width, ctx.measureText(sub).width * 0.85) + 12;
   ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - w / 2, y - 30, w, sub ? 32 : 18); ctx.fillStyle = col; ctx.fillText(name, x, y - 17); if (sub) { ctx.font = '11px sans-serif'; ctx.fillStyle = '#ccc'; ctx.fillText(sub, x, y - 3); }
   if (h.kind === 'monster') { const r2 = h.ref; ctx.fillStyle = '#300'; ctx.fillRect(x - 30, y - 44, 60, 6); ctx.fillStyle = '#e33'; ctx.fillRect(x - 30, y - 44, 60 * r2.hp / r2.maxHp, 6); }
@@ -7985,6 +8495,92 @@ setMapPixel = function (m, x, y) {
 // only push the changed part of the map image (the world image is 960x960 now)
 updateMapImage = function (m, cx, cy, r) { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (m.in(x, y) && m.fog[m.idx(x, y)]) setMapPixel(m, x, y);
   const x0 = Math.max(0, cx - r), y0 = Math.max(0, cy - r); m.ictx.putImageData(m.idata, 0, 0, x0, y0, Math.min(m.w - x0, 2 * r + 1), Math.min(m.h - y0, 2 * r + 1)); };
+
+// ===== 12g_fief_art.js =====
+// ---------- v1.14 fief buildings, drawn in code (phase 3 style): foundations, scaffolding, finished ----------
+const FIEF_ROOFS = { cottage: ['#8a4a3a', '#4a6a8a', '#6a7a3a', '#8a6a3a', '#5a4a6a'], storehouse: ['#6a4a2a', '#5a5a3a'], hall: ['#4a4a5a', '#5a3a3a', '#3a4a3a'], chapel: ['#6a4a3a', '#4a4a6a'], smithy: ['#4a3a3a', '#3a3a3a'], tower: ['#3a4a5a', '#5a3a3a'] };
+function fiefPseudoBuilding(b) { const D = FIEF_BLD[b.kind], pal = FIEF_ROOFS[b.kind] || ['#6a4a2a'], k = (b.k * 7 + b.x * 3 + b.y) % pal.length;
+  return { id: 'fief_' + b.kind + b.k, name: D.name, x: b.x, y: b.y, w: D.w, h: D.h, door: 's', doorX: b.x + (D.w >> 1), doorY: b.y + D.h - 1, outX: b.x + (D.w >> 1), outY: b.y + D.h, roof: pal[k], stone: !!D.stone, keep: !!D.keep, tower: !!D.tower, house: b.kind === 'cottage' }; }
+function fiefStage(b) { if (b.done) return 2; return b.prog / FIEF_BLD[b.kind].hours < 0.4 ? 0 : 1; }
+// --- construction stages ---
+function wFiefFoundation(w, h, stone, seed) { const r = mulberry32(seed);
+  wR(-3, -3, w + 6, h + 6, 'rgba(0,0,0,0.12)'); wRO(0, 0, w, h, '#8a6a48'); for (let k = 0; k < 40; k++) { ctx.fillStyle = r() < 0.5 ? 'rgba(60,40,20,0.25)' : 'rgba(200,170,120,0.18)'; ctx.fillRect(r() * w, r() * h, 2 + r() * 4, 1 + r() * 2); }
+  // footing along the walls
+  const fc = stone ? '#a8a294' : '#7a5a34'; wRO(2, 2, w - 4, 7, fc); wRO(2, h - 9, w - 4, 7, fc); wRO(2, 2, 7, h - 4, fc); wRO(w - 9, 2, 7, h - 4, fc);
+  if (stone) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 4; x < w - 4; x += 9) { ctx.fillRect(x, 2, 1, 7); ctx.fillRect(x + 4, h - 9, 1, 7); } for (let y = 6; y < h - 4; y += 9) { ctx.fillRect(2, y, 7, 1); ctx.fillRect(w - 9, y + 4, 7, 1); } }
+  // stakes and string
+  ctx.strokeStyle = 'rgba(240,230,200,0.8)'; ctx.lineWidth = 1; ctx.strokeRect(-1.5, -1.5, w + 3, h + 3); for (const [x, y] of [[-3, -6], [w - 1, -6], [-3, h - 4], [w - 1, h - 4]]) { wRO(x, y, 4, 9, '#c8a060'); wR(x, y, 4, 2, '#e85a3a'); }
+  // material piles
+  for (let k = 0; k < 3; k++) wRO(w - 30 + k * 2, h - 18 - k * 4, 22, 4, '#c49a5a'); for (let k = 0; k < 4; k++) wRO(10 + (k % 2) * 9, h - 20 - (k >> 1) * 7, 8, 7, '#b8b4a8');
+  wR(w / 2 - 10, h / 2 - 2, 20, 1, 'rgba(0,0,0,0.25)'); wR(w / 2 - 1, h / 2 - 8, 1, 14, 'rgba(0,0,0,0.25)'); }
+function wFiefScaffold(w, h, stone, seed, frac) { const r = mulberry32(seed + 1); wFiefFoundation(w, h, stone, seed);
+  const wallH = Math.round(20 + 34 * clamp(frac, 0, 1)), bh = Math.round(wallH * 0.75), top = h - 6 - wallH;
+  const col = stone ? '#b0aa9c' : '#9a7448', dk = stone ? '#8a8476' : '#7a5634', cap = stone ? '#c8c2b4' : '#b08a58';
+  const courses = (x, y, ww, hh) => { ctx.fillStyle = 'rgba(0,0,0,0.2)'; if (stone) { for (let yy = y + 7, rw = 0; yy < y + hh; yy += 7, rw++) { ctx.fillRect(x, yy, ww, 1); for (let xx = x + (rw % 2) * 6; xx < x + ww; xx += 12) ctx.fillRect(xx, yy - 7, 1, 7); } } else for (let xx = x + 4; xx < x + ww; xx += 5) ctx.fillRect(xx, y, 1, hh); };
+  // back wall rising behind the floor, side walls, then the front wall (3/4 view like the finished buildings)
+  wRO(4, 4 - bh, w - 8, bh, dk); courses(4, 4 - bh, w - 8, bh); for (let x = 4; x < w - 4; x += 6) wR(x, 2 - bh - Math.floor(r() * 4), 6, 3, cap);
+  wRO(2, 4 - bh, 8, h - 10 - wallH + bh, dk); wRO(w - 10, 4 - bh, 8, h - 10 - wallH + bh, dk);
+  wRO(4, top, w - 8, wallH, col); courses(4, top, w - 8, wallH); for (let x = 4; x < w - 4; x += 6) wR(x, top - 2 - Math.floor(r() * 4), 6, 3, cap);
+  // window gaps and the door opening
+  wR(w / 2 - 9, h - 6 - 24, 18, 24, '#2a1e14'); for (let x = 22; x < w - 26; x += 38) if (Math.abs(x + 6 - w / 2) > 20) wR(x, top + 8, 12, 10, '#2a1e14');
+  // scaffolding: poles in front and behind, boards, braces and a ladder
+  const step = Math.max(26, Math.floor((w - 4) / 5)); ctx.strokeStyle = '#6a4424'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let x = 2; x <= w - 2; x += step) { ctx.moveTo(x, h - 1); ctx.lineTo(x, top - 26); ctx.moveTo(x + 4, 6); ctx.lineTo(x + 4, 4 - bh - 22); } ctx.stroke(); ctx.lineWidth = 1;
+  for (const yy of [top - 4, top + Math.floor(wallH / 2) - 2]) wRO(0, yy, w, 4, '#c49a5a'); wRO(2, 4 - bh - 6, w - 4, 4, '#b48a4a');
+  ctx.strokeStyle = 'rgba(70,45,20,0.85)'; ctx.beginPath(); for (let x = 2; x + step <= w; x += step) { ctx.moveTo(x, top + wallH - 2); ctx.lineTo(x + step, top - 2); } ctx.stroke();
+  const lx = w - 26; ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx, h); ctx.lineTo(lx + 3, top - 12); ctx.moveTo(lx + 10, h); ctx.lineTo(lx + 13, top - 12); ctx.stroke(); ctx.lineWidth = 1; for (let y = h - 6; y > top - 10; y -= 6) wR(lx + 1, y, 11, 1.5, '#8a5a30');
+  // a hoist/crane on the bigger sites, with a stone or a beam on the rope
+  if (w >= 5 * 32) { const cx = 16, ct = 4 - bh - 46; ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, h - 4); ctx.lineTo(cx, ct); ctx.lineTo(cx + 64, ct); ctx.moveTo(cx, ct + 18); ctx.lineTo(cx + 18, ct); ctx.stroke(); ctx.lineWidth = 1; ctx.strokeStyle = '#e8e0d0'; ctx.beginPath(); ctx.moveTo(cx + 60, ct); ctx.lineTo(cx + 60, ct + 34); ctx.stroke(); if (stone) wRO(cx + 54, ct + 34, 12, 9, '#c8c2b4'); else wRO(cx + 44, ct + 34, 32, 5, '#c49a5a'); } }
+// --- finished custom buildings ---
+function wFiefFarm(w, h, seed, night, fine) { const r = mulberry32(seed + 3);
+  wR(-2, -2, w + 4, h + 4, 'rgba(0,0,0,0.1)'); wRO(0, 0, w, h, '#7a5a34');
+  const crops = fine ? ['#e8c860', '#d8b040'] : ['#c8b050', '#b0a040']; for (let y = 6; y < h - 4; y += 8) { wR(4, y, w - 70, 5, '#5a4024'); for (let x = 6; x < w - 70; x += 5) { wR(x, y - 3 - r() * 2, 2, 5, crops[(x + y) % 2]); } }
+  // fence
+  ctx.strokeStyle = '#c8a070'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, w - 66, h - 2); ctx.lineWidth = 1; for (let x = 1; x < w - 64; x += 12) wR(x - 1, -3, 3, 6, '#a07a48');
+  // barn
+  const bx = w - 60, by = h - 58; wRO(bx, by + 18, 56, 40, '#a8382a'); wR(bx + 1, by + 19, 54, 2, 'rgba(255,255,255,0.15)'); wPoly([bx - 4, by + 20, bx + 28, by - 4, bx + 60, by + 20], '#6a4a3a'); ctx.save(); ctx.beginPath(); ctx.moveTo(bx - 4, by + 20); ctx.lineTo(bx + 28, by - 4); ctx.lineTo(bx + 60, by + 20); ctx.closePath(); ctx.clip(); wRoofRows(bx - 4, by - 4, bx + 60, by + 20, 5); ctx.restore();
+  wRO(bx + 18, by + 34, 20, 24, '#5a2a1a'); ctx.strokeStyle = '#e8d8b0'; ctx.beginPath(); ctx.moveTo(bx + 18, by + 34); ctx.lineTo(bx + 38, by + 58); ctx.moveTo(bx + 38, by + 34); ctx.lineTo(bx + 18, by + 58); ctx.stroke();
+  wEl(bx + 8, h - 6, 9, 6, '#e0c060', true); wR(bx + 2, h - 10, 12, 2, 'rgba(255,255,255,0.2)');
+  if (night) { ctx.fillStyle = 'rgba(255,200,100,0.25)'; ctx.fillRect(bx + 22, by + 24, 12, 7); } }
+function wFiefLumber(w, h, seed, fine) { const r = mulberry32(seed + 5); wR(-2, -2, w + 4, h + 4, 'rgba(0,0,0,0.1)'); wRO(0, 0, w, h, '#8a6a44'); for (let k = 0; k < 30; k++) wR(r() * w, r() * h, 2, 1, 'rgba(230,200,150,0.5)');
+  // open shed
+  const sx = 6, sy = 4; for (const x of [sx, sx + 56]) wRO(x, sy + 6, 5, 40, '#5a3a1a'); wPoly([sx - 6, sy + 14, sx + 4, sy - 12, sx + 64, sy - 12, sx + 72, sy + 14], fine ? '#5a5a6a' : '#6a4a2a'); ctx.save(); ctx.beginPath(); ctx.moveTo(sx - 6, sy + 14); ctx.lineTo(sx + 4, sy - 12); ctx.lineTo(sx + 64, sy - 12); ctx.lineTo(sx + 72, sy + 14); ctx.closePath(); ctx.clip(); wRoofRows(sx - 6, sy - 12, sx + 72, sy + 14, 5); ctx.restore();
+  // saw bench with a log, and a big blade
+  wRO(sx + 8, sy + 30, 48, 8, '#6a4a2a'); wRO(sx + 10, sy + 22, 44, 9, '#a87a48'); wEl(sx + 10, sy + 26, 3, 4.5, '#d8b080', true); wCir(sx + 34, sy + 26, 8, fine ? '#c8d8e8' : '#9aa0a8', true); ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(sx + 34, sy + 26, 2, 0, 7); ctx.fill();
+  // log pile: ends showing rings
+  const px = w - 50, py = h - 34; for (let row = 0; row < 3; row++) for (let k = 0; k < 4 - row; k++) { const cx = px + 8 + k * 12 + row * 6, cy = py + 24 - row * 10; wCir(cx, cy, 6, '#c89a60', true); ctx.strokeStyle = 'rgba(90,60,30,0.6)'; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, 7); ctx.stroke(); } }
+function wFiefQuarry(w, h, seed, fine) { const r = mulberry32(seed + 7); wR(-2, -2, w + 4, h + 4, 'rgba(0,0,0,0.12)');
+  // stepped pit
+  const cols = ['#a8a294', '#948e80', '#7e786c', '#68635a']; for (let k = 0; k < 4; k++) wRO(4 + k * 9, 4 + k * 8, w - 8 - k * 18, h - 8 - k * 16, cols[k]); for (let k = 0; k < 18; k++) wR(10 + r() * (w - 20), 10 + r() * (h - 20), 3, 2, 'rgba(255,255,255,0.15)');
+  // a ramp, blocks and a little crane
+  wPoly([w - 22, h - 6, w - 10, h - 6, w - 30, 18, w - 40, 18], '#b8b2a2'); for (let k = 0; k < 5; k++) wRO(8 + (k % 3) * 12, h - 22 - Math.floor(k / 3) * 9, 11, 9, '#c8c2b4');
+  ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(w - 16, h - 8); ctx.lineTo(w - 26, -26); ctx.lineTo(w - 70, -12); ctx.stroke(); ctx.lineWidth = 1; ctx.strokeStyle = '#ddd'; ctx.beginPath(); ctx.moveTo(w - 66, -12); ctx.lineTo(w - 66, 26); ctx.stroke(); wRO(w - 72, 26, 12, 9, fine ? '#d8d8e8' : '#b8b4a8');
+  wRO(16, 10, 18, 12, '#6a4a2a'); wCir(19, 23, 3, '#3a2a1a'); wCir(31, 23, 3, '#3a2a1a'); }
+function wFiefMarket(w, h, seed, fine) { const r = mulberry32(seed + 9); wR(-2, -2, w + 4, h + 4, 'rgba(0,0,0,0.1)'); wRO(0, 0, w, h, '#b8ae98'); ctx.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = 8; y < h; y += 8) ctx.fillRect(0, y, w, 1); for (let x = 8; x < w; x += 12) ctx.fillRect(x, 0, 1, h);
+  const stripes = [['#c83a3a', '#f0e8d8'], ['#3a6ac8', '#f0e8d8'], ['#3a9a5a', '#f0e8d8'], ['#c8a03a', '#f8f0e0']]; const n = 3, sw = Math.floor((w - 8) / n);
+  for (let k = 0; k < n; k++) { const x = 4 + k * sw, [a, b] = stripes[(k + seed) % stripes.length];
+    for (const px of [x + 2, x + sw - 6]) wRO(px, 4, 4, h - 18, '#6a4424'); wRO(x + 2, h - 30, sw - 4, 14, '#8a5a30'); wR(x + 3, h - 29, sw - 6, 2, 'rgba(255,230,170,0.3)');
+    for (let s = 0; s < sw - 2; s += 8) wR(x + 1 + s, -10, Math.min(8, sw - 2 - s), 16, (s / 8) % 2 ? b : a); ctx.strokeStyle = WOL; ctx.strokeRect(x + 1.5, -9.5, sw - 3, 15); for (let s = 0; s < sw - 2; s += 8) { ctx.fillStyle = (s / 8) % 2 ? b : a; ctx.beginPath(); ctx.arc(x + 5 + s, 6, 4, 0, Math.PI); ctx.fill(); }
+    for (let g = 0; g < 4; g++) wCir(x + 10 + g * ((sw - 20) / 3), h - 32, 3, ['#e84a3a', '#f0c040', '#7ac04a', '#e8a060', '#b06ad0'][(g + k + (fine ? 1 : 0)) % 5], true); }
+  wBarrel(w - 16, h - 16); wRO(6, h - 14, 12, 10, '#a87a48'); }
+// the finished pennant for a fine-finish upgrade
+function wFiefPennant(x, y, col, now) { wR(x, y, 2, 20, '#5a3a1a'); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + 2, y); for (let k = 0; k <= 5; k++) ctx.lineTo(x + 2 + k * 3, y + 2 + Math.sin(now * 4 + k) * 1.4 + k * 0.3); ctx.lineTo(x + 2, y + 9); ctx.closePath(); ctx.fill(); }
+function drawFiefBuilding(o, now) { const b = o.fb, D = FIEF_BLD[b.kind], TS = CFG.TILE, px = o.x * TS, py = o.y * TS, w = D.w * TS, h = D.h * TS, st = fiefStage(b), night = isNight(), seed = b.k * 131 + b.x * 7 + b.y;
+  if (st < 2) { const frac = st === 1 ? (b.prog / D.hours - 0.4) / 0.6 : 0, fq = Math.floor(frac * 4);
+    wBlit(wSpr(`fiefc|${b.kind}|${st}|${fq}|${seed}`, w + 40, h + 150, 20, 130, () => st === 0 ? wFiefFoundation(w, h, !!D.stone, seed) : wFiefScaffold(w, h, !!D.stone, seed, fq / 4 + 0.15)), px, py);
+    if (!b.stalled && fiefPeople('worker').length && Math.floor(now * 2 + b.k) % 3 === 0) { ctx.fillStyle = 'rgba(230,210,170,0.7)'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(px + 20 + ((now * 37 + k * 50) % (w - 30)), py + h - 6 - ((now * 20 + k * 9) % 14), 1.5, 0, 7); ctx.fill(); } }
+    return; }
+  if (['hall', 'cottage', 'storehouse', 'smithy', 'chapel', 'tower'].includes(b.kind)) { drawBuilding({ b: fiefPseudoBuilding(b) }, now);
+    if (b.kind === 'smithy') wChimSmoke(px + w - 22, py - 30, now, seed, true);
+    if (b.kind === 'tower' && night) wGlow(px + w / 2, py - 40, 40, 0.12, '255,170,80');
+    if (b.fine) wFiefPennant(px + w / 2 - 1, py - (D.stone ? 92 : 62), b.fine > 1 ? '#ffd24a' : '#8a1a2a', now); return; }
+  const key = `fiefd|${b.kind}|${seed}|${b.fine || 0}|${night ? 1 : 0}`;
+  if (b.kind === 'farm') wBlit(wSpr(key, w + 24, h + 40, 12, 30, () => wFiefFarm(w, h, seed, night, b.fine)), px, py);
+  else if (b.kind === 'lumber') wBlit(wSpr(key, w + 24, h + 40, 12, 30, () => wFiefLumber(w, h, seed, b.fine)), px, py);
+  else if (b.kind === 'quarry') wBlit(wSpr(key, w + 24, h + 50, 12, 40, () => wFiefQuarry(w, h, seed, b.fine)), px, py);
+  else if (b.kind === 'market') wBlit(wSpr(key, w + 24, h + 40, 12, 30, () => wFiefMarket(w, h, seed, b.fine)), px, py);
+  if (b.fine) wFiefPennant(px + 6, py - 26, '#ffd24a', now); }
+const _drawObj114 = drawObj; drawObj = function (it, now) { if (it.o && it.o.type === 'fiefb') return drawFiefBuilding(it.o, now); return _drawObj114.apply(this, arguments); };
 
 // ===== 13_audio.js =====
 // v1.10 audio: Art Buddy's CC0 pack, WebAudio after first gesture, settings, music/ambience/SFX.
