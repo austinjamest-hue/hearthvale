@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.14.1',
+  VERSION: '1.15.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -1341,12 +1341,19 @@ function genOverworld() {
       for (const n of left) { const g = gateOf(n.dx, n.dy, n.y); let from = g, d = dist(g[0], g[1], n.x, n.y) * 1.15; for (const c of done) { const dd = dist(c.x, c.y, n.x, n.y); if (dd < d) { d = dd; from = [c.x, c.y]; } } if (!best || d < best.d) best = { n, from, d }; }
       left.splice(left.indexOf(best.n), 1); done.push(best.n); road(best.from[0], best.from[1], best.n.x, best.n.y); } }
   const top = cy + CASTLE.y0 - 3; road(PW[0], PW[1], PW[0] - 2, top); road(PW[0] - 2, top, cx, top); road(PE[0], PE[1], PE[0] + 2, top); road(PE[0] + 2, top, cx, top); road(cx, top, cx, top - 14); road(G4.s[0], G4.s[1], cx, G4.s[1] + 14); road(G4.e[0], G4.e[1], G4.e[0] + 14, cy); road(G4.w[0], G4.w[1], G4.w[0] - 14, cy);
-  // town
-  buildTown(m, cx, cy);
-  buildCastle(m, cx, cy);
+  // v1.15: Hearthvale Capital is now a dedicated zone (G.maps.capital); the overworld center holds the Grand Gatehouse
+  m.town = { x: cx, y: cy }; m.spawn = { x: cx, y: cy + 3 }; m.plots = [];
+  for (let d = -30; d <= 30; d++) {
+    for (let o = -1; o <= 1; o++) {
+      if (m.tile(cx + o, cy + d) !== T.WATER && m.tile(cx + o, cy + d) !== T.DEEP) m.set(cx + o, cy + d, T.PATH);
+      if (m.tile(cx + d, cy + o) !== T.WATER && m.tile(cx + d, cy + o) !== T.DEEP) m.set(cx + d, cy + o, T.PATH);
+    }
+  }
+  if (typeof buildOverworldGatehouse === 'function') buildOverworldGatehouse(m);
   // POIs
-  m.pois = {}; m.pois.castle = { id: 'castle', x: cx, y: cy - 41, name: 'Hearthvale Keep', castle: true };
+  m.pois = {}; m.pois.capital = { id: 'capital', x: cx, y: cy, name: 'Hearthvale Capital (Grand Gatehouse)', town: true };
   for (const [id, p] of Object.entries(POI_DEFS)) {
+    if (p.inTown) continue;
     const px = cx + p.dx, py = cy + p.dy;
     if (!p.inTown) for (let y = py - 6; y <= py + 6; y++) for (let x = px - 7; x <= px + 7; x++) { if (dist(x, y, px, py) < 6.5) { const t = m.tile(x, y); if (t !== T.PATH && t !== T.DOCK && t !== T.WATER && t !== T.DEEP) m.set(x, y, T.GRASS); } }
     m.pois[id] = { id, x: px, y: py, name: p.name, lair: p.lair, dungeon: p.dungeon, town: !!p.inTown };
@@ -1379,7 +1386,7 @@ function genOverworld() {
     placeBuilding(m, b, 0, 0);
     m.lights.push({ x: (b.doorX + 0.5) * CFG.TILE, y: (b.doorY + 1.5) * CFG.TILE, r: 140 });
   }
-  for (const L of LAKES) m.pois[L.id] = { id: L.id, x: cx + L.dx, y: cy + L.dy, name: L.name, lake: true, lava: !!L.lava };
+  for (const L of LAKES) if (!L.town) m.pois[L.id] = { id: L.id, x: cx + L.dx, y: cy + L.dy, name: L.name, lake: true, lava: !!L.lava };
   // v1.13: a mask of tiles near places (no resource nodes there), instead of checking every place for every tile
   const nearMask = new Uint8Array(W * H); for (const p of Object.values(m.pois)) for (let y = Math.max(0, p.y - 5); y <= Math.min(H - 1, p.y + 5); y++) for (let x = Math.max(0, p.x - 5); x <= Math.min(W - 1, p.x + 5); x++) nearMask[y * W + x] = 1;
   // resource nodes scattered by zone
@@ -1401,14 +1408,14 @@ function genOverworld() {
     if (land && hash2(x, y, S + 91) < 0.07) m.addObj(makeNode('fish', z.nodes.fish[Math.floor(hash2(x, y, S + 92) * z.nodes.fish.length)], x, y));
   }
   // v1.8: every named lake gets guaranteed fishing spots (Mirror Lake is in town, so it has no wild ones)
-  for (const L of LAKES) { if (L.lava) continue; const lx = cx + L.dx, ly = cy + L.dy, want = L.town ? 8 : 4; const edge = [];
+  for (const L of LAKES) { if (L.lava || L.town) continue; const lx = cx + L.dx, ly = cy + L.dy, want = L.town ? 8 : 4; const edge = [];
     for (let y = Math.floor(ly - L.ry - 2); y <= ly + L.ry + 2; y++) for (let x = Math.floor(lx - L.rx - 2); x <= lx + L.rx + 2; x++) { if (m.tile(x, y) !== T.WATER || m.objAt(x, y)) continue;
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !TILE_DEF[m.tile(x + a, y + b)].solid && m.tile(x + a, y + b) !== T.DOCK)) edge.push([x, y]); }
     edge.sort((p, q) => Math.atan2(p[1] - ly, p[0] - lx) - Math.atan2(q[1] - ly, q[0] - lx));
     const z = ZONES[m.zone[m.idx(lx, ly)]], tiers = L.town ? [0, 0, 1, 0, 0, 1, 0, 0] : [z.nodes ? z.nodes.fish[0] : 0, z.nodes ? z.nodes.fish[z.nodes.fish.length - 1] : 1];
     for (let k = 0; k < want && edge.length; k++) { const [x, y] = edge[Math.floor(k * edge.length / want)]; if (!m.objAt(x, y)) m.addObj(makeNode('fish', tiers[k % tiers.length], x, y)); } }
   // guarantee minnow spots at the dock
-  const dp = m.pois.dock; for (let k = 0; k < 3; k++) { const x = dp.x + 8, y = dp.y - 1 + k * 1; if (!m.objAt(x, y)) { m.set(x, y, T.WATER); m.addObj(makeNode('fish', 0, x, y)); } }
+  const dp = m.pois.dock; if (dp) for (let k = 0; k < 3; k++) { const x = dp.x + 8, y = dp.y - 1 + k * 1; if (!m.objAt(x, y)) { m.set(x, y, T.WATER); m.addObj(makeNode('fish', 0, x, y)); } }
   populateMarsh(m);
   assignNodeVariants(m); // v1.14 regional materials (03e_variants.js)
   placeFiefs(m); // v1.13 fief plots (04d_frontier.js)
@@ -1624,7 +1631,7 @@ TILE_DEF[T.FENCE] = { solid: 1, color: '#9a7a4a' }; TILE_DEF[T.GARDEN] = { solid
 const CASTLE = { x0: -26, x1: 26, y0: -60, y1: -23, innerY: -43, sallyY: -32,
   outer: { x0: -24, x1: 24, y0: -41, y1: -25 }, inner: { x0: -24, x1: 24, y0: -58, y1: -44 } };
 function inCastleRel(dx, dy, pad = 0) { return dx >= CASTLE.x0 - pad && dx <= CASTLE.x1 + pad && dy >= CASTLE.y0 - pad && dy <= CASTLE.y1 + pad; }
-function inCastle(m, px, py, pad = 0) { return m.id === 'world' && !!m.castle && inCastleRel(Math.floor(px / CFG.TILE) - m.cx, Math.floor(py / CFG.TILE) - m.cy, pad); }
+function inCastle(m, px, py, pad = 0) { return (m.id === 'capital' || m.id === 'world') && !!m.castle && inCastleRel(Math.floor(px / CFG.TILE) - m.cx, Math.floor(py / CFG.TILE) - m.cy, pad); }
 // distance used for zones and monster levels. North of town the castle pushes the wilds
 // back, so the meadow (and the Old Quarry) start just beyond its walls.
 function zoneDistRadial(dx, dy) { const d0 = Math.hypot(dx, dy); if (dy >= -CFG.TOWN_RADIUS) return d0; const w = clamp(1 - (Math.abs(dx) - 26) / 8, 0, 1); if (!w) return d0; return Math.hypot(dx, dy + Math.min(22, -CFG.TOWN_RADIUS - dy) * w); }
@@ -2142,6 +2149,394 @@ function buildCamp(m, id, p, px, py) {
   m.addObj({ type: 'sign', x: px + 4, y: py + 1, solid: true, name: p.name, text: `${p.name}: a frontier camp. Rest until morning, restock potions and oils, and repair your gear. ${ZONES[m.zone[m.idx(px, py)]].desc || ''}` });
 }
 
+// ===== 04e_capital.js =====
+// ============================================================
+// v1.15.0 HEARTHVALE CAPITAL: dedicated 340x380 terraced hillside city zone
+// Four tiers (south -> north):
+//   1. Low Quarter & Docks (y 268..379, ocean piers, river mouth, Camorr canals)
+//   2. Market & Artisan Ward (y 164..267, Market Square, Guild Row, Bank, Guard HQ, Customs)
+//   3. Noble Quarter (y 78..163, wide avenues, southern overlook, upscale shops, Event Hall, Cathedral)
+//   4. Castle & Inner Bailey (y 12..77, Hearthvale Keep, Court, Mage Tower, Inner Bailey Pass)
+// Connected to the overworld via the Grand Gatehouse.
+// ============================================================
+T.RETAIN = 28; T.STAIR_NARROW = 29; T.STAIR_GRAND = 30; T.COBBLE_MUD = 31; T.COBBLE_WARM = 32;
+T.AVENUE = 33; T.CANAL = 34; T.BRIDGE = 35; T.DRAIN = 36; T.OVERLOOK = 37;
+TILE_DEF[T.RETAIN] = { solid: 1, color: '#6b655c' };
+TILE_DEF[T.STAIR_NARROW] = { solid: 0, color: '#9c9284' };
+TILE_DEF[T.STAIR_GRAND] = { solid: 0, color: '#d8d0be' };
+TILE_DEF[T.COBBLE_MUD] = { solid: 0, color: '#7a6f5e' };
+TILE_DEF[T.COBBLE_WARM] = { solid: 0, color: '#c4ab86' };
+TILE_DEF[T.AVENUE] = { solid: 0, color: '#ddd6c6' };
+TILE_DEF[T.CANAL] = { solid: 1, color: '#2b7a94' };
+TILE_DEF[T.BRIDGE] = { solid: 0, color: '#b8a890' };
+TILE_DEF[T.DRAIN] = { solid: 0, color: '#5b6d72' };
+TILE_DEF[T.OVERLOOK] = { solid: 0, color: '#d0c8b6' };
+
+const CAP = {
+  W: 340, H: 380,
+  // Tier Y boundaries (north -> south)
+  T4_Y0: 12,  T4_Y1: 77,   // Castle & Inner Bailey (retaining wall at y=74..77)
+  T3_Y0: 78,  T3_Y1: 163,  // Noble Quarter (retaining wall at y=160..163, overlook y=157..159)
+  T2_Y0: 164, T2_Y1: 267,  // Market & Artisan Ward (retaining wall at y=264..267)
+  T1_Y0: 268, T1_Y1: 379,  // Low Quarter & Docks (quay y=336..338, ocean y=339..379, piers to y=369)
+  CASTLE_CX: 170, CASTLE_CY: 74, // buildCastle(m, 170, 74) -> y=14..51, innerY=31, x=144..196
+  SQ_X: 170, SQ_Y: 212,    // Central Market Square
+  GATE_X: 17, GATE_Y: 212, // Grand Gatehouse inside Capital (west wall -> overworld)
+  PIER_Y: 368,
+  DISTRICTS: [
+    { id: 'castle', name: 'Hearthvale Keep & Inner Bailey', tier: 4, y0: 12,  y1: 77,  cx: 170, cy: 36,  col: '#d9c6ff' },
+    { id: 'noble',  name: 'The Noble Quarter',              tier: 3, y0: 78,  y1: 163, cx: 170, cy: 118, col: '#ffe29a' },
+    { id: 'market', name: 'Market & Artisan Ward',          tier: 2, y0: 164, y1: 267, cx: 170, cy: 212, col: '#ffd27a' },
+    { id: 'docks',  name: 'The Low Quarter & Docks',        tier: 1, y0: 268, y1: 379, cx: 170, cy: 320, col: '#9ad8e8' },
+  ],
+};
+
+function cityMap() { return (G.maps && G.maps.capital) || (G.maps && G.maps.world); }
+function capitalTierAt(y) { if (y <= CAP.T4_Y1) return 4; if (y <= CAP.T3_Y1) return 3; if (y <= CAP.T2_Y1) return 2; return 1; }
+function capitalDistrictAt(y) { return CAP.DISTRICTS.find(d => y >= d.y0 && y <= d.y1) || CAP.DISTRICTS[2]; }
+
+function genCapital() {
+  const W = CAP.W, H = CAP.H, m = new GameMap('capital', W, H);
+  m.name = 'Hearthvale Capital';
+  m.isCapital = true;
+  m.town = { x: CAP.SQ_X, y: CAP.SQ_Y };
+  m.cx = CAP.CASTLE_CX; m.cy = CAP.CASTLE_CY;
+  m.spawn = { x: CAP.SQ_X, y: CAP.SQ_Y + 6 };
+  m.fog.fill(1); // the capital city is known & mapped
+  const S = (x, y, t) => m.set(x, y, t);
+  const fill = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.in(x, y)) m.tiles[m.idx(x, y)] = t; };
+  const addLight = (x, y, r, tier, extra) => m.lights.push(Object.assign({ x: (x + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r, tier, torch: true }, extra || {}));
+
+  // Deterministic tile variation
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = m.idx(x, y);
+    m.var[i] = (hash2(x, y, CFG.SEED + 115) * 255) | 0;
+    m.zone[i] = 0;
+  }
+
+  // ---- 1. Base ground per tier ----
+  fill(0, 0, W - 1, H - 1, T.GRASS);
+  fill(15, CAP.T4_Y0, W - 16, CAP.T4_Y1, T.GRASS);
+  fill(15, CAP.T3_Y0, W - 16, CAP.T3_Y1, T.GARDEN);
+  fill(15, CAP.T2_Y0, W - 16, CAP.T2_Y1, T.COBBLE_WARM);
+  fill(15, CAP.T1_Y0, W - 16, 338, T.COBBLE_MUD);
+
+  // ---- 2. Outer City Stone Walls (West, East, North) ----
+  fill(0, 0, 14, H - 1, T.GRASS); fill(W - 15, 0, W - 1, H - 1, T.GRASS);
+  fill(12, 8, W - 13, 11, T.SWALL);
+  fill(12, 8, 15, 339, T.SWALL);
+  fill(W - 16, 8, W - 13, 339, T.SWALL);
+  // Decorative trees outside outer walls
+  for (let y = 14; y < 335; y += 4) for (const x of [4, 8, W - 9, W - 5]) if (hash2(x, y, 91) > 0.35) S(x, y, T.TREE);
+
+  // ---- 3. Ocean Harbor (South) & River Mouth (Southeast) ----
+  fill(0, 339, W - 1, H - 1, T.WATER);
+  fill(0, 356, W - 1, H - 1, T.DEEP);
+  // Stone seawall quay along y = 335..338
+  fill(16, 335, W - 17, 338, T.COBBLE_MUD);
+  // River mouth entering from southeast (x = 274..316, y = 268..344)
+  for (let y = 268; y <= 344; y++) {
+    const shift = Math.round(Math.sin((y - 268) * 0.08) * 4);
+    fill(276 + shift, y, 314 + shift, y, T.WATER);
+    fill(284 + shift, y, 306 + shift, y, T.DEEP);
+  }
+  // Wooden River Wharves along west bank of river mouth
+  fill(269, 278, 276, 334, T.DOCK);
+  // 4 Long Ocean Piers jutting south into the harbor to y = 369
+  const PIERS = [
+    { x0: 54,  x1: 63,  y0: 338, y1: 367, name: 'West Smuggler Pier' },
+    { x0: 110, x1: 120, y0: 338, y1: 369, name: 'South Mariner Pier' },
+    { x0: 174, x1: 184, y0: 338, y1: 369, name: 'Royal Merchant Pier' },
+    { x0: 234, x1: 244, y0: 338, y1: 367, name: 'Cargo Wharf Pier' },
+  ];
+  for (const p of PIERS) fill(p.x0, p.y0, p.x1, p.y1, T.DOCK);
+
+  // ---- 4. Camorr-Style Canals & Arched Stone Footbridges ----
+  // Lower Market Ward Canal (y = 248..252, x = 22..318)
+  fill(22, 248, 318, 252, T.CANAL);
+  // Low Quarter Main East-West Canal (y = 296..300, x = 22..282) linking to river mouth
+  fill(22, 296, 282, 300, T.CANAL);
+  // Two North-South Feeder Canals connecting Low Quarter Canal to Harbor (x = 96..100 & x = 216..220)
+  fill(96, 296, 100, 339, T.CANAL);
+  fill(216, 296, 220, 339, T.CANAL);
+  // Arched Stone Footbridges across every canal
+  const BRIDGES_H = [
+    [60, 248, 67, 252], [116, 248, 123, 252], [167, 248, 174, 252], [226, 248, 233, 252], [262, 248, 269, 252],
+    [60, 296, 67, 300], [134, 296, 141, 300], [167, 296, 174, 300], [244, 296, 251, 300],
+  ];
+  for (const [x0, y0, x1, y1] of BRIDGES_H) fill(x0, y0, x1, y1, T.BRIDGE);
+  const BRIDGES_V = [
+    [96, 312, 100, 317], [96, 332, 100, 337],
+    [216, 312, 220, 317], [216, 332, 220, 337],
+  ];
+  for (const [x0, y0, x1, y1] of BRIDGES_V) fill(x0, y0, x1, y1, T.BRIDGE);
+
+  // ---- 5. Tall Stone Retaining Walls, Overlooks & Staircases Between Tiers ----
+  // Retaining Wall #1: Market Ward -> Low Quarter (y = 264..267)
+  fill(16, 264, W - 17, 267, T.RETAIN);
+  // Worn Narrow Stone Steps (Low Quarter <-> Market Ward): West, Center, East
+  for (const sx of [62, 168, 264]) fill(sx, 263, sx + 4, 268, T.STAIR_NARROW);
+
+  // Retaining Wall #2: Noble Quarter -> Market Ward (y = 160..163)
+  fill(16, 160, W - 17, 163, T.RETAIN);
+  // Balcony Overlook promenade along Noble Quarter's southern retaining edge (y = 156..159)
+  fill(20, 156, W - 21, 159, T.OVERLOOK);
+  // Two Grand Wide Stone Staircases (Market Ward <-> Noble Quarter): West & East (staggered for scenic walk)
+  for (const sx of [94, 236]) fill(sx, 158, sx + 8, 164, T.STAIR_GRAND);
+
+  // Retaining Wall #3: Castle -> Noble Quarter (y = 74..77)
+  fill(16, 74, W - 17, 77, T.RETAIN);
+  // Grand Castle Staircase leading up to Hearthvale Keep's Gatehouse (x = 165..175)
+  fill(165, 72, 175, 78, T.STAIR_GRAND);
+
+  // ---- 6. Downhill Stone Drainage Channels ----
+  for (const dx of [44, 140, 200, 294]) {
+    for (let y = 78; y <= 155; y++) S(dx, y, T.DRAIN);
+    for (let y = 165; y <= 247; y++) S(dx, y, T.DRAIN);
+    for (let y = 268; y <= 295; y++) S(dx, y, T.DRAIN);
+  }
+
+  // ---- 7. Streets, Avenues, Plazas & Courtyards ----
+  // Tier 4 Castle Plaza (y = 52..73)
+  fill(140, 52, 200, 73, T.AVENUE);
+  fill(24, 58, 139, 63, T.AVENUE); fill(201, 58, 315, 63, T.AVENUE);
+  fill(24, 20, 138, 56, T.GARDEN); fill(202, 20, 316, 56, T.GARDEN);
+
+  // Tier 3 Noble Quarter Wide Pale Avenues
+  fill(24, 86, W - 25, 93, T.AVENUE);   // North Royal Boulevard
+  fill(24, 118, W - 25, 125, T.AVENUE); // Mid Noble Promenade
+  fill(24, 146, W - 25, 155, T.AVENUE); // South Overlook Avenue
+  for (const ax of [52, 94, 166, 236, 282]) fill(ax, 78, ax + 7, 159, T.AVENUE);
+  // Central Noble Plaza around Grand Event Hall
+  fill(146, 94, 194, 136, T.AVENUE);
+
+  // Tier 2 Market & Artisan Ward Streets & Grand Gatehouse Boulevard
+  fill(16, 208, W - 17, 217, T.COBBLE_WARM); // Main East-West Market Boulevard (from West Gatehouse!)
+  fill(24, 174, W - 25, 181, T.COBBLE_WARM); // Upper Guild Street
+  fill(24, 236, W - 25, 243, T.COBBLE_WARM); // Canalfront Market Lane
+  for (const mx of [62, 96, 134, 166, 204, 238, 264]) fill(mx, 164, mx + 5, 263, T.COBBLE_WARM);
+  // Central Market Square
+  fill(150, 196, 190, 226, T.COBBLE_WARM);
+  // Open the West Grand Gatehouse archway through the West City Wall (y = 209..216)
+  fill(10, 209, 17, 216, T.COBBLE_WARM);
+  fill(0, 210, 9, 215, T.PATH);
+
+  // Tier 1 Low Quarter Winding Alleys
+  fill(24, 276, 268, 282, T.COBBLE_MUD);
+  fill(24, 310, 268, 316, T.COBBLE_MUD);
+  fill(24, 330, 268, 338, T.COBBLE_MUD);
+
+  // ---- 8. Build Tier 4: Hearthvale Keep & Inner Bailey (reuses buildCastle!) ----
+  buildCastle(m, CAP.CASTLE_CX, CAP.CASTLE_CY);
+
+  // Restore Grand Castle Staircase just below Castle gatehouse (buildCastle clears y=-23..y0)
+  fill(165, 72, 175, 78, T.STAIR_GRAND);
+  fill(166, 51, 174, 73, T.AVENUE);
+  // Re-establish retaining wall #3 on either side of the grand stair
+  fill(16, 74, 164, 77, T.RETAIN);
+  fill(176, 74, W - 17, 77, T.RETAIN);
+
+  // ---- 9. Helper for placing Capital buildings cleanly ----
+  const putB = (def) => {
+    const b = placeBuilding(m, Object.assign({ x: def.x, y: def.y }, def), 0, 0);
+    const floorT = def.tier === 3 ? T.AVENUE : def.tier === 1 ? T.COBBLE_MUD : T.COBBLE_WARM;
+    m.set(b.outX, b.outY, floorT);
+    return b;
+  };
+
+  // ---- 10. TIER 3 LANDMARKS: Noble Quarter ----
+  putB({ id: 'noble_salon', name: 'The Gilded Salon (Grand Event Hall)', x: 162, y: 98, w: 12, h: 6, door: 's', roof: '#9a3a58', stone: true, tier: 3, walkIn: true, interior: 'noble_salon', nobleBar: true, services: [] });
+  putB({ id: 'chapel', name: 'Cathedral of the Dawn', x: 214, y: 98, w: 9, h: 6, door: 's', roof: '#e6dec0', stone: true, tier: 3, walkIn: true, interior: 'grand_chapel', services: ['shop:chapel', 'class:cleric'] });
+  // Exclusive shops (barred at front door if Royal Standing < 30) + back-door sympathetic clerks
+  putB({ id: 'noble_couture', name: 'Aurelia\'s Fine Couture', x: 64, y: 102, w: 8, h: 5, door: 's', roof: '#7a3e8a', stone: true, tier: 3, nobleBar: true, services: ['shop:noble_couture'] });
+  putB({ id: 'noble_jeweler', name: 'Vane\'s High Jeweler', x: 256, y: 128, w: 8, h: 5, door: 's', roof: '#3a7a8a', stone: true, tier: 3, nobleBar: true, services: ['shop:noble_jeweler'] });
+  // Upcharged upscale shops (open to all, +60% Commoner Surcharge if Royal Standing < 30)
+  putB({ id: 'noble_armorer', name: 'The Gilded Armorer', x: 112, y: 128, w: 8, h: 5, door: 's', roof: '#b88636', stone: true, tier: 3, nobleUpcharge: true, services: ['shop:noble_armorer', 'repair'] });
+  putB({ id: 'noble_curios', name: 'Crown Curios & Rare Goods', x: 200, y: 128, w: 8, h: 5, door: 's', roof: '#3f5a9a', stone: true, tier: 3, nobleUpcharge: true, services: ['shop:noble_curios'] });
+  // 2 Grand Mansion lots/exteriors (marked for future purchase)
+  putB({ id: 'mansion_1', name: 'Highcrest Manor (Grand Mansion)', x: 28, y: 100, w: 10, h: 6, door: 's', roof: '#46546a', stone: true, tier: 3, futureHousing: 'mansion', services: [] });
+  putB({ id: 'mansion_2', name: 'Sunspire Estate (Grand Mansion)', x: 294, y: 100, w: 10, h: 6, door: 's', roof: '#4a5a68', stone: true, tier: 3, futureHousing: 'mansion', services: [] });
+  // Noble Manors (ornate slate-roofed estates)
+  for (const [id, x, y, rf] of [
+    ['nm1', 28, 130, '#4a566a'], ['nm2', 64, 130, '#5a4a68'], ['nm3', 112, 100, '#4a6058'],
+    ['nm4', 256, 100, '#6a4a52'], ['nm5', 294, 130, '#4a586a'], ['nm6', 162, 130, '#565a6e'],
+  ]) putB({ id, name: 'Noble Manor', x, y, w: 7, h: 5, door: 's', roof: rf, stone: true, tier: 3, house: true, nobleHouse: true, services: [] });
+
+  // ---- 11. TIER 2 LANDMARKS: Market & Artisan Ward ----
+  putB({ id: 'inn', name: 'The Hearth & Kettle (Main Inn)', x: 156, y: 184, w: 8, h: 5, door: 's', roof: '#b84a36', tier: 2, walkIn: true, interior: 'inn', services: ['rest', 'shop:inn'] });
+  putB({ id: 'bank', name: 'Hearthvale Royal Bank', x: 122, y: 204, w: 7, h: 5, door: 'e', roof: '#a88c3a', stone: true, tier: 2, walkIn: true, interior: 'bank', services: ['bank'] });
+  putB({ id: 'barracks', name: 'Guard Headquarters & Barracks', x: 196, y: 202, w: 8, h: 5, door: 'w', roof: '#4e688c', stone: true, tier: 2, walkIn: true, interior: 'guard_hq', services: ['class:warrior', 'job:guard', 'board'] });
+  putB({ id: 'customs', name: 'Customs & Trade House', x: 244, y: 204, w: 8, h: 5, door: 's', roof: '#3c7870', stone: true, tier: 2, walkIn: true, interior: 'customs', services: ['shop:customs'] });
+  // All 6 Guild Halls along Guild Row (keeping exact IDs so every existing quest, trainer, board & secret works!)
+  const GUILD_SPOTS = [
+    ['delvers',     76, 184, 's'],
+    ['woodwrights', 102, 184, 's'],
+    ['weavers',     126, 184, 's'],
+    ['harvest',     198, 184, 's'],
+    ['merchants',   222, 184, 's'],
+    ['anglers',     244, 226, 's'],
+  ];
+  for (const [g, gx, gy, dr] of GUILD_SPOTS) {
+    const H = GUILDS[g];
+    const gb = putB({ id: 'guild_' + g, name: H.name, x: gx, y: gy, w: 6, h: 4, door: dr, roof: H.roof, tier: 2, walkIn: true, interior: 'guild_' + g, services: [] });
+    H.b = gb;
+    m.addObj({ type: 'decor', kind: 'gsign', hall: g, x: gb.outX + 1, y: gb.outY, name: H.name, solid: true });
+  }
+  // Outdoor artisan workstations beside Guild Row (forge smoke/sparks, carpentry yard, alchemy, loom)
+  m.addObj({ type: 'station', station: 'forge', job: 'blacksmith', x: 83, y: 189, name: 'Guild Row Forge', solid: true });
+  m.addObj({ type: 'station', station: 'bench', job: 'carpenter', x: 109, y: 189, name: 'Carpentry Yard Bench', solid: true });
+  m.addObj({ type: 'station', station: 'loom', job: 'tailor', x: 133, y: 189, name: 'Artisan Loom', solid: true });
+  m.addObj({ type: 'station', station: 'alembic', job: 'alchemist', x: 135, y: 189, name: 'Alchemist Alembic', solid: true });
+  // Town farm plots beside Harvest Hall
+  m.plots = [];
+  for (let y = 186; y <= 192; y += 2) for (let x = 208; x <= 216; x += 2) {
+    m.set(x, y, T.FARM);
+    const pl = m.addObj({ type: 'plot', x, y, name: 'Harvest Hall Plot', npc: (y === 186), crop: (y === 186 ? 'wheat' : null), plantedAt: 0, growDur: 90 });
+    m.plots.push(pl);
+  }
+  // Training dummies yard beside Guard HQ
+  for (const [dx, dy] of [[206, 204], [208, 204], [206, 206]]) m.addObj({ type: 'decor', kind: 'cap_dummy', x: dx, y: dy, name: 'Training Dummy', solid: true });
+  // Central Market Square landmarks: Stone Fountain, Notice Board, Colorful Market Stalls
+  m.addObj({ type: 'fountain', x: CAP.SQ_X - 1, y: CAP.SQ_Y - 2, w: 2, name: 'Market Square Fountain', solid: true });
+  m.addObj({ type: 'board', x: CAP.SQ_X - 5, y: CAP.SQ_Y - 3, name: 'Capital Notice Board', solid: true });
+  for (const [sx, sy, col, lbl] of [
+    [154, 202, '#d84a3a', 'Spice & Fruit Stall'], [159, 202, '#3a88c8', 'Cloth & Ribbon Stall'],
+    [179, 202, '#e0a030', 'Baker\'s Stall'],       [184, 202, '#4aa85a', 'Herb & Remedy Stall'],
+    [154, 220, '#c85a98', 'Pottery Stall'],        [182, 220, '#d87a38', 'Tinker\'s Stall'],
+  ]) m.addObj({ type: 'decor', kind: 'cap_stall', x: sx, y: sy, w: 3, name: lbl, col, solid: true });
+  // 3 Market Apartments exteriors (future housing)
+  for (const [id, x, y, nm] of [
+    ['apt_1', 36, 184, 'Westgate Apartments'], ['apt_2', 36, 224, 'Canalview Apartments'], ['apt_3', 284, 184, 'Eastward Apartments'],
+  ]) putB({ id, name: nm, x, y, w: 6, h: 4, door: 's', roof: '#9a6a42', tier: 2, futureHousing: 'apartment', services: [] });
+  // Working-class & merchant houses in Market Ward
+  for (const [id, x, y, rf] of [
+    ['h1', 48, 184, '#b05a42'], ['h2', 48, 224, '#4a7a96'], ['h3', 74, 224, '#c28c3e'],
+    ['h4', 108, 224, '#6a8a4a'], ['h5', 140, 228, '#9a5268'], ['h6', 180, 228, '#b8683a'],
+    ['h7', 214, 226, '#4a887a'], ['h8', 274, 224, '#8a5a4a'], ['h9', 298, 224, '#5a6e96'],
+  ]) putB({ id, house: true, x, y, w: 5, h: 3, door: 's', roof: rf, tier: 2, services: [] });
+
+  // ---- 12. TIER 1 LANDMARKS: Low Quarter & Docks ----
+  putB({ id: 'dock_tavern', name: 'The Barnacle & Bilge (Dockside Tavern)', x: 132, y: 318, w: 7, h: 4, door: 's', roof: '#9e3e32', tier: 1, walkIn: true, interior: 'dock_tavern', services: ['rest', 'shop:dock_tavern'] });
+  // Warehouse Row
+  for (const [id, x, y, nm] of [
+    ['wh1', 228, 316, 'Harbor Warehouse #1'], ['wh2', 240, 316, 'Harbor Warehouse #2'], ['wh3', 252, 316, 'Harbor Warehouse #3'],
+  ]) putB({ id, name: nm, x, y, w: 8, h: 5, door: 's', roof: '#6a5642', tier: 1, services: [] });
+  // Fish Market & Bargain Stalls
+  for (const [sx, sy, col, lbl] of [
+    [164, 322, '#2e8aa8', 'Fresh Catch Stall'], [172, 322, '#c86838', 'Smoked Eel & Cod'],
+    [180, 322, '#4a9878', 'Dockside Bargains'], [188, 322, '#b8943a', 'Sailor\'s Tack & Rope'],
+  ]) m.addObj({ type: 'decor', kind: 'cap_stall', x: sx, y: sy, w: 3, name: lbl, col, solid: true, shop: 'dock_fish' });
+  // 3 Rentable Room exteriors (future housing)
+  for (const [id, x, y, nm] of [
+    ['room_1', 74, 284, 'Anchor Inn — Rooms to Let'], ['room_2', 112, 284, 'Tideway Boarding House'], ['room_3', 184, 284, 'Bridgefoot Rooms'],
+  ]) putB({ id, name: nm, x, y, w: 5, h: 3, door: 's', roof: '#7c5a44', tier: 1, futureHousing: 'room', services: [] });
+  // Colorful patched sailor cottages
+  for (const [id, x, y, rf] of [
+    ['h10', 30, 284, '#b85a46'], ['h11', 44, 284, '#3e7c8a'], ['h12', 148, 284, '#c48a38'],
+    ['h13', 204, 284, '#6a5086'], ['h14', 236, 284, '#4e8a62'], ['h15', 74, 318, '#a64e58'],
+  ]) putB({ id, house: true, x, y, w: 4, h: 3, door: 's', roof: rf, tier: 1, services: [] });
+  // Shady Under-Pier / Smuggler Alley landmark prop (southwest corner)
+  m.addObj({ type: 'decor', kind: 'cap_crates', x: 38, y: 324, name: 'Under-Pier Smuggler Cask', solid: true });
+  m.addObj({ type: 'decor', kind: 'cap_crates', x: 42, y: 326, name: 'Unmarked Cargo', solid: true });
+  m.addObj({ type: 'sign', x: 48, y: 322, name: 'Under-Pier Alley', text: 'A crooked chalk mark of a gull with one wing is scratched into the pilings. Dockfolk whisper that folks with grievances against the Noble Quarter meet under the west pier after dark.', solid: true });
+
+  // ---- 13. Harbor Props: Sailing Ships, River Barges, Canal Skiffs, Cranes, Crates, Laundry Lines ----
+  // Large moored sailing ships at ocean piers
+  for (const [sx, sy, nm, col] of [
+    [65,  352, 'Merchant Caravel "Suncrest"', '#d84a38'],
+    [122, 354, 'Galleon "Golden Gull"',       '#3a7ac0'],
+    [186, 354, 'Royal Frigate "Sovereign"',   '#c89a2e'],
+    [246, 352, 'Spice Brig "Camorr Rose"',    '#9a3e7a'],
+  ]) m.addObj({ type: 'decor', kind: 'cap_ship', x: sx, y: sy, w: 5, h: 3, name: nm, col, solid: false });
+  // River barges along the river mouth
+  for (const [bx, by, nm] of [[279, 290, 'Timber Barge'], [279, 318, 'Grain Barge']])
+    m.addObj({ type: 'decor', kind: 'cap_barge', x: bx, y: by, w: 3, h: 2, name: nm, solid: false });
+  // Moored skiffs in canals
+  for (const [kx, ky] of [[80, 298], [152, 298], [202, 298], [146, 250], [206, 250]])
+    m.addObj({ type: 'decor', kind: 'cap_skiff', x: kx, y: ky, name: 'Canal Skiff', solid: false });
+  // Harbor cranes & cargo stacks on piers and quay
+  for (const [cx, cy] of [[112, 346], [176, 346], [236, 346], [272, 304]])
+    m.addObj({ type: 'decor', kind: 'cap_crane', x: cx, y: cy, name: 'Harbor Crane', solid: true });
+  for (const [cx, cy] of [[118, 342], [182, 342], [232, 332], [244, 332], [268, 326], [158, 334]])
+    m.addObj({ type: 'decor', kind: 'cap_crates', x: cx, y: cy, name: 'Harbor Cargo', solid: true });
+  // Laundry lines strung across Low Quarter alleys
+  for (const [lx, ly] of [[36, 289], [80, 289], [118, 289], [154, 289], [78, 323]])
+    m.addObj({ type: 'decor', kind: 'cap_laundry', x: lx, y: ly, w: 3, name: 'Laundry Line', solid: false });
+  // Fishing spots along harbor quay & dock
+  m.pois = { dock: { id: 'dock', name: 'Harbor Quay', x: 174, y: 338 } };
+  for (const [fx, fy] of [[116, 339], [178, 339], [238, 339], [276, 308]]) m.addObj(makeNode('fish', 0, fx, fy));
+
+  // ---- 14. Grand Gatehouse Portal (Capital <-> Overworld) ----
+  m.addObj({ type: 'portcullis', x: 13, y: 211, w: 3, name: 'Grand Gatehouse', decor: true });
+  m.addObj({ type: 'turret', x: 12, y: 207, w: 2, h: 2, name: 'Gatehouse North Tower', decor: true });
+  m.addObj({ type: 'turret', x: 12, y: 217, w: 2, h: 2, name: 'Gatehouse South Tower', decor: true });
+  m.addObj({ type: 'portal', x: 13, y: 212, w: 2, h: 3, to: 'world', gatehouse: true, name: 'Grand Gatehouse — Exit to Sunmeadow', solid: false, desc: 'Leave Hearthvale Capital for the Vale.' });
+
+  // ---- 15. Readable Corner Street Signposts Between Districts ----
+  for (const [sx, sy, nm, txt] of [
+    [22, 207, 'Grand Gatehouse Signpost', 'East: Central Market Square & Guild Row · North: Noble Quarter & Castle · South: Low Quarter & Ocean Piers. Horses wait outside the gate.'],
+    [164, 206, 'Market Square Signpost', 'North: The Hearth & Kettle & Noble Quarter Stairs · West: Royal Bank & Guild Row · East: Guard HQ & Customs House · South: Canals & Docks.'],
+    [164, 262, 'Market Steps Signpost', 'Down the worn steps: The Low Quarter, Canals, Fish Market, Barnacle & Bilge Tavern, and Ocean Piers.'],
+    [92, 165, 'West Grand Stair Signpost', 'Up the grand stairs: The Noble Quarter, Balcony Overlook, Upscale Shops, Cathedral of the Dawn, and Hearthvale Keep.'],
+    [234, 165, 'East Grand Stair Signpost', 'Up the grand stairs: The Noble Quarter, Vane\'s High Jeweler, Cathedral of the Dawn, and the Royal Terrace.'],
+    [163, 79, 'Castle Steps Signpost', 'North: Hearthvale Keep (Outer Bailey open to all; Inner Bailey & Mage Tower require the Inner Bailey Pass).'],
+  ]) m.addObj({ type: 'sign', x: sx, y: sy, name: nm, text: txt, solid: true });
+
+  // ---- 16. Tier-Specific Warm Street Lighting ----
+  // Tier 1: Dim warm amber alley lanterns + harbor pier lamps (water reflections!)
+  for (const [x, y] of [[42, 326], [62, 336], [115, 338], [115, 356], [179, 338], [179, 356], [239, 338], [239, 356], [136, 323], [170, 326], [64, 295], [138, 295], [170, 295], [248, 295], [272, 300]])
+    addLight(x, y, 130, 1, { tint: '#ff9a3c', waterRef: y >= 295 });
+  // Tier 2: Warm lively market torches & lamps
+  for (const [x, y] of [[24, 212], [64, 212], [100, 212], [136, 212], [156, 200], [184, 200], [156, 222], [184, 222], [204, 212], [244, 212], [84, 190], [126, 190], [202, 190], [170, 247], [120, 247], [230, 247]])
+    addLight(x, y, 165, 2, { tint: '#ffb84d', waterRef: y >= 245 });
+  // Tier 3: Bright golden tall iron streetlamps along Noble avenues & overlook
+  for (const [x, y] of [[56, 90], [98, 90], [156, 90], [184, 90], [240, 90], [286, 90], [56, 122], [98, 122], [148, 122], [192, 122], [240, 122], [286, 122], [70, 155], [116, 155], [170, 155], [224, 155], [270, 155], [164, 72], [176, 72]]) {
+    addLight(x, y, 200, 3, { tint: '#ffe082', torch: false });
+    m.addObj({ type: 'lamp', x, y, name: 'Noble Streetlamp', nobleLamp: true, solid: false });
+  }
+
+  return m;
+}
+
+// ---- Place the matching Grand Gatehouse on the Overworld at (cx, cy) ----
+function buildOverworldGatehouse(m) {
+  const cx = m.cx, cy = m.cy;
+  const fill = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.in(x, y)) m.set(x, y, t); };
+  // Clear a scenic cobblestone plaza & roads around the Grand Gatehouse
+  fill(cx - 16, cy - 12, cx + 16, cy + 14, T.GRASS);
+  fill(cx - 10, cy - 6, cx + 10, cy + 8, T.COBBLE);
+  // Approach roads in all 4 directions
+  fill(cx - 2, cy + 8, cx + 2, cy + 32, T.PATH);
+  fill(cx - 32, cy - 1, cx - 10, cy + 2, T.PATH);
+  fill(cx + 10, cy - 1, cx + 32, cy + 2, T.PATH);
+  fill(cx - 2, cy - 32, cx + 2, cy - 6, T.PATH);
+  // Walled Grand Gatehouse facade along the north side of the plaza
+  fill(cx - 11, cy - 9, cx + 11, cy - 5, T.SWALL);
+  fill(cx - 2, cy - 9, cx + 2, cy - 5, T.COBBLE); // open archway
+  // Remove any stray objects inside the gatehouse plaza
+  m.objects = m.objects.filter(o => Math.abs(o.x - cx) > 14 || Math.abs(o.y - cy) > 12);
+  m.objGrid.clear(); m.objSolid.fill(0);
+  for (const o of m.objects) { const w = o.w || 1, h = o.h || 1; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const k = m.idx(o.x + xx, o.y + yy); m.objGrid.set(k, o); if (o.solid) m.objSolid[k] = 1; } }
+  // Gatehouse towers, portcullis, banners, lamps, signpost & portal into Capital
+  m.addObj({ type: 'turret', x: cx - 5, y: cy - 9, w: 2, h: 2, name: 'Grand Gatehouse West Tower', decor: true });
+  m.addObj({ type: 'turret', x: cx + 4, y: cy - 9, w: 2, h: 2, name: 'Grand Gatehouse East Tower', decor: true });
+  m.addObj({ type: 'turret', x: cx - 11, y: cy - 9, w: 2, h: 2, name: 'Capital Wall Bastion', decor: true });
+  m.addObj({ type: 'turret', x: cx + 10, y: cy - 9, w: 2, h: 2, name: 'Capital Wall Bastion', decor: true });
+  m.addObj({ type: 'portcullis', x: cx - 1, y: cy - 7, w: 3, name: 'Grand Gatehouse of Hearthvale', decor: true });
+  m.addObj({ type: 'portal', x: cx - 1, y: cy - 6, w: 3, h: 2, to: 'capital', gatehouse: true, name: 'Grand Gatehouse — Enter Hearthvale Capital', solid: false, desc: 'Enter the terraced capital city of Hearthvale.' });
+  m.addObj({ type: 'sign', x: cx + 5, y: cy - 3, name: 'Hearthvale Capital', text: 'Grand Gatehouse of Hearthvale Capital. Step through the archway to enter the city (travel inside is on foot; horses wait at the gate).', solid: true });
+  m.lights.push({ x: (cx - 4) * CFG.TILE, y: (cy - 4) * CFG.TILE, r: 170, torch: true }, { x: (cx + 4) * CFG.TILE, y: (cy - 4) * CFG.TILE, r: 170, torch: true });
+  m.spawn = { x: cx, y: cy + 2 };
+  m.gateSpawn = { x: cx, y: cy + 1 };
+  m.plots = m.plots || [];
+  for (let py = cy + 6; py <= cy + 12; py += 2) for (let px = cx + 10; px <= cx + 14; px += 2) {
+    m.set(px, py, T.FARM);
+    const pl = m.addObj({ type: 'plot', x: px, y: py, w: 2, name: 'Sunmeadow Farm Plot', npc: true, crop: 'wheat', plantedAt: 0, growDur: 90 });
+    m.plots.push(pl);
+  }
+  m.pois = m.pois || {}; m.pois.capital = { id: 'capital', name: 'Hearthvale Capital (Grand Gatehouse)', x: cx, y: cy - 5, town: true };
+}
+
 // ===== 05_player.js =====
 // ---------- player ----------
 function xpToNext(l) { return Math.round(CFG.XP_BASE * Math.pow(l, CFG.XP_EXP)); }
@@ -2427,8 +2822,8 @@ function playerDie(src) {
 }
 function respawn() {
   const P = G.player; G.dead = false;
-  if (P.map !== 'world') changeMap('world');
-  const inn = G.maps.world.buildings.find(b => b.id === 'inn');
+  const cm = cityMap(); P.map = cm.id;
+  const inn = cm.buildings.find(b => b.id === 'inn');
   P.x = (inn.outX + 0.5) * CFG.TILE; P.y = (inn.outY + 1.5) * CFG.TILE;
   P.hp = Math.round(P.maxHp * CFG.DEATH_RESPAWN_HP); P.mana = Math.round(P.maxMana * 0.5); P.path = null; P.attackTarget = null; P.buffs = P.buffs.filter(b => b.id === 'fed'); recalc(P);
   UI.hideDeath(); log('You wake up at the inn in Hearthvale.', 'dim');
@@ -2626,7 +3021,7 @@ function spawnTick(m) {
 }
 function startRaid(m) {
   const g = pick([[0, -1], [0, 1], [1, 0], [-1, 0]]); if (g[1] === -1 && m.castle) return startCastleRaid(m); const B = CFG.TOWN_BOX;
-  const gx = m.town.x + (g[0] > 0 ? B.x1 + 16 : g[0] < 0 ? B.x0 - 16 : 0), gy = m.town.y + (g[1] > 0 ? B.y1 + 16 : 0); const tbl = ['goblin', 'shade', 'wolf', 'skeleton', 'bandit'];
+  const gx = m.town.x + (g[0] > 0 ? B.x1 + 16 : g[0] < 0 ? B.x0 - 16 : 0), gy = m.town.y + (g[1] > 0 ? B.y1 + 16 : g[1] < 0 ? B.y0 - 16 : 0); const tbl = ['goblin', 'shade', 'wolf', 'skeleton', 'bandit'];
   const n = randi(2, 4); const key = pick(tbl);
   for (let k = 0; k < n; k++) { const mo = makeMonster(key, 2 + G.player.level * 0.5, (gx + 0.5) * CFG.TILE + randf(-40, 40), (gy + 0.5) * CFG.TILE + randf(-40, 40), { raid: true }); mo.state = 'raid'; if (!m.solidPx(mo.x, mo.y)) m.monsters.push(mo); }
   log(`Raiders approach Hearthvale from the ${['north', 'south', 'east', 'west'][[[0, -1], [0, 1], [1, 0], [-1, 0]].findIndex(v => v[0] === g[0] && v[1] === g[1])]}! The guards sound the bell.`, 'warn'); sfx('bell');
@@ -3036,7 +3431,7 @@ function genTownsfolk(m) {
     const job = TOWN_JOBS[i % TOWN_JOBS.length]; const level = job === 'guard' ? 8 + Math.floor(r() * 10) : 1 + Math.floor(r() * 14);
     const home = job === 'guard' ? m.buildings.find(b => b.id === 'barracks') : job === 'cook' || job === 'bard' ? m.buildings.find(b => b.id === 'inn') : job === 'priest' ? m.buildings.find(b => b.id === 'chapel') : houses[i % houses.length];
     const maxHp = job === 'guard' ? 160 + level * 30 : 60 + level * 8;
-    const n = { id: 'npc' + i, uid: 'npc' + i, name, race, job, level, home, maxHp, hp: maxHp, x: (home.outX + 0.5) * CFG.TILE, y: (home.outY + 0.5) * CFG.TILE,
+    const n = { id: 'npc' + i, uid: 'npc' + i, map: m.id, name, race, job, level, home, maxHp, hp: maxHp, x: (home.outX + 0.5) * CFG.TILE, y: (home.outY + 0.5) * CFG.TILE,
       color: ['#7a4a3a', '#3a5a8a', '#6a8a3a', '#8a6a2a', '#6a3a7a', '#3a7a7a', '#9a5a5a'][Math.floor(r() * 7)], hair: ['#2a1a10', '#8a5a2a', '#d8c060', '#aaa', '#5a2a10'][Math.floor(r() * 5)],
       nightShift: job === 'guard' && i % 2 === 1, state: 'idle', act: null, path: null, waitT: r() * 3, bubble: null, chatT: 5 + r() * 30, hidden: false, ko: false,
       mood: ['cheerful', 'content', 'tired', 'busy', 'grumpy', 'curious'][Math.floor(r() * 6)], affinity: 0, recruitable: job !== 'elder', speed: 62 + r() * 20, workCycles: 0,
@@ -3057,7 +3452,7 @@ function genTrainers(m) {
     const name = poi ? poi.trainer : (TOWN_TRAINERS[b.id] || ((kind === 'job' ? JOBS[id].name : CLASSES[id].name) + ' Trainer'));
     const ox = b.door === 'e' || b.door === 'w' ? 0 : -1, oy = b.door === 'e' || b.door === 'w' ? -1 : 0;
     let tx = b.outX + ox, ty = b.outY + oy; if (m.solidAt(tx, ty)) { tx = b.outX - ox; ty = b.outY - oy; }
-    out.push({ id: 'tr_' + b.id, uid: 'tr_' + b.id, trainer: true, building: b, name, race, job: kind === 'job' ? id : 'trainer', teaches: s, level: 30, x: (tx + 0.5) * CFG.TILE, y: (ty + 0.5) * CFG.TILE, color: kind === 'class' ? CLASSES[id].color : JOBS[id].color, hair: '#ddd', hp: 999, maxHp: 999, state: 'idle', hidden: false, chatT: 20 + rand() * 30 });
+    out.push({ id: 'tr_' + b.id, uid: 'tr_' + b.id, map: m.id, trainer: true, building: b, name, race, job: kind === 'job' ? id : 'trainer', teaches: s, level: 30, x: (tx + 0.5) * CFG.TILE, y: (ty + 0.5) * CFG.TILE, color: kind === 'class' ? CLASSES[id].color : JOBS[id].color, hair: '#ddd', hp: 999, maxHp: 999, state: 'idle', hidden: false, chatT: 20 + rand() * 30 });
   }
   return out;
 }
@@ -3082,11 +3477,11 @@ function pickWorkSpot(n, m) {
   const ring = (kind) => { const c = m.objects.filter(o => o.type === 'node' && o.kind === kind && o.tier === 0 && dist(o.x, o.y, m.town.x, m.town.y) < 40 && !inCastleRel(o.x - m.town.x, o.y - m.town.y, 3)); return c.length ? pick(c) : null; };
   const stand = (bb) => bb.stationX !== undefined ? [bb.stationX + (bb.door === 'e' || bb.door === 'w' ? 0 : -1), bb.stationY + (bb.door === 'e' || bb.door === 'w' ? -1 : 0)] : [bb.outX, bb.outY + (bb.door === 's' ? 1 : -1)];
   switch (n.job) {
-    case 'guard': { const B = CFG.TOWN_BOX; const pts = [[0, B.y0 + 2], [0, B.y1 - 3], [B.x1 - 3, 0], [B.x0 + 3, 0], [0, 0], [-6, -6], [6, 6], [B.x0 + 3, B.y0 + 3], [B.x1 - 3, B.y0 + 3], [B.x0 + 3, B.y1 - 3], [-14, -14], [15, -19], [B.x1 - 3, 12]]; const p = pick(pts); return { tx: m.town.x + p[0] + randi(-1, 1), ty: m.town.y + p[1] + randi(-1, 1), work: 'patrol', dur: randf(10, 25) }; }
+    case 'guard': { if (m.isCapital) { const pts = [[170,212],[152,202],[196,210],[124,210],[84,190],[244,212],[22,212],[170,240],[136,322],[174,332]]; const p = pick(pts); return { tx: p[0] + randi(-2, 2), ty: p[1] + randi(-2, 2), work: 'patrol', dur: randf(10, 25) }; } const B = CFG.TOWN_BOX; const pts = [[0, B.y0 + 2], [0, B.y1 - 3], [B.x1 - 3, 0], [B.x0 + 3, 0], [0, 0], [-6, -6], [6, 6], [B.x0 + 3, B.y0 + 3], [B.x1 - 3, B.y0 + 3], [B.x0 + 3, B.y1 - 3], [-14, -14], [15, -19], [B.x1 - 3, 12]]; const p = pick(pts); return { tx: m.town.x + p[0] + randi(-1, 1), ty: m.town.y + p[1] + randi(-1, 1), work: 'patrol', dur: randf(10, 25) }; }
     case 'miner': case 'woodcutter': case 'herbalist': { const node = ring({ miner: 'ore', woodcutter: 'tree', herbalist: 'herb' }[n.job]); if (node && n.workCycles % 4 !== 3) return { tx: node.x, ty: node.y + 1, work: 'gather', dur: randf(18, 35), node }; const mk = b('market'); return { tx: mk.outX, ty: mk.outY + 1, work: 'sell', dur: 8 }; }
     case 'fisher': { const d = m.pois.dock; return { tx: d.x + randi(3, 6), ty: d.y + randi(0, 1), work: 'fish', dur: randf(25, 50) }; }
     case 'hunter': { const a = rand() * 6.28; let hx = Math.round(Math.cos(a) * 30), hy = Math.round(Math.sin(a) * 30); if (inCastleRel(hx, hy, 3)) hy = -hy; return { tx: m.town.x + hx, ty: m.town.y + hy, work: 'hunt', dur: randf(10, 20) }; }
-    case 'farmer': { const p = pick(m.plots); return { tx: p.x, ty: p.y + 1, work: 'farm', dur: randf(10, 20), plot: p }; }
+    case 'farmer': { const p = m.plots && m.plots.length ? pick(m.plots) : null; return p ? { tx: p.x, ty: p.y + 1, work: 'farm', dur: randf(10, 20), plot: p } : { tx: m.town.x, ty: m.town.y + 2, work: 'idle', dur: 15 }; }
     case 'blacksmith': { const s = stand(b('smithy')); return { tx: s[0], ty: s[1], work: 'craft', dur: 30 }; }
     case 'cook': { const s = stand(b('inn')); return { tx: s[0], ty: s[1], work: 'craft', dur: 30 }; }
     case 'tailor': { const s = stand(b('tailor_shop')); return { tx: s[0], ty: s[1], work: 'craft', dur: 30 }; }
@@ -3110,7 +3505,7 @@ function npcGoTo(n, m, tx, ty) {
   if (!n.path.length) { n.path = null; n.state = n.act === 'sleep' ? 'sleep' : 'busy'; n.waitT = n.task ? n.task.dur : 10; if (n.act === 'sleep') { n.hidden = true; npcFadeOut(n); } }
 }
 // v1.6: people fade through doorways instead of popping in and out
-function npcFadeOut(n) { if ((n.map || 'world') !== 'world') return; (G.fades = G.fades || []).push({ n, x: n.x, y: n.y, t: 0.6 }); if (G.fades.length > 30) G.fades.shift(); }
+function npcFadeOut(n) { if ((n.map || 'world') !== (cityMap() ? cityMap().id : 'world')) return; (G.fades = G.fades || []).push({ n, x: n.x, y: n.y, t: 0.6 }); if (G.fades.length > 30) G.fades.shift(); }
 function updateNpc(n, m, dt) {
   if (n.withPlayer) { n.hidden = true; return; } // away as the player's companion
   if (n.hitFlash > 0) n.hitFlash -= dt;
@@ -3155,7 +3550,7 @@ function updateNpc(n, m, dt) {
   n.chatT -= dt;
   if (n.chatT <= 0 && !n.hidden) {
     n.chatT = randf(18, 45);
-    if (dist(n.x, n.y, G.player.x, G.player.y) < 420 && G.player.map === 'world') {
+    if (dist(n.x, n.y, G.player.x, G.player.y) < 420 && G.player.map === (n.map || 'world')) {
       let pool = NPC_LINES[n.job] || NPC_LINES.any;
       if (chance(0.35)) pool = NPC_LINES.any; if (h < 9 && chance(0.4)) pool = NPC_LINES.morning; if (h >= 17 && h < 21 && chance(0.4)) pool = NPC_LINES.evening; if (isNight() && chance(0.4)) pool = NPC_LINES.night;
       if (dist(n.x, n.y, G.player.x, G.player.y) < 100 && chance(0.3)) npcSay(n, (G.player.affinity[n.id] || 0) > 2 ? `Good to see you, ${G.player.name}!` : `Hello there, ${RACES[G.player.race].name.toLowerCase()}.`);
@@ -3377,29 +3772,29 @@ const ROYAL_GUARD_POSTS = [
 ];
 function genCourt(m) {
   const out = [];
-  for (const d of COURT_DEFS) out.push(Object.assign({ id: 'court_' + d.cid, uid: 'court_' + d.cid, court: true, job: d.cid, map: 'world', x: 0, y: 0, state: 'idle', hidden: false, chatT: 10 + rand() * 30, speed: 66, hp: 999, maxHp: 999, mood: 'dutiful', affinity: 0, recruitable: !d.crown, home: null }, d));
+  for (const d of COURT_DEFS) out.push(Object.assign({ id: 'court_' + d.cid, uid: 'court_' + d.cid, court: true, job: d.cid, map: m.id, x: 0, y: 0, state: 'idle', hidden: false, chatT: 10 + rand() * 30, speed: 66, hp: 999, maxHp: 999, mood: 'dutiful', affinity: 0, recruitable: !d.crown, home: null }, d));
   ROYAL_GUARD_POSTS.forEach((g, i) => out.push({ id: 'court_guard' + i, uid: 'court_guard' + i, court: true, guard: true, cid: 'royalguard', job: 'royalguard', title: 'Royal Guard', name: g.name, race: ['human', 'dwarf', 'human', 'orc', 'human', 'elf', 'human', 'dwarf', 'human'][i], color: '#7a1a2a', hair: '#3a2a1a',
-    level: 25, noFavors: true, map: 'world', post: g.post, patrol: g.patrol, pi: 0, x: (m.cx + g.post[0] + 0.5) * CFG.TILE, y: (m.cy + g.post[1] + 0.5) * CFG.TILE, state: 'idle', hidden: false, chatT: 20 + rand() * 40, speed: 70, hp: 900, maxHp: 900, mood: 'watchful', affinity: 0, recruitable: true, combat: { atk: 60, def: 40 }, home: null }));
+    level: 25, noFavors: true, map: m.id, post: g.post, patrol: g.patrol, pi: 0, x: (m.cx + g.post[0] + 0.5) * CFG.TILE, y: (m.cy + g.post[1] + 0.5) * CFG.TILE, state: 'idle', hidden: false, chatT: 20 + rand() * 40, speed: 70, hp: 900, maxHp: 900, mood: 'watchful', affinity: 0, recruitable: true, combat: { atk: 60, def: 40 }, home: null }));
   for (const n of out) if (n.guard) n.home = { outX: m.cx + n.post[0], outY: m.cy + n.post[1] };
   return out;
 }
 function allNpcs() { return G.npcs.concat(G.court || []); }
-function buildingById(id) { return G.maps.world.buildings.find(b => b.id === id); }
-function courtSpot(key) { const s = COURT_SPOTS[key], w = G.maps.world; if (Array.isArray(s)) return { map: 'world', tx: w.cx + s[0], ty: w.cy + s[1] };
-  if (s.b) { const b = buildingById(s.b); return { map: 'world', tx: b.outX, ty: b.outY + (b.door === 's' ? 1 : b.door === 'n' ? -1 : 0), hide: s.hide }; }
+function buildingById(id) { const c = cityMap(); return (c && c.buildings.find(b => b.id === id)) || (G.maps.world && G.maps.world.buildings.find(b => b.id === id)); }
+function courtSpot(key) { const s = COURT_SPOTS[key], w = cityMap(); if (Array.isArray(s)) return { map: w.id, tx: w.cx + s[0], ty: w.cy + s[1] };
+  if (s.b) { const b = buildingById(s.b); return { map: w.id, tx: b.outX, ty: b.outY + (b.door === 's' ? 1 : b.door === 'n' ? -1 : 0), hide: s.hide }; }
   return { map: s.map, tx: s.x, ty: s.y, hide: s.hide }; }
 function courtScheduleKey(n) { const h = hour(); if (feastNight() && n.feast) return n.feast; if (n.cid === 'marshal' && tourneyOpen()) return 'tiltyard';
   let k = n.sched[0][1]; for (const [hh, s] of n.sched) if (h >= hh) k = s; return k; }
 function courtDoor(mapId) { const b = buildingById(INTERIORS[mapId].building); return [b.outX, b.outY]; }
-function courtPath(n, tx, ty) { const w = G.maps.world; n.path = findPath(w, Math.floor(n.x / CFG.TILE), Math.floor(n.y / CFG.TILE), tx, ty, 12000) || [[tx, ty]]; if (!n.path.length) n.path = null; }
+function courtPath(n, tx, ty) { const w = cityMap(); n.path = findPath(w, Math.floor(n.x / CFG.TILE), Math.floor(n.y / CFG.TILE), tx, ty, 12000) || [[tx, ty]]; if (!n.path.length) n.path = null; }
 function courtTravel(n, sp) {
-  if (n.hidden || n.map !== 'world') n.fadeIn = 0.5; n.hidden = false; n.dest = sp; n.travelT = 0; n.state = 'commute';
-  if (n.map !== 'world') { if (n.map === sp.map) { n.x = (sp.tx + 0.5) * CFG.TILE; n.y = (sp.ty + 0.5) * CFG.TILE; return courtArrive(n); } const [dx, dy] = courtDoor(n.map); n.map = 'world'; n.x = (dx + 0.5) * CFG.TILE; n.y = (dy + 0.5) * CFG.TILE; }
-  if (sp.map === 'world') courtPath(n, sp.tx, sp.ty); else { const [dx, dy] = courtDoor(sp.map); courtPath(n, dx, dy); }
+  const cid = cityMap().id; if (n.hidden || n.map !== cid) n.fadeIn = 0.5; n.hidden = false; n.dest = sp; n.travelT = 0; n.state = 'commute';
+  if (n.map !== cid) { if (n.map === sp.map) { n.x = (sp.tx + 0.5) * CFG.TILE; n.y = (sp.ty + 0.5) * CFG.TILE; return courtArrive(n); } const [dx, dy] = courtDoor(n.map); n.map = cid; n.x = (dx + 0.5) * CFG.TILE; n.y = (dy + 0.5) * CFG.TILE; }
+  if (sp.map === cid) courtPath(n, sp.tx, sp.ty); else { const [dx, dy] = courtDoor(sp.map); courtPath(n, dx, dy); }
   if (!n.path) courtArrive(n);
 }
 function courtArrive(n) { const sp = n.dest; n.path = null; n.travelT = undefined; n.state = 'busy'; n.moving = false;
-  if (!sp) return; const was = n.map, vis = !n.hidden; if (was === 'world' && vis && (sp.map !== 'world' || sp.hide)) npcFadeOut(n); n.map = sp.map; n.x = (sp.tx + 0.5) * CFG.TILE; n.y = (sp.ty + 0.5) * CFG.TILE; n.hidden = !!sp.hide; if (!n.hidden && (was !== n.map || !vis)) n.fadeIn = 0.5; }
+  if (!sp) return; const was = n.map, vis = !n.hidden; if (was === cityMap().id && vis && (sp.map !== cityMap().id || sp.hide)) npcFadeOut(n); n.map = sp.map; n.x = (sp.tx + 0.5) * CFG.TILE; n.y = (sp.ty + 0.5) * CFG.TILE; n.hidden = !!sp.hide; if (!n.hidden && (was !== n.map || !vis)) n.fadeIn = 0.5; }
 function courtSnap(n) { n.goal = courtScheduleKey(n); n.dest = courtSpot(n.goal); courtArrive(n); }
 function updateCourt(n, dt) {
   if (n.withPlayer) { n.hidden = true; return; }
@@ -3408,7 +3803,7 @@ function updateCourt(n, dt) {
   if (n.guard) return updateRoyalGuard(n, dt);
   const key = courtScheduleKey(n);
   if (n.goal !== key) { n.goal = key; courtTravel(n, courtSpot(key)); }
-  if (n.map === 'world' && n.path && n.path.length) {
+  if (n.map === cityMap().id && n.path && n.path.length) {
     const [px, py] = n.path[0]; const [wx, wy] = tileCenter(px, py); const d = dist(n.x, n.y, wx, wy), spd = n.speed * dt;
     if (d <= spd) { n.x = wx; n.y = wy; n.path.shift(); } else { n.x += (wx - n.x) / d * spd; n.y += (wy - n.y) / d * spd; n.facing = Math.atan2(wy - n.y, wx - n.x); }
     n.moving = true; if (!n.path.length) courtArrive(n);
@@ -3423,7 +3818,7 @@ function courtChatter(n, dt) {
   npcSay(n, pick(pool));
 }
 function updateRoyalGuard(n, dt) {
-  const w = G.maps.world, h = hour();
+  const w = cityMap(), h = hour();
   if (n.ko) { if (h >= 6 && h < 7) { n.ko = false; n.hidden = false; n.hp = n.maxHp; n.x = (w.cx + n.post[0] + 0.5) * CFG.TILE; n.y = (w.cy + n.post[1] + 0.5) * CFG.TILE; } return; }
   if (n.hp < n.maxHp) n.hp = Math.min(n.maxHp, n.hp + n.maxHp * 0.02 * dt);
   const px = (w.cx + n.post[0] + 0.5) * CFG.TILE, py = (w.cy + n.post[1] + 0.5) * CFG.TILE;
@@ -3468,7 +3863,7 @@ function tourneyMonsters(lvl) { const z = zoneForLevel113(lvl);
   return z.monsters.filter(k => !MONSTERS[k].passive && !MONSTERS[k].boss && !MONSTERS[k].stationary); }
 function startTourney() {
   const P = G.player, R = royal(); if (P.gold < 25) return log('The entry fee is 25g.', 'warn'); P.gold -= 25; R.tourneyWeek = gameWeek();
-  const w = G.maps.world, g = w.objects.find(o => o.type === 'lists_gate'); P.retPos = { x: (g.x + 0.5) * CFG.TILE, y: (g.y - 1 + 0.5) * CFG.TILE };
+  const w = cityMap(), g = w.objects.find(o => o.type === 'lists_gate'); P.retMap = w.id; P.retPos = { x: (g.x + 0.5) * CFG.TILE, y: (g.y - 1 + 0.5) * CFG.TILE };
   UI.close(); changeMap('lists'); G.tourney = { wave: 0, t: 4, done: false, yielded: false }; log('The herald cries your name. First bout in a few seconds!', 'gold'); sfx('bell');
 }
 function tourneyWave(m) {
@@ -3583,7 +3978,7 @@ function courtButtons(n, btns) {
 function listsGate() { const R = royal(); if (!tourneyOpen()) return UI.dialog('The King\'s Lists', `<div class="dlg-line">The tiltyard is empty. The tournament runs every ${WEEKDAYS[CFG.TOURNEY_WEEKDAY]} from 9:00 to 17:00${daysUntil(CFG.TOURNEY_WEEKDAY) ? ` (in ${daysUntil(CFG.TOURNEY_WEEKDAY)} days)` : ''}.</div>`, [{ label: 'Close', fn: () => UI.close() }]);
   if (R.tourneyWeek === gameWeek()) return UI.dialog('The King\'s Lists', '<div class="dlg-line">You have already competed this week. Come back next Thornsday.</div>', [{ label: 'Close', fn: () => UI.close() }]);
   UI.choose('The King\'s Lists', 'Three bouts against monsters at your level, in front of the court. Entry 25g. Win for gold, a Tourney Ribbon and Royal Standing. If you fall too low, the Marshal calls the bout: <b>no death penalty</b>.', [{ label: 'Enter the Lists (25g)', fn: () => startTourney() }], () => UI.close()); }
-function deskClick(o) { const n = (G.court || []).find(x => x.cid === o.who && x.map === 'world' && !x.hidden && dist(x.x, x.y, (o.x + 0.5) * CFG.TILE, (o.y + 0.5) * CFG.TILE) < 3 * CFG.TILE);
+function deskClick(o) { const n = (G.court || []).find(x => x.cid === o.who && x.map === cityMap().id && !x.hidden && dist(x.x, x.y, (o.x + 0.5) * CFG.TILE, (o.y + 0.5) * CFG.TILE) < 3 * CFG.TILE);
   if (n) return UI.npc(n); log(o.who === 'steward' ? 'The Steward is away. She keeps her desk from 7:00 to 18:00 (lunch at noon).' : 'The tax table is empty. The Treasurer collects here from 11:00 to 15:00.', 'dim'); }
 // ---- daily announcements ----
 function courtAnnouncements() { const d = gameDay(), h = hour(); if (G.annDay === d || h < 7) return; G.annDay = d;
@@ -3914,7 +4309,7 @@ const UI = {
         else { body += `<div>"${CLASSES[v].desc}${P.classes[v] ? ' Welcome back.' : ' Shall I train you?'}"</div>${P.cls !== 'adventurer' && !P.classes[v] ? '<div class="small dim">Your current class rank is kept. You can switch back any time in town.</div>' : ''}`; btns.push({ label: P.classes[v] ? `Switch to ${CLASSES[v].name}` : `Become a ${CLASSES[v].name}`, fn: () => { learnClass(v); UI.building(b); } }); } }
     }
     for (const s of b.services) { const [k, v] = s.split(':'); if (k === 'royal' && ROYAL_SERVICES[v]) body += ROYAL_SERVICES[v](b, btns); }
-    if (b.interior && b.walkIn && curMap().id === 'world') btns.unshift({ label: '🚪 Go inside', fn: () => enterInterior(b.interior, b) });
+    if (b.interior && b.walkIn && (curMap().id === 'world' || curMap().id === 'capital')) btns.unshift({ label: '🚪 Go inside', fn: () => enterInterior(b.interior, b) });
     if (b.id === 'chapel') body += `<div class="small">Sister Amaris: "The dead below the old crypt shrug off steel. Fire burns them, and holy light breaks them. Take holy water if you go."</div>`;
     btns.push({ label: 'Leave', fn: () => UI.close() });
     this.dialog(b.name, body, btns);
@@ -4051,9 +4446,10 @@ const UI = {
     const c = P.classes[P.cls];
     $('#pinfo').innerHTML = `<b>${esc(P.name)}</b> · Lv ${P.level} <span style="color:${CLASSES[P.cls].color}">${CLASSES[P.cls].name} ${c.rank}</span><br><span class="gold">● ${fmt(P.gold)}g</span>${P.bank.gold ? ` <span class="dim small">(+${fmt(P.bank.gold)} banked)</span>` : ''}${P.statPts ? ' · <span class="gold">+' + P.statPts + ' pts (C)</span>' : ''}`;
     const m = curMap(); const z = m.id === 'world' ? m.zoneAt(P.x / CFG.TILE, P.y / CFG.TILE) : null;
-    const inK = m.id === 'world' && inCastle(m, P.x, P.y); const lv = m.id === 'world' ? Math.round(zoneLevelAt(m, P.x / CFG.TILE, P.y / CFG.TILE)) : m.fixedLevel;
+    const inK = (m.id === 'world' || m.id === 'capital') && inCastle(m, P.x, P.y); const lv = m.id === 'world' ? Math.round(zoneLevelAt(m, P.x / CFG.TILE, P.y / CFG.TILE)) : m.fixedLevel;
     const h = hour(); const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-    $('#zone').innerHTML = `${esc(inK ? 'Hearthvale Keep' : z ? z.name : m.name)} <span class="dim">${(z && z.id === 'town') || (m.interior && !INTERIORS[m.id].arena) ? 'safe' : m.interior ? 'tournament' : 'Lv ~' + lv}</span><br>${WEEKDAYS[weekday()]}, day ${Math.floor(G.time / CFG.DAY_LENGTH_SEC) + 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${isNight() ? '🌙' : '☀'}`;
+    const capDist = m.id === 'capital' && typeof capitalDistrictAt === 'function' ? capitalDistrictAt(P.y / CFG.TILE).name : null;
+    $('#zone').innerHTML = `${esc(inK ? 'Hearthvale Keep' : capDist ? capDist : z ? z.name : m.name)} <span class="dim">${m.id === 'capital' || (z && z.id === 'town') || (m.interior && !INTERIORS[m.id].arena) ? 'safe' : m.interior ? 'tournament' : 'Lv ~' + lv}</span><br>${WEEKDAYS[weekday()]}, day ${Math.floor(G.time / CFG.DAY_LENGTH_SEC) + 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${isNight() ? '🌙' : '☀'}`;
     for (let i = 0; i < 4; i++) { const el = $('#sk' + i); const s = skillInSlot(P, i); const S = s ? SKILLS[s.id] : null;
       el.querySelector('.sn').textContent = S ? S.name : ''; el.classList.toggle('locked', !S || s.locked); el.classList.toggle('ult', i === 3);
       el.querySelector('.si').textContent = S ? SKILL_ICONS[s.id] || '✦' : ''; el._tt = () => S ? skillTooltipHtml(P, s.id, s).replace('<div class="tt-name">', `<div class="tt-name">${'QWER'[i]}: `) : `<div class="tt-name">${'QWER'[i]}: empty</div><div class="tt-desc">Learn a class from a trainer to fill this slot.</div>`; }
@@ -4213,7 +4609,7 @@ function mountMult(P, m) { if (!P.mounted) return 1; const h = activeHorse(); if
 function toggleMount() { const P = G.player;
   if (P.mounted) return dismount('');
   const h = activeHorse(); if (!h) return log(P.horses.length ? 'Pick a horse to ride in the Party panel (K).' : 'You have no horse. Marshal Hollis Brand sells them at the Royal Stables in the castle.', 'warn');
-  if (P.map !== 'world') return log('No riding indoors or in dungeons.', 'warn');
+  if (P.map === 'capital') return log('Horses stay outside the Grand Gatehouse — travel inside Hearthvale Capital is on foot.', 'warn'); if (P.map !== 'world') return log('No riding indoors or in dungeons.', 'warn');
   if (P.channel) P.channel = null; P.mounted = true; sfx('dash'); log(`You mount ${h.name}. (H to get off)`, 'dim'); UI.dirty = true; }
 function dismount(why) { const P = G.player; if (!P.mounted) return; P.mounted = false; UI.dirty = true; if (why !== undefined) chat('system', why || 'You get off your horse.', 'dim'); }
 function buyHorse(key) { const P = G.player, B = HORSE_BREEDS[key], R = royal();
@@ -4529,8 +4925,9 @@ function placeHomeLots(m) {
     placeBuilding(m, { id: 'lot_' + k, name: L.name, homeLot: k, x, y, w: 4, h: 3, door: 's', roof: L.roof, services: [] }, m.town.x, m.town.y);
     const b = m.buildings[m.buildings.length - 1]; L.b = b; m.addObj({ type: 'decor', kind: 'lotpost', lot: k, x: b.outX + 1, y: b.outY, name: L.name, solid: true }); }
 }
-const _genOverworldHome = genOverworld; genOverworld = function () { const m = _genOverworldHome.apply(this, arguments); placeHomeLots(m); return m; };
-function lotB(k) { return G.maps.world.buildings.find(b => b.homeLot === k); }
+// v1.15: unbuilt outer home lots are shelved cleanly (existing owned homes & storage remain preserved via migration)
+const _genOverworldHome = genOverworld; genOverworld = function () { return _genOverworldHome.apply(this, arguments); };
+function lotB(k) { return (G.maps.world && G.maps.world.buildings.find(b => b.homeLot === k)) || (G.maps.capital && G.maps.capital.buildings.find(b => b.homeLot === k)) || null; }
 function homeTax(h = G.player.home) { return h ? Math.max(5, Math.round(h.basePrice * CFG.HOME_TAX_RATE)) : 0; }
 function homeProtected() { const h = G.player.home; return !!(h && HOME_LOTS[h.lot].patrol && !h.arrears); }
 function coverageText(k, h) { const L = HOME_LOTS[k]; if (!L.patrol) return '⚠ Outside the Town Watch patrols: cheaper, but guards will not come if raiders show up at night.';
@@ -4861,8 +5258,9 @@ function exactSpot(m, list) { const cx = m.town.x, cy = m.town.y;
   for (const [dx, dy] of list) { let ok = true; for (let y = cy + dy; y < cy + dy + 3 && ok; y++) for (let x = cx + dx; x < cx + dx + 5; x++) if (![T.GRASS, T.TREE, T.SAND].includes(m.tile(x, y)) || m.objAt(x, y)) { ok = false; break; }
     const ox = cx + dx + 2, oy = cy + dy + 3; if (ok && (TILE_DEF[m.tile(ox, oy)].solid || m.objAt(ox, oy))) ok = false; if (ok) return [dx, dy]; }
   return null; }
-const _genOverworldGuild = genOverworld; genOverworld = function () { const m = _genOverworldGuild.apply(this, arguments); placeGuildHalls(m); return m; };
-function hallB(g) { return G.maps.world && G.maps.world.buildings.find(b => b.id === 'guild_' + g); }
+// v1.15: Guild Halls now stand on Guild Row inside Hearthvale Capital (04e_capital.js)
+const _genOverworldGuild = genOverworld; genOverworld = function () { return _genOverworldGuild.apply(this, arguments); };
+function hallB(g) { const c = cityMap(); return (c && c.buildings.find(b => b.id === 'guild_' + g)) || (G.maps.world && G.maps.world.buildings.find(b => b.id === 'guild_' + g)); }
 // interiors: hall master (N), contract board (G), secret bench (Y), office (V, Guildmaster only), trade stations (1, 2)
 const GUILD_LAYOUT = [
   '###########################',
@@ -5044,7 +5442,7 @@ function findSpots(m, cx, cy, r, n, test, gap = 2) { const out = [];
   for (let tries = 0; tries < 900 && out.length < n; tries++) { const rr = tries < 600 ? r : r * 2, x = Math.round(cx + randf(-rr, rr)), y = Math.round(cy + randf(-rr, rr));
     if (test(m, x, y) && !out.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < gap)) out.push([x, y]); }
   return out; }
-function lakeCentre(m) { const L = m.pois.mirror_lake; if (L) return [L.x, L.y]; const d = m.pois.dock; return [d.x + 9, d.y + 1]; }
+function lakeCentre(m) { const L = m.pois.mirror_lake || Object.values(m.pois).find(p => p.lake && !p.lava); if (L) return [L.x, L.y]; const d = m.pois.dock; return d ? [d.x + 9, d.y + 1] : [m.town.x + 9, m.town.y + 1]; }
 function evTier(t) { return hasJob(t) ? tierFor(t) : 0; }
 function evNode(kind, tier, x, y, o) { return Object.assign(makeNode(kind, tier, x, y), o); }
 // build each event's spots when it starts; objects are made from the spots (and remade after a load)
@@ -5055,7 +5453,7 @@ function planEvent(kind, m) { const t = m.town, e = { uid: uid(), kind, start: G
   if (kind === 'fish_school' || kind === 'icesnap') { const [lx, ly] = lakeCentre(m); e.spots = findSpots(m, lx, ly, 7, 4, waterEdge); at(lx, ly); }
   else if (kind === 'meteor') { let p = null; for (let k = 0; k < 40 && !p; k++) { const a = rand() * 6.28, r = randf(30, 48), x = Math.round(t.x + Math.cos(a) * r), y = Math.round(t.y + Math.sin(a) * r); if (freeLand(m, x, y) && !inCastleRel(x - t.x, y - t.y, 6)) p = [x, y]; } p = p || [t.x + 34, t.y + 24]; at(p[0], p[1]); e.spots = findSpots(m, p[0], p[1], 3, 5, freeLand, 2); }
   else if (kind === 'storm') { const p = m.pois.lumber_camp; at(p.x + 4, p.y + 4); e.spots = findSpots(m, p.x + 4, p.y + 4, 6, 6, freeLand, 2); }
-  else if (kind === 'blight') { const pl = m.plots || []; e.spots = pl.map((p, i) => [p.x, p.y, i]).filter((_, i) => i % 2 === 0).slice(0, 5); if (!e.spots.length) e.spots = pl.slice(0, 3).map((p, i) => [p.x, p.y, i]); const s0 = e.spots[0] || [t.x + 10, t.y + 6]; at(s0[0], s0[1]); }
+  else if (kind === 'blight') { const pl = (m.plots && m.plots.length) ? m.plots : []; e.spots = pl.map((p, i) => [p.x, p.y, i]).filter((_, i) => i % 2 === 0).slice(0, 5); if (!e.spots.length) e.spots = findSpots(m, t.x + 16, t.y + 16, 12, 4, freeLand, 2).map(([x, y], i) => [x, y, i]); const s0 = e.spots[0] || [t.x + 10, t.y + 6]; at(s0[0], s0[1]); }
   else if (kind === 'caravan') { const s = findSpots(m, t.x + 3, t.y + CFG.TOWN_BOX.y1 + 3, 3, 1, freeLand); const p = s[0] || [t.x + 3, t.y + CFG.TOWN_BOX.y1 + 3]; at(p[0], p[1]); e.spots = [p]; }
   else if (kind === 'nightbloom') { const p = m.pois.herb_cottage; at(p.x, p.y + 3); e.spots = findSpots(m, p.x, p.y + 3, 6, 6, freeLand, 2); }
   else if (kind === 'cavein') { const p = m.pois.emberdeep; at(p.x + 3, p.y); e.spots = findSpots(m, p.x + 3, p.y, 5, 4, freeLand, 2); }
@@ -5463,7 +5861,7 @@ ROYAL_SERVICES.tower = (b, btns) => _towerSvc(b, btns) + '<div class="small">Mag
 const _applySaveMT = applySave;
 applySave = function (d, slot) {
   const r = _applySaveMT.apply(this, arguments);
-  const P = G.player, w = G.maps.world;
+  const P = G.player, w = cityMap();
   if (d.migratedFrom19 && P && w) {
     const stairX = w.cx + 19, stairY = w.cy + CASTLE.innerY + 1;
     const pre = d.preMig113, sh113 = (w.cx - OLD_WORLD.c) * CFG.TILE; // pre-1.13 saves: use the spot in the old, smaller map, shifted to the new town centre
@@ -5544,9 +5942,9 @@ function seedHubTraffic(m, id) {
   const n = id === 'inn' ? randi(3, 5) : randi(2, 4);
   for (let i = 0; i < n; i++) G.patrons.push(makePatron(m, id, false));
   // v1.12: townsfolk who are inside this building (they walked in on their own) or standing at its door are here with you
-  const b = hubBuilding(id), w = G.maps.world;
+  const b = hubBuilding(id), w = cityMap();
   if (b && w) for (const n of G.npcs) {
-    if ((n.map || 'world') !== 'world' || n.withPlayer || n.trainer || n.ko) continue;
+    if ((n.map || 'capital') !== w.id || n.withPlayer || n.trainer || n.ko) continue;
     const resident = n.inside === id;
     if (!resident && (n.hidden || n.inside || dist(n.x, n.y, (b.outX + 0.5) * CFG.TILE, (b.outY + 0.5) * CFG.TILE) >= 64)) continue;
     hubAdmit(n, m, id, resident);
@@ -5563,7 +5961,7 @@ function hubAdmit(n, m, id, resident) {
 }
 // v1.12: a townsperson steps back out onto the street at the door
 function npcEmerge(n, b) {
-  n.map = 'world'; n.inside = null; n.insideT = 0; n.path = null; n.hidden = false; n.sit = false; n.leaving = false; n.enterB = null; delete n.hubReturn;
+  n.map = cityMap().id; n.inside = null; n.insideT = 0; n.path = null; n.hidden = false; n.sit = false; n.leaving = false; n.enterB = null; delete n.hubReturn;
   if (b) { n.x = (b.outX + 0.5) * CFG.TILE; n.y = (b.outY + 0.5) * CFG.TILE; }
   n.fadeIn = 0.5; n.state = 'idle'; n.act = null; n.task = null; n.moving = false;
 }
@@ -5607,7 +6005,7 @@ function updateHubTraffic(dt) {
 }
 function releaseHubPeople(id) {
   // v1.12: when you walk out, townsfolk who were inside stay inside (hidden) and come out on their own later
-  for (const n of G.npcs) if ((n.map || 'world') === id) { n.map = 'world'; n.path = null; n.hidden = true; n.inside = id; n.insideT = Math.max(n.insideT || 0, 3 + rand() * 8); n.state = 'inside'; n.leaving = false; n.sit = false; delete n.hubReturn; }
+  for (const n of G.npcs) if ((n.map || 'capital') === id) { n.map = cityMap().id; n.path = null; n.hidden = true; n.inside = id; n.insideT = Math.max(n.insideT || 0, 3 + rand() * 8); n.state = 'inside'; n.leaving = false; n.sit = false; delete n.hubReturn; }
   G.patrons = (G.patrons || []).filter(p => p.map !== id);
 }
 const _changeMap19 = changeMap;
@@ -5631,7 +6029,7 @@ const _update19 = typeof update === 'function' ? update : null;
 // hook the world NPC update loop by wrapping the existing per-frame updatePlayer-adjacent call via a tiny wrapper around the known loop in 11_main
 const _updNpc19 = updateNpc;
 updateNpc = function (n, m, dt) {
-  if ((n.map || 'world') !== 'world') return; // they are ticked as patrons while inside a hub
+  if ((n.map || 'capital') !== m.id) return; // they are ticked as patrons while inside a hub
   return _updNpc19(n, m, dt);
 };
 
@@ -5640,7 +6038,7 @@ const _guildTick19 = guildTick;
 guildTick = function (dt) { const r = _guildTick19.apply(this, arguments); try { updateHubTraffic(dt); } catch (e) {} return r; };
 
 function npcActivityTextHub(n) {
-  if (n.patron || (n.map && n.map !== 'world')) {
+  if (n.patron || (n.map && n.map !== cityMap().id && n.map !== 'world')) {
     if (n.state === 'sit') return n.map === 'inn' ? 'Sitting with a mug' : 'Talking with fellow members';
     if (n.leaving || n.state === 'leave') return 'Heading out';
     if (n.state === 'wander') return n.map === 'inn' ? 'Wandering the inn' : 'Moving about the hall';
@@ -5723,7 +6121,7 @@ function npcArrived(n, m) {
   }
   npcEnter(n, b);
 }
-function hubBuildingById(id) { return (G.maps.world.buildings || []).find(b => b.interior === id); }
+function hubBuildingById(id) { const c = cityMap(); return (c && (c.buildings || []).find(b => b.interior === id)) || (G.maps.world.buildings || []).find(b => b.interior === id); }
 function tickResident(n, dt) {
   n.moving = false; n.insideT -= dt;
   if (G.player && G.player.map === n.inside) return; // being shown in the room
@@ -5731,7 +6129,7 @@ function tickResident(n, dt) {
 }
 const _updNpc112 = updateNpc;
 updateNpc = function (n, m, dt) {
-  if ((n.map || 'world') !== 'world') return;
+  if ((n.map || 'world') !== m.id) return;
   if (n.trainer) return _updNpc112(n, m, dt);
   if (n.inside) return tickResident(n, dt);
   const prev = n.state;
@@ -5746,7 +6144,7 @@ pickLeisure = function (n, m, act) {
 };
 const _npcAct112 = npcActivityText;
 npcActivityText = function (n) {
-  if (n.inside && (n.map || 'world') === 'world') { const b = hubBuildingById(n.inside); return 'Inside the ' + (b ? b.name.replace(/^The /, '') : 'building'); }
+  if (n.inside && (n.map || 'world') === (cityMap() ? cityMap().id : 'world')) { const b = hubBuildingById(n.inside); return 'Inside the ' + (b ? b.name.replace(/^The /, '') : 'building'); }
   return _npcAct112(n);
 };
 function hubPopulation(id) { return G.npcs.filter(n => n.inside === id).length; }
@@ -5755,9 +6153,12 @@ function hubPopulation(id) { return G.npcs.filter(n => n.inside === id).length; 
 // Rule: you can switch class on the town streets (inside the walls) and inside any building you entered from them
 // (inn, guild halls, your home...). Not in the wilds, dungeons, or the castle grounds, same as before.
 function inHearthvale(P) {
-  const w = G.maps.world, m = curMap(); if (!w || !m) return false;
-  if (m.id === 'world') return inTownRel(P.x / CFG.TILE - w.town.x, P.y / CFG.TILE - w.town.y, 2);
-  if (INTERIORS[m.id] && P.retPos) return inTownRel(P.retPos.x / CFG.TILE - w.town.x, P.retPos.y / CFG.TILE - w.town.y, 2);
+  const c = cityMap(), m = curMap(); if (!m) return false;
+  if (m.id === 'capital') return !inCastle(m, P.x, P.y);
+  if (INTERIORS[m.id]) {
+    if (m.id === 'inn' || m.id.startsWith('guild_') || m.id === 'dock_tavern' || m.id === 'bank' || m.id === 'customs' || m.id === 'guard_hq') return true;
+    if (P.retMap === 'capital' && P.retPos && c) return !inCastle(c, P.retPos.x, P.retPos.y);
+  }
   return false;
 }
 switchClass = function (k) {
@@ -6289,6 +6690,483 @@ UI.fiefGatherHtml = function () { const F = fief(), r = fiefRates(), S = F.store
       ${y.ok ? `<br><span class="small">Brings back per day: ${gatherLine(y)}${y.fit ? ' <span class="dim">(+25%: suits their trade)</span>' : ''}</span><br><span class="small ${y.limited ? 'bad' : ''}" style="${y.limited ? '' : 'color:#9fd7f5'}">${esc(gatherNeedText(p))}</span>` : (p.task ? '<br><span class="small bad">Nothing to gather here.</span>' : '')}</div>`; }
   return h; };
 
+// ===== 09o_capital_ui.js =====
+// ============================================================
+// v1.15.0 HEARTHVALE CAPITAL: interiors, shops, Noble Quarter class disparity,
+// smooth gatehouse transitions, City Map + World Map toggle, and safe housing migration.
+// ============================================================
+CFG.NOBLE_STANDING = 30;     // Recognised: opens Noble Quarter exclusive venues & removes Commoner Surcharge
+CFG.NOBLE_FAVOURED = 60;     // Favoured: earns a 5% Noble courtesy discount
+CFG.NOBLE_SURCHARGE = 0.60;  // +60% Commoner Surcharge when Royal Standing < 30
+
+// ---- 1. New Capital Shops ----
+Object.assign(SHOPS, {
+  dock_tavern:      { name: 'The Barnacle & Bilge — Taproom', stock: ['bread', 'trout_stew', 'fish_trout', 'potion_hp1', 'potion_mp1'], gear: [['dagger', 4], ['leather_chest', 5]] },
+  dock_fish:        { name: 'Harbor Fish Market & Bargains',  stock: ['fish_minnow', 'fish_trout', 'fish_pike', 'bread', 'oil_fire'], gear: [['dagger', 3], ['cloth_head', 4]] },
+  customs:          { name: 'Customs & Trade House — Impound',stock: ['stone_block', 'plank_oak', 'bar_iron', 'potion_hp2', 'oil_frost'], gear: [['sword', 10], ['bow', 12], ['shield', 10]] },
+  noble_couture:    { name: 'Aurelia\'s Fine Couture',         stock: ['silk', 'potion_hp3', 'potion_mp3', 'potion_hp4'], gear: [['cloth_chest', 24], ['cloth_head', 26], ['leather_chest', 28], ['leather_feet', 30]], nobleBar: true },
+  noble_jeweler:    { name: 'Vane\'s High Jeweler',            stock: ['potion_mp3', 'potion_mp4', 'oil_fire', 'oil_frost', 'elixir_might'], gear: [['ring', 26], ['amulet', 28], ['staff', 30], ['tome', 30]], nobleBar: true },
+  noble_armorer:    { name: 'The Gilded Armorer',              stock: ['bar_silver', 'bar_mithril', 'potion_hp3', 'oil_fire'], gear: [['plate_chest', 22], ['plate_head', 22], ['sword', 24], ['greatsword', 28], ['shield', 24]], nobleUpcharge: true },
+  noble_curios:     { name: 'Crown Curios & Rare Goods',       stock: ['potion_hp4', 'potion_mp4', 'potion_hp5', 'oil_frost', 'elixir_might'], gear: [['staff', 28], ['bow', 28], ['dagger', 30], ['ring', 32], ['amulet', 34]], nobleUpcharge: true },
+  backdoor_couture: { name: 'Aurelia\'s Back Door (Mina)',     stock: ['silk', 'potion_hp3', 'potion_mp3', 'potion_hp4'], gear: [['cloth_chest', 24], ['cloth_head', 26], ['leather_chest', 28], ['leather_feet', 30]], backdoor: true },
+  backdoor_jeweler: { name: 'Vane\'s Service Alley (Pip)',     stock: ['potion_mp3', 'potion_mp4', 'oil_fire', 'oil_frost', 'elixir_might'], gear: [['ring', 26], ['amulet', 28], ['staff', 30], ['tome', 30]], backdoor: true },
+});
+
+function shopPriceMult(id) {
+  const S = SHOPS[id]; if (!S) return 1;
+  const st = typeof royal === 'function' ? royal().standing : 0;
+  if (S.backdoor) return 0.95;
+  if (S.nobleUpcharge || S.nobleBar) {
+    if (st < CFG.NOBLE_STANDING) return 1 + CFG.NOBLE_SURCHARGE;
+    if (st >= CFG.NOBLE_FAVOURED) return 0.95;
+  }
+  return 1;
+}
+function shopBuyPrice(id, val) { return Math.max(1, Math.round(buyPrice(val) * shopPriceMult(id))); }
+
+// Override UI.shop cleanly to show Noble Quarter Commoner Surcharge / Back-door discount
+UI.shop = function (id) {
+  const P = G.player, S = SHOPS[id]; this._shop = id;
+  const mult = shopPriceMult(id), st = typeof royal === 'function' ? Math.floor(royal().standing) : 0;
+  const pr = v => shopBuyPrice(id, v);
+  let note = '';
+  if (S.nobleUpcharge && st < CFG.NOBLE_STANDING) {
+    note = `<div class="quest" style="border-color:#d85a4a;background:rgba(140,35,25,0.28)"><b style="color:#ff9484">⚠ Commoner Surcharge (+${Math.round(CFG.NOBLE_SURCHARGE * 100)}%)</b><br><span class="small">Noble Quarter merchants charge steep prices until you reach <b>Recognised</b> (${CFG.NOBLE_STANDING} Royal Standing; you have ${st}).</span></div>`;
+  } else if (S.backdoor) {
+    note = `<div class="quest" style="border-color:#6ac88a;background:rgba(30,90,50,0.25)"><b style="color:#8ff0a8">🤝 Back-Door Clerk Rate (5% off)</b><br><span class="small">"Keep your voice down, friend — same fine goods as the front counter, none of the Noble Quarter airs."</span></div>`;
+  } else if ((S.nobleUpcharge || S.nobleBar) && st >= CFG.NOBLE_FAVOURED) {
+    note = `<div class="quest" style="border-color:#ffd24a;background:rgba(120,95,20,0.22)"><b class="gold">★ Favoured Noble Courtesy (5% off)</b><br><span class="small">Your Royal Standing (${st}) earns preferred pricing in the Noble Quarter.</span></div>`;
+  }
+  const stock = S.stock.map(sid => `<div class="shoprow" data-tt="1" data-sid="${sid}"><span class="ic" style="color:${ITEMS[sid].color}">${itemIcon(sid)}</span> ${esc(ITEMS[sid].name)} <span class="gold">${pr(ITEMS[sid].value)}g</span> <button data-buy="${sid}">Buy</button><button data-buy5="${sid}">x5</button></div>`).join('');
+  const gear = shopGear(id).map((it, i) => `<div class="shoprow" data-tt="1" data-gi="${i}"><span class="ic" style="color:${itemColor(it)}">${equipIcon(it.base)}</span> <span style="color:${itemColor(it)}">${esc(it.name)}</span> <span class="gold">${pr(it.price)}g</span> <button data-bg="${i}">Buy</button></div>`).join('');
+  const bb = (G.buyback || []).map((b, i) => `<div class="shoprow small" data-tt="1" data-bb="${i}">${esc(itemName(b.it))}${b.it.qty > 1 ? ' x' + b.it.qty : ''} <button data-bbb="${i}">Buy back ${b.price}g</button></div>`).join('');
+  const grid = P.inv.map((it, i) => this.slotHtml(it, i, 'sell')).join('');
+  this.show('shop', S.name, `${note}<div class="cols"><div><h3>For sale</h3>${stock}${gear ? '<h3>Equipment (today)</h3>' + gear : ''}${bb ? '<h3>Buy back</h3>' + bb : ''}</div><div><h3>Your bag — click to sell</h3><div class="grid">${grid}</div><div>Gold: <b class="gold">${fmt(P.gold)}</b> ${hasJob('merchant') ? '<span class="small dim">(Merchant bonus active)</span>' : ''} <button onclick="UI.sortInv()">Sort bag</button></div></div></div>`, true);
+  const root = $('#panel'); const gl = shopGear(id);
+  root.querySelectorAll('[data-sid]').forEach(el => el._tt = () => itemTooltip({ id: el.dataset.sid, qty: 1 }));
+  root.querySelectorAll('[data-gi]').forEach(el => el._tt = () => itemTooltip(gl[+el.dataset.gi], P.equip[gl[+el.dataset.gi].slot]));
+  root.querySelectorAll('[data-bb]').forEach(el => el._tt = () => itemTooltip(G.buyback[+el.dataset.bb].it));
+  const buy = (sid, n) => { const cost = pr(ITEMS[sid].value) * n; if (P.gold < cost) return log('Not enough gold.', 'warn'); if (invAdd(P.inv, sid, n)) { log('Not enough space.', 'warn'); } P.gold -= cost; if (hasJob('merchant')) gainJobXp(P, 'merchant', cost * 0.15); sfx('coin'); this.shop(id); };
+  root.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => buy(el.dataset.buy, 1));
+  root.querySelectorAll('[data-buy5]').forEach(el => el.onclick = () => buy(el.dataset.buy5, 5));
+  root.querySelectorAll('[data-bg]').forEach(el => el.onclick = () => { const it = gl[+el.dataset.bg]; const cost = pr(it.price); if (P.gold < cost) return log('Not enough gold.', 'warn'); if (!invAddEquip(P.inv, it)) return log('Inventory full.', 'warn'); P.gold -= cost; gl.splice(+el.dataset.bg, 1); sfx('coin'); this.shop(id); });
+  root.querySelectorAll('[data-bbb]').forEach(el => el.onclick = () => { const b = G.buyback[+el.dataset.bbb]; if (P.gold < b.price) return log('Not enough gold.', 'warn'); const ok = b.it.kind === 'equip' ? invAddEquip(P.inv, b.it) : !invAdd(P.inv, b.it.id, b.it.qty); if (!ok) return log('Inventory full.', 'warn'); P.gold -= b.price; G.buyback.splice(+el.dataset.bbb, 1); this.shop(id); });
+  this.bindGrid(root, 'sell', P.inv, (i, it) => { if (!it) return; const doSell = () => { sellItem(i); UI.shop(id); }; if (it.kind === 'equip' && (it.rarity >= 3 || it.quality >= 3)) return UI.choose('Sell ' + it.name + '?', `This is a valuable item. Sell it for <b class="gold">${sellPrice(it)}g</b>?`, [{ label: 'Sell it', danger: true, fn: doSell }], () => UI.shop(id)); doSell(); });
+};
+
+// ---- 2. New Capital Interiors ----
+Object.assign(INTERIOR_LAYOUTS, {
+  dock_tavern: [
+    "###################",
+    "#h..l....k....l..c#",
+    "#..cc..=====..cc..#",
+    "#.................#",
+    "#..TT.........TT..#",
+    "#.................#",
+    "#..TT.........TT..#",
+    "#........S........#",
+    "#########E#########",
+  ],
+  bank: [
+    "###################",
+    "#l..b..b...b..b..l#",
+    "#,,=============,,#",
+    "#,,.............,,#",
+    "#,,..l.......l..,,#",
+    "#,,.............,,#",
+    "#,,,,,,,,S,,,,,,,,#",
+    "#########E#########",
+  ],
+  guard_hq: [
+    "#####################",
+    "#c.c.c#.......#w...w#",
+    "#.....#..===..#.....#",
+    "#=====#.......#..TT.#",
+    "#.............#.....#",
+    "#..l.......l........#",
+    "#.........S.........#",
+    "##########E##########",
+  ],
+  customs: [
+    "###################",
+    "#b..b..l...l..b..b#",
+    "#....=========....#",
+    "#.................#",
+    "#..TT.........TT..#",
+    "#........S........#",
+    "#########E#########",
+  ],
+  noble_salon: [
+    "#######################",
+    "#l,,b,,,,,,t,,,,,,b,,l#",
+    "#,,,===============,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,TT,,,,,,,,,,,,,TT,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,l,,,,,,,,,,,,,,,l,,#",
+    "#,,,,,,,,,,S,,,,,,,,,,#",
+    "###########E###########",
+  ],
+  grand_chapel: [
+    "#####################",
+    "#l,,,,l,,,a,,,l,,,,l#",
+    "#,,,,,,,,,,,,,,,,,,,#",
+    "#,,===,,,,,,,,,===,,#",
+    "#,,===,,,,,,,,,===,,#",
+    "#,,===,,,,,,,,,===,,#",
+    "#,,,,,,,,,S,,,,,,,,,#",
+    "##########E##########",
+  ],
+});
+
+Object.assign(INTERIORS, {
+  dock_tavern:  { name: 'The Barnacle & Bilge',     building: 'dock_tavern', need: 0, enter: 'Salt air, rum, and loud sea shanties wash over you.' },
+  bank:         { name: 'Hearthvale Royal Bank',    building: 'bank',        need: 0, enter: 'Polished brass grilles and iron vault doors gleam behind the teller counter.' },
+  guard_hq:     { name: 'Guard Headquarters',       building: 'barracks',    need: 0, enter: 'Armor racks, patrol rosters, and iron-barred holding cells line the hall.' },
+  customs:      { name: 'Customs & Trade House',    building: 'customs',     need: 0, enter: 'Clerks tally manifests of river barges and ocean caravels.' },
+  noble_salon:  { name: 'The Gilded Salon',         building: 'noble_salon', need: 0, nobleBar: true, enter: 'Crystal chandeliers shimmer over velvet drapes and hushed noble intrigue.' },
+  grand_chapel: { name: 'Cathedral of the Dawn',    building: 'chapel',      need: 0, enter: 'Tall stained-glass windows bathe the stone nave in warm golden light.' },
+});
+
+// Populate interactive counters & flavor objects inside the new Capital interiors
+const _genInteriorCap = genInterior;
+genInterior = function (id) {
+  const m = _genInteriorCap(id);
+  if (id === 'bank') {
+    m.addObj({ type: 'decor', kind: 'cap_bank_teller', x: 9, y: 3, name: 'Royal Bank Teller', solid: true });
+    m.addObj({ type: 'sign', x: 5, y: 3, name: 'Vault Ledger', text: 'Gold deposited in the Hearthvale Royal Bank is safe if you fall in battle. Your personal vault holds up to ' + CFG.BANK_SLOTS + ' items.', solid: true });
+  } else if (id === 'customs') {
+    m.addObj({ type: 'decor', kind: 'cap_customs_clerk', x: 9, y: 3, name: 'Harbor Customs Master', solid: true });
+    m.addObj({ type: 'sign', x: 13, y: 3, name: 'Shipping Manifest', text: 'Today\'s Arrivals: Caravel "Suncrest" (spice & silk, Crown duty 12%), Galleon "Golden Gull" (timber & iron), River Barge #4 (Sunmeadow grain).', solid: true });
+  } else if (id === 'dock_tavern') {
+    m.addObj({ type: 'decor', kind: 'cap_tavern_keep', x: 9, y: 3, name: 'Barnacle Barkeep', solid: true });
+  } else if (id === 'guard_hq') {
+    m.addObj({ type: 'decor', kind: 'cap_guard_desk', x: 10, y: 3, name: 'Watch Captain\'s Desk', solid: true });
+    m.addObj({ type: 'board', x: 15, y: 2, name: 'Bounty & Patrol Board', solid: true });
+  } else if (id === 'noble_salon') {
+    m.addObj({ type: 'decor', kind: 'cap_salon_host', x: 11, y: 3, name: 'Lord Chamberlain of the Salon', solid: true });
+  } else if (id === 'grand_chapel') {
+    m.addObj({ type: 'decor', kind: 'cap_chapel_altar', x: 10, y: 2, name: 'High Altar of the Dawn', solid: true });
+  }
+  return m;
+};
+
+Object.assign(INTERIOR_ACTIONS, {
+  cap_bank_teller: () => UI.bank(),
+  cap_customs_clerk: () => UI.dialog('Customs & Trade House',
+    `<div class="dlg-line">"Every crate off the ocean piers and every barge down the river pays the Crown's tithe here. Looking to buy unclaimed cargo or check your home ledger?"</div>`,
+    [
+      { label: '🛒 Browse Impounded Cargo', fn: () => UI.shop('customs') },
+      ...(G.player && G.player.home ? [{ label: '🏠 Visit Your Legacy Home', fn: () => { UI.close(); enterHome(); } }] : []),
+      { label: 'Close', fn: () => UI.close() },
+    ]),
+  cap_tavern_keep: () => UI.dialog('The Barnacle & Bilge',
+    `<div class="dlg-line">"Rum's cheap, ale's cold, and nobody asks your surname down by the piers. Watch your purse near Under-Pier Alley."</div>`,
+    [
+      { label: '🍺 Buy Drinks & Dock Rations', fn: () => UI.shop('dock_tavern') },
+      { label: '🛏 Rent a Bunk (Rest — 10g)', fn: () => { if (G.player.gold < 10) return log('Not enough gold.', 'warn'); G.player.gold -= 10; G.player.hp = G.player.maxHp; G.player.mana = G.player.maxMana; log('You sleep to the creak of moored ships. Full HP & Mana.', 'gold'); UI.close(); } },
+      { label: 'Close', fn: () => UI.close() },
+    ]),
+  cap_guard_desk: () => UI.building(buildingById('barracks')),
+  cap_salon_host: () => UI.dialog('The Gilded Salon',
+    `<div class="dlg-line">"Welcome to the Gilded Salon, where the great houses of Hearthvale gather over vintage wine and whispered alliances. Your Royal Standing (${Math.floor(royal().standing)}) grants you the run of the hall."</div>`,
+    [{ label: 'Close', fn: () => UI.close() }]),
+  cap_chapel_altar: () => UI.building(buildingById('chapel')),
+  cap_stall: o => o.shop ? UI.shop(o.shop) : UI.dialog(o.name, `<div class="dlg-line">Colorful awnings shade baskets of fresh wares and bustling market chatter.</div>`, [{ label: 'Close', fn: () => UI.close() }]),
+  cap_dummy: () => log('You test your footing against the Guard HQ training dummy.', 'dim'),
+});
+
+// ---- 3. Noble Quarter Barring, Back-Door Clerks & Future Housing Doors ----
+function nobleBarred(b) {
+  if (!b || !b.nobleBar) return false;
+  const st = typeof royal === 'function' ? royal().standing : 0;
+  return st < CFG.NOBLE_STANDING;
+}
+function showNobleBarred(b) {
+  const st = typeof royal === 'function' ? Math.floor(royal().standing) : 0;
+  UI.dialog(b.name,
+    `<div class="dlg-line">"Hold it right there. ${esc(b.name)} admits only patrons of recognised standing."</div>
+     <div class="quest" style="border-color:#d85a4a"><b>Barred at the door</b> — Requires Royal Standing <b>${CFG.NOBLE_STANDING}</b> (Recognised). You currently have <b>${st}</b>.<br>
+     <span class="small dim">Tip: Earn Royal Standing through favors at Hearthvale Keep, or check the alleys behind Noble Quarter shops for sympathetic clerks.</span></div>`,
+    [{ label: 'Step back', fn: () => UI.close() }]);
+}
+function showFutureHousing(b) {
+  const kind = b.futureHousing === 'room' ? 'Rentable Room' : b.futureHousing === 'apartment' ? 'Market Apartment' : 'Grand Mansion';
+  const extra = G.player && G.player.home ? `<div class="quest">You already own a preserved legacy home (<b>${esc(HOME_LOTS[G.player.home.lot].name)}</b>). Your storage and upgrades are safe!</div>` : '';
+  const btns = [];
+  if (G.player && G.player.home) btns.push({ label: '🏠 Enter Your Legacy Home', fn: () => { UI.close(); enterHome(); } });
+  btns.push({ label: 'Close', fn: () => UI.close() });
+  UI.dialog(b.name,
+    `<div class="dlg-line">A brass plaque reads: <b>"${kind} — City leases & deeds opening in an upcoming update."</b></div>${extra}`, btns);
+}
+
+const _enterInteriorCap = enterInterior;
+enterInterior = function (id, b) {
+  const I = INTERIORS[id];
+  if ((b && nobleBarred(b)) || (I && I.nobleBar && (typeof royal === 'function' ? royal().standing : 0) < CFG.NOBLE_STANDING)) {
+    return showNobleBarred(b || { name: I ? I.name : 'Noble Venue', nobleBar: true });
+  }
+  const P = G.player;
+  P.retMap = P.map;
+  return _enterInteriorCap(id, b);
+};
+
+const _uiBuildingCap = UI.building;
+UI.building = function (b, greeter) {
+  if (b && b.futureHousing) return showFutureHousing(b);
+  if (b && nobleBarred(b)) return showNobleBarred(b);
+  return _uiBuildingCap.call(this, b, greeter);
+};
+
+// ---- 4. Capital Special NPCs: Sympathetic Back-Door Clerks, Whisper, & Noble Patrols ----
+function genCapitalSpecialNpcs(m) {
+  const out = [];
+  // 2 Sympathetic Back-Door Clerks behind barred Noble Quarter shops
+  out.push({
+    id: 'cap_mina', uid: 'cap_mina', map: 'capital', name: 'Mina (Back-Door Clerk)', race: 'halfling', job: 'merchant', level: 12,
+    capRole: 'backdoor', shop: 'backdoor_couture', x: 67.5 * CFG.TILE, y: 100.5 * CFG.TILE,
+    color: '#5a8a7a', hair: '#4a2a18', hp: 120, maxHp: 120, state: 'idle', hidden: false, noFavors: true,
+    say: '"Psst! Madame Aurelia turns commoners away at the front door, so I run the service alley out back. Five percent off, just don\'t tell the Watch."',
+  });
+  out.push({
+    id: 'cap_pip', uid: 'cap_pip', map: 'capital', name: 'Pip (Jeweler\'s Servant)', race: 'human', job: 'merchant', level: 12,
+    capRole: 'backdoor', shop: 'backdoor_jeweler', x: 265.5 * CFG.TILE, y: 129.5 * CFG.TILE,
+    color: '#4a6a9a', hair: '#c89a40', hp: 120, maxHp: 120, state: 'idle', hidden: false, noFavors: true,
+    say: '"Master Vane won\'t let anyone under Recognised past the velvet rope. Good thing I hold the key to the side ledger — fair prices out back!"',
+  });
+  // Under-Pier Rebel Contact (future storyline hook)
+  out.push({
+    id: 'cap_whisper', uid: 'cap_whisper', map: 'capital', name: 'Whisper', race: 'elf', job: 'rogue', level: 22,
+    capRole: 'rebel', x: 45.5 * CFG.TILE, y: 325.5 * CFG.TILE,
+    color: '#2d3a3a', hair: '#1a1a1a', hp: 200, maxHp: 200, state: 'idle', hidden: false, noFavors: true,
+    say: '"Up on the high terrace they drink gold while the tide rots our pilings. Remember this pier when the bells ring, friend."',
+  });
+  // 4 Noble Quarter Watch Patrols (follow/watch low-standing players & bark suspicious warnings)
+  const PATROLS = [
+    ['cap_npat1', 'Sergeant Vance',  [[98, 122], [148, 122], [148, 152], [98, 152]]],
+    ['cap_npat2', 'Watchman Corvus', [[190, 122], [240, 122], [240, 152], [190, 152]]],
+    ['cap_npat3', 'Watchman Sterling',[[98, 90], [166, 90], [166, 122], [98, 122]]],
+    ['cap_npat4', 'Watchman Hollis', [[174, 90], [240, 90], [240, 122], [174, 122]]],
+  ];
+  for (const [id, name, pts] of PATROLS) {
+    out.push({
+      id, uid: id, map: 'capital', name, race: 'human', job: 'guard', level: 24,
+      capRole: 'noble_patrol', patrol: pts, pi: 0, barkT: 0,
+      x: (pts[0][0] + 0.5) * CFG.TILE, y: (pts[0][1] + 0.5) * CFG.TILE,
+      color: '#2d4570', cape: '#c8a040', hair: '#3a2a1a', hp: 400, maxHp: 400, state: 'idle', hidden: false, noFavors: true,
+      speed: 78,
+    });
+  }
+  return out;
+}
+
+const NOBLE_BARKS = [
+  'Keep moving, commoner. No loitering in the Noble Quarter.',
+  'Watch your hands up here — we know who belongs on this terrace.',
+  'You\'re a long way from the docks. Keep to the main avenue.',
+  'Earn Royal Standing before you linger by the manors.',
+];
+
+function updateCapitalSpecialNpcs(dt) {
+  const P = G.player, m = G.maps.capital;
+  if (!P || !m || P.map !== 'capital' || !G.capNpcs) return;
+  const st = typeof royal === 'function' ? royal().standing : 0;
+  const lowStand = st < CFG.NOBLE_STANDING;
+  const pty = P.y / CFG.TILE;
+  const inNoble = pty >= CAP.T3_Y0 && pty <= CAP.T3_Y1;
+  for (const n of G.capNpcs) {
+    if (n.bubble) { n.bubble.t -= dt; if (n.bubble.t <= 0) n.bubble = null; }
+    if (n.capRole !== 'noble_patrol') continue;
+    n.barkT = Math.max(0, (n.barkT || 0) - dt);
+    const dP = dist(n.x, n.y, P.x, P.y);
+    // Low standing in Noble Quarter: visibly follow/watch player & bark warnings
+    if (lowStand && inNoble && dP < 12 * CFG.TILE) {
+      n.watching = true;
+      n.facing = Math.atan2(P.y - n.y, P.x - n.x);
+      if (dP > 2.4 * CFG.TILE) {
+        const sp = n.speed * dt;
+        const nx = n.x + Math.cos(n.facing) * sp, ny = n.y + Math.sin(n.facing) * sp;
+        if (!m.solidPx(nx, ny)) { n.x = nx; n.y = ny; n.moving = true; } else n.moving = false;
+      } else n.moving = false;
+      if (n.barkT <= 0 && dP < 6.5 * CFG.TILE) {
+        npcSay(n, pick(NOBLE_BARKS), 4.5);
+        n.barkT = 14;
+      }
+      continue;
+    }
+    n.watching = false;
+    const pt = n.patrol[n.pi];
+    const gx = (pt[0] + 0.5) * CFG.TILE, gy = (pt[1] + 0.5) * CFG.TILE, d = dist(n.x, n.y, gx, gy);
+    if (d < 6) { n.pi = (n.pi + 1) % n.patrol.length; n.moving = false; }
+    else {
+      const ang = Math.atan2(gy - n.y, gx - n.x), sp = (n.speed * 0.65) * dt;
+      n.facing = ang; n.x += Math.cos(ang) * sp; n.y += Math.sin(ang) * sp; n.moving = true;
+    }
+  }
+}
+
+// Hook UI.npc for our special Capital NPCs
+const _uiNpcCap = UI.npc;
+UI.npc = function (n) {
+  if (n && n.capRole === 'backdoor') {
+    return UI.dialog(n.name, `<div class="dlg-line">${esc(n.say)}</div>`, [
+      { label: '🛒 Trade at Back Door (5% off)', fn: () => UI.shop(n.shop) },
+      { label: 'Goodbye', fn: () => UI.close() },
+    ]);
+  }
+  if (n && n.capRole === 'rebel') {
+    return UI.dialog(n.name, `<div class="dlg-line">${esc(n.say)}</div>`, [{ label: 'Nod quietly', fn: () => UI.close() }]);
+  }
+  if (n && n.capRole === 'noble_patrol') {
+    const st = typeof royal === 'function' ? Math.floor(royal().standing) : 0;
+    const line = st < CFG.NOBLE_STANDING
+      ? `"Move along. Without Recognised standing (${CFG.NOBLE_STANDING}), you've no business lingering outside the Noble Quarter salons."`
+      : `"Good day, citizen. Your standing (${st}) is in good order — enjoy the Noble Quarter."`;
+    return UI.dialog(n.name, `<div class="dlg-line">${line}</div>`, [{ label: 'Move along', fn: () => UI.close() }]);
+  }
+  return _uiNpcCap.call(this, n);
+};
+
+// ---- 5. Smooth Fade + Region Title Banner & Gatehouse Transition ----
+function ensureFade() { if (!G.fade) G.fade = { a: 0, dir: 0, banner: '', sub: '', bannerT: 0, lastTier: 0 }; return G.fade; }
+function triggerTransition(banner, sub) {
+  const f = ensureFade(); f.a = 1; f.dir = -1; f.banner = banner; f.sub = sub || ''; f.bannerT = 2.6;
+}
+function enterCapitalFromWorld() {
+  const P = G.player, c = G.maps.capital; if (!P || !c) return;
+  if (P.mounted) dismount('You leave your horse at the Grand Gatehouse stables — city streets are on foot.');
+  P.map = 'capital';
+  P.x = (CAP.GATE_X + 2.5) * CFG.TILE;
+  P.y = (CAP.GATE_Y + 0.5) * CFG.TILE;
+  P.path = null; P.moveGoal = null; P.attackTarget = null; P.interact = null; P.channel = null; G.texts = [];
+  ensureFade().lastTier = 2;
+  triggerTransition('Hearthvale Capital', 'Market & Artisan Ward');
+  log('You pass beneath the Grand Gatehouse into Hearthvale Capital.', 'gold');
+  if (G.started) saveGame(G.slot);
+}
+function exitCapitalToWorld() {
+  const P = G.player, w = G.maps.world; if (!P || !w) return;
+  const gs = w.gateSpawn || { x: w.cx, y: w.cy + 1 };
+  P.map = 'world';
+  P.x = (gs.x + 0.5) * CFG.TILE;
+  P.y = (gs.y + 0.5) * CFG.TILE;
+  P.path = null; P.moveGoal = null; P.attackTarget = null; P.interact = null; P.channel = null; G.texts = [];
+  triggerTransition('Sunmeadow', 'The Vale of Hearthvale');
+  log('You step out through the Grand Gatehouse into Sunmeadow.', 'dim');
+  if (G.started) saveGame(G.slot);
+}
+
+// Track district changes while walking between tiers in Hearthvale Capital
+function updateCapitalBanners(dt) {
+  const f = ensureFade();
+  if (f.a > 0) f.a = Math.max(0, f.a - dt / 0.42);
+  if (f.bannerT > 0) f.bannerT = Math.max(0, f.bannerT - dt);
+  const P = G.player; if (!P || P.map !== 'capital') return;
+  const t = capitalTierAt(P.y / CFG.TILE);
+  if (f.lastTier && f.lastTier !== t) {
+    const d = capitalDistrictAt(P.y / CFG.TILE);
+    f.banner = d.name; f.sub = `Tier ${d.tier} · Hearthvale Capital`; f.bannerT = 2.2;
+  }
+  f.lastTier = t;
+}
+
+// ---- 6. Zoomed-In City Map on M (with World Map toggle!) ----
+UI._mapMode = null; // 'capital' or 'world' when toggling
+function drawCapitalMap(cvs) {
+  const m = G.maps.capital, c = cvs.getContext('2d'), P = G.player, W = cvs.width, H = cvs.height;
+  if (!m) return;
+  if (!m.img) rebuildMapImage(m);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#0d1520'; c.fillRect(0, 0, W, H);
+  const sc = Math.min(W / m.w, H / m.h), ox = (W - m.w * sc) / 2, oy = (H - m.h * sc) / 2;
+  c.imageSmoothingEnabled = false;
+  c.drawImage(m.img, ox, oy, m.w * sc, m.h * sc);
+  const toS = (tx, ty) => [ox + tx * sc, oy + ty * sc];
+  // Draw retaining wall lines clearly
+  c.strokeStyle = 'rgba(20,16,12,0.85)'; c.lineWidth = 2;
+  for (const ry of [76, 162, 266]) {
+    const [x0, y0] = toS(16, ry), [x1] = toS(m.w - 16, ry);
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.stroke();
+  }
+  // Highlight stairs
+  c.fillStyle = '#ffe8a0';
+  for (const [sx, sy, sw] of [[165, 75, 11], [94, 161, 9], [236, 161, 9], [62, 265, 5], [168, 265, 5], [264, 265, 5]]) {
+    const [x, y] = toS(sx, sy); c.fillRect(x, y - 2, sw * sc, 5);
+  }
+  // Key landmark pins
+  const PINS = [
+    [170, 32, 'Hearthvale Keep', '#e8d8ff'],
+    [190, 22, 'Mage Tower', '#c8a8ff'],
+    [168, 101, 'Gilded Salon', '#ff9ab8'],
+    [218, 101, 'Cathedral', '#fff2c2'],
+    [68, 104, 'Couture', '#d8a8ff'],
+    [260, 130, 'Jeweler', '#88e8ff'],
+    [116, 130, 'Gilded Armorer', '#ffd27a'],
+    [160, 187, 'Main Inn', '#ff9a7a'],
+    [114, 186, 'Guild Row', '#98e898'],
+    [125, 206, 'Royal Bank', '#ffd858'],
+    [200, 204, 'Guard HQ', '#8ab8ff'],
+    [248, 206, 'Customs', '#7ae8d0'],
+    [17, 212, 'Grand Gate', '#ffe082'],
+    [136, 320, 'Dock Tavern', '#ff8a70'],
+    [178, 324, 'Fish Market', '#88d8f0'],
+    [46, 324, 'Under-Pier', '#90b8a0'],
+    [179, 360, 'Ocean Piers', '#a8e0ff'],
+  ];
+  c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+  for (const [tx, ty, nm, col] of PINS) {
+    const [x, y] = toS(tx, ty);
+    c.fillStyle = col; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill();
+    c.strokeStyle = '#000'; c.lineWidth = 2.5; c.strokeText(nm, x, y - 5);
+    c.fillStyle = col; c.fillText(nm, x, y - 5);
+  }
+  // District headers
+  c.font = 'bold 13px sans-serif';
+  for (const d of CAP.DISTRICTS) {
+    const [x, y] = toS(d.cx, d.cy + (d.tier === 1 ? 26 : d.tier === 4 ? -18 : 0));
+    c.strokeStyle = 'rgba(0,0,0,0.9)'; c.lineWidth = 3.5; c.strokeText(d.name.toUpperCase(), x, y);
+    c.fillStyle = d.col; c.fillText(d.name.toUpperCase(), x, y);
+  }
+  // Player dot
+  if (P.map === 'capital') {
+    const [px, py] = toS(P.x / CFG.TILE, P.y / CFG.TILE);
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2;
+    c.beginPath(); c.arc(px, py, 5, 0, 7); c.fill(); c.stroke();
+  }
+}
+
+const _uiMapCap = UI.map;
+UI.map = function (forceMode) {
+  const P = G.player, mode = forceMode || (P.map === 'capital' ? 'capital' : 'world');
+  UI._mapMode = mode;
+  if (mode === 'capital' && G.maps.capital) {
+    this.show('map', 'Hearthvale Capital — City Map',
+      `<div class="maptools small"><button id="mapToggleWorld">🌍 View World Map (The Vale)</button> <span class="dim">Click anywhere on the city map to walk there · 4 Tiers (S→N): Low Quarter & Docks · Market & Artisan Ward · Noble Quarter · Castle & Keep</span></div>
+       <canvas id="bigmap" width="500" height="500" style="width:520px;height:520px;display:block;margin:4px auto;border-radius:6px"></canvas>`, true);
+    const cvs = $('#bigmap');
+    drawCapitalMap(cvs);
+    const btn = $('#mapToggleWorld'); if (btn) btn.onclick = () => UI.map('world');
+    cvs.addEventListener('click', e => {
+      if (P.map !== 'capital') return;
+      const r = cvs.getBoundingClientRect(), m = G.maps.capital;
+      const sc = Math.min(cvs.width / m.w, cvs.height / m.h), ox = (cvs.width - m.w * sc) / 2, oy = (cvs.height - m.h * sc) / 2;
+      const tx = Math.floor(((e.clientX - r.left) * (cvs.width / r.width) - ox) / sc);
+      const ty = Math.floor(((e.clientY - r.top) * (cvs.height / r.height) - oy) / sc);
+      if (m.in(tx, ty)) { P.path = findPath(m, Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), tx, ty, 6000); P.interact = null; UI.close(); }
+    });
+    return;
+  }
+  // World map view — add a toggle button back to City Map when player is in capital (or anytime!)
+  _uiMapCap.call(this);
+  const tools = document.querySelector('#panel .maptools');
+  if (tools && G.maps.capital) {
+    const b = document.createElement('button');
+    b.id = 'mapToggleCapital'; b.textContent = '🏰 View City Map (Hearthvale Capital)';
+    b.onclick = () => UI.map('capital');
+    tools.appendChild(b);
+  }
+};
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
@@ -6303,7 +7181,8 @@ function unpackFog(str, f) { if (!str) return; if (str.startsWith('R1:')) return
 function serialize() {
   const P = G.player; const w = G.maps.world;
   const p = JSON.parse(JSON.stringify(P, (k, v) => (k === 'path' || k === 'attackMove' || k === 'chasePath' || k === 'channel' || k === 'attackTarget' || k === 'interact' || k === 'dash' || k === 'st' || k === 'wpn') ? undefined : v));
-  if (P.map !== 'world' && INTERIORS[P.map]) { const r = P.retPos || w.spawn; p.map = 'world'; p.x = r.x * (P.retPos ? 1 : CFG.TILE); p.y = r.y * (P.retPos ? 1 : CFG.TILE); }
+  if (P.map === 'capital') { p.map = 'capital'; }
+  else if (P.map !== 'world' && INTERIORS[P.map]) { const r = P.retPos || w.spawn; p.map = P.retMap || 'capital'; p.x = r.x * (P.retPos ? 1 : CFG.TILE); p.y = r.y * (P.retPos ? 1 : CFG.TILE); }
   else if (P.map !== 'world') { const c = w.pois[P.map] || w.pois.crypt; p.map = 'world'; p.x = (c.x + 0.5) * CFG.TILE; p.y = (c.y + 2.5) * CFG.TILE; }
   return { v: CFG.VERSION, savedAt: Date.now(), player: p, time: G.time, fog: packFog(w.fog),
     plots: w.plots.filter(pl => !pl.npc).map(pl => ({ idx: pl.idx, crop: pl.crop, age: pl.crop ? G.time - pl.plantedAt : 0, growDur: pl.growDur })),
@@ -6345,6 +7224,15 @@ function migrateSave(d) {
   if (older(v, '1.7.0')) { d.migratedFrom17 = v; p.guild = p.guild || null; p.gev = p.gev || []; }
   if (older(v, '1.5.0')) { d.migratedFrom15 = v; delete p.attackMove; }
   if (older(v, '1.4.0')) { d.migratedFrom14 = v; p.horses = p.horses || []; p.pets = p.pets || []; p.companion = p.companion || null; p.mounted = false; }
+  if (older(v, '1.15.0')) {
+    d.migratedFrom115 = v;
+    if (p.map === 'world' && p.x !== undefined && p.y !== undefined) {
+      const tx = p.x / CFG.TILE, ty = p.y / CFG.TILE, cx = CFG.WORLD_W >> 1, cy = CFG.WORLD_H >> 1;
+      if (inTownRel(tx - cx, ty - cy, 4) || inCastleRel(tx - cx, ty - cy, 4)) {
+        p.map = 'capital'; p.x = (CAP.SQ_X + 0.5) * CFG.TILE; p.y = (CAP.SQ_Y + 6.5) * CFG.TILE;
+      }
+    }
+  } // v1.15: Hearthvale Capital dedicated city zone (preserves gear, gold, quests, fiefs & owned home/storage)
   d.v = CFG.VERSION; return d;
 }
 
@@ -6376,7 +7264,7 @@ function applySave(d, slot) {
   if (d.migratedFrom16 && !P.tut) P.tut = { offered: true, offerPending: true, active: false }; // existing saves: offer the tour once, don't force it
   P.bank.items = (P.bank.items || []).concat(new Array(Math.max(0, CFG.BANK_SLOTS - (P.bank.items || []).length)).fill(null));
   while (P.inv.length < CFG.INV_SLOTS) P.inv.push(null);
-  G.player = P; grantSpellImplicitsOnPlayer(P, !!d.migratedFrom1111); P.map = 'world'; recalc(P); royal();
+  G.player = P; grantSpellImplicitsOnPlayer(P, !!d.migratedFrom1111); P.map = (P.map === 'capital' ? 'capital' : 'world'); recalc(P); royal();
   if (d.migratedFrom113 && typeof migrateWorld113 === 'function') migrateWorld113(d, P); // v1.13: old 240x240 positions and fog -> the bigger Vale
   { const w = G.maps.world; if (inCastle(w, P.x, P.y, 3) || w.solidPx(P.x, P.y)) { P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; d.movedOut = true; } }
   G.time = d.time || 0; unpackFog(d.fog, G.maps.world.fog); rebuildMapImage(G.maps.world);
@@ -6388,6 +7276,8 @@ function applySave(d, slot) {
   if (d.migratedFrom15) log(`New in v1.5: press A then click a spot to attack-move. Monsters now walk around trees, and weapons have short, medium or long reach (spears and greatswords are new).`, 'gold');
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
+  if (d.migratedFrom115 && P.map === 'world' && (G.maps.world.solidPx(P.x, P.y) || inTownRel(P.x / CFG.TILE - G.maps.world.cx, P.y / CFG.TILE - G.maps.world.cy, 4) || inCastleRel(P.x / CFG.TILE - G.maps.world.cx, P.y / CFG.TILE - G.maps.world.cy, 4))) { P.map = 'capital'; P.x = (CAP.SQ_X + 0.5) * CFG.TILE; P.y = (CAP.SQ_Y + 6.5) * CFG.TILE; }
+  if (d.migratedFrom115) log('New in v1.15.0: Hearthvale Capital! The capital is now its own four-tiered hillside city (Docks & Canals, Market & Artisan Ward, Noble Quarter, and Hearthvale Keep), connected to the Vale through the Grand Gatehouse. Press M for the City Map, and mind your Royal Standing in the Noble Quarter.', 'gold');
   if (d.migratedFrom1141) log('New in v1.14.1: your fief settlers can now gather for you (press F, Gathering tab): woodcutting, mining, herbs, hunting and fishing, with regional materials from the land around your plot. Give them gear from your bag: it sets the highest material tier they can gather. A full village now earns about 250-300g a day. Tier 5 crafted gear that comes out Masterwork (or Superior at trade rank 50) is item level 60, and gear above item level 53 can now be worn at level 50.', 'gold');
   if (d.migratedFrom114) log('New in v1.14.0: fiefs and construction. At level 20 with Royal Standing 60 you can claim a staked fief plot (2,500g), invite townsfolk who are your Friends as workers or settlers, and build a Manor Hall and a village (press F). Every land now has its own regional ores, woods, herbs, fish and hides, each with its own bonus, and there are tier 4 and 5 materials and recipes for the level 30-50 lands. Your old materials are the standard kinds and still work.', 'gold');
   if (d.migratedFrom113) log(`New in v1.13.0: the Frontier. The Vale is much bigger: the level 1-20 lands are about ten times larger and the lands past level 20 about twenty times, climbing smoothly to level 50 at the mountains on the rim. Five new regions (Frostpine Taiga, Duskwood, Sunscar Dunes, Rimeheart Glacier, Cinderfall Reach), five new bosses, the Obsidian Deep, frontier camps, new lakes, four new home lots near town, and ${(G.maps.world.fiefs || []).length} fief plots in the 20+ lands for the coming fief system. Your character, map markers, explored map and discovered places were moved to match the new map.${d.moved113 ? ' (Your old spot is now water or rock, so you were moved to open ground nearby.)' : ''}`, 'gold');
@@ -6492,21 +7382,23 @@ let cv, ctx, lightCv, lctx;
 function curMap() { return G.maps[G.player.map]; }
 function startWorld() {
   RNG = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
-  G.maps = { world: genOverworld() }; const w = G.maps.world;
-  G.npcs = genTownsfolk(w); G.trainers = genTrainers(w); G.court = genCourt(w); G.tourney = null; G.annDay = -1; G.texts = []; G.time = CFG.START_HOUR / 24 * CFG.DAY_LENGTH_SEC; G.tasks = []; G.taskDay = -1;
-  rebuildMapImage(w);
+  const w = genOverworld(), c = genCapital();
+  G.maps = { world: w, capital: c };
+  G.npcs = genTownsfolk(c); G.trainers = genTrainers(w).concat(genTrainers(c)); G.court = genCourt(c); G.capNpcs = genCapitalSpecialNpcs(c);
+  G.tourney = null; G.annDay = -1; G.texts = []; G.time = CFG.START_HOUR / 24 * CFG.DAY_LENGTH_SEC; G.tasks = []; G.taskDay = -1;
+  rebuildMapImage(w); rebuildMapImage(c);
 }
 function beginPlay() {
   G.started = true; G.paused = false; G.dead = false; $('#title').style.display = 'none'; $('#hud').style.display = 'block'; refreshTasks(); UI.dirty = true;
   // simulate the town for a bit so townsfolk are already going about their day
-  for (let k = 0; k < 40; k++) for (const n of G.npcs) updateNpc(n, G.maps.world, 0.5);
+  for (let k = 0; k < 40; k++) for (const n of G.npcs) updateNpc(n, cityMap(), 0.5);
   for (const n of G.court) if (!n.guard) courtSnap(n);
   initCompanionState(G.player); applyCompanionFlags(); tutRender();
   Chat.lines = []; Chat.load(); chat('system', 'Welcome to Hearthvale. Press L or Enter to open/close this chat log.', 'dim'); Chat.render();
 }
 function newGame(name, race, color, slot) {
-  startWorld(); const P = newPlayer(name || 'Wanderer', race, color); const w = G.maps.world;
-  P.x = w.spawn.x * CFG.TILE; P.y = w.spawn.y * CFG.TILE; G.player = P; G.slot = slot;
+  startWorld(); const P = newPlayer(name || 'Wanderer', race, color); const c = G.maps.capital;
+  P.map = 'capital'; P.x = c.spawn.x * CFG.TILE; P.y = c.spawn.y * CFG.TILE; G.player = P; G.slot = slot;
   beginPlay();
   log(`Welcome to Hearthvale, ${P.name}. Talk to the Elder in the square (click them) for rumors.`, 'gold'); startTutorial(true);
   log('Left-click to move/attack/interact. A + click to attack-move. I bag, C character, J trades, K party, M map (click it to walk), H horse, Esc menu. Hold Shift over gear to compare.', 'dim');
@@ -6514,13 +7406,15 @@ function newGame(name, race, color, slot) {
 }
 function changeMap(to) {
   const P = G.player; const from = P.map;
+  if (to === 'capital' && from === 'world') return enterCapitalFromWorld();
+  if (to === 'world' && from === 'capital') return exitCapitalToWorld();
   const D = DUNGEONS[to];
   const I = INTERIORS[to];
   if (D) { const dm = D.gen((Date.now() & 0xffffff) + 7); G.maps[to] = dm; P.map = to; D.populate(dm); rebuildMapImage(dm); P.x = dm.spawn.x * CFG.TILE; P.y = dm.spawn.y * CFG.TILE; log(D.enter, 'boss'); }
   else if (I) { // v1.3 interiors (the same system can give any building an inside later)
     if (INTERIORS[from]) { delete G.maps[from]; } const im = genInterior(to); G.maps[to] = im; P.map = to; rebuildMapImage(im); P.x = im.spawn.x * CFG.TILE; P.y = im.spawn.y * CFG.TILE; log(I.enter, 'dim'); }
-  else { P.map = 'world'; if (DUNGEONS[from]) { const c = G.maps.world.pois[from]; P.x = (c.x + 0.5) * CFG.TILE; P.y = (c.y + 2.5) * CFG.TILE; delete G.maps[from]; }
-    else if (INTERIORS[from]) { const r = P.retPos; if (r) { P.x = r.x; P.y = r.y; } delete G.maps[from]; if (from === 'lists') G.tourney = null; } }
+  else { if (DUNGEONS[from]) { P.map = 'world'; const c = G.maps.world.pois[from]; if (c) { P.x = (c.x + 0.5) * CFG.TILE; P.y = (c.y + 2.5) * CFG.TILE; } delete G.maps[from]; }
+    else if (INTERIORS[from]) { P.map = P.retMap || 'capital'; const r = P.retPos; if (r) { P.x = r.x; P.y = r.y; } delete G.maps[from]; if (from === 'lists') G.tourney = null; } else P.map = to; }
   P.path = null; P.attackTarget = null; P.interact = null; P.channel = null; G.texts = [];
   if (G.started) saveGame(G.slot);
 }
@@ -6630,7 +7524,7 @@ function update(dt) {
   for (const mo of m.monsters) if (m.id !== 'world' || dist(mo.x, mo.y, P.x, P.y) < 60 * CFG.TILE || mo.raid) updateMonster(m, mo, dt);
   if (m.id !== 'world') m.monsters = m.monsters.filter(mo => !(mo.dead && mo.deathT > 1));
   updateProjectiles(m, dt); updateEffects(m, dt);
-  const w = G.maps.world; for (const n of G.npcs) updateNpc(n, w, dt); for (const n of G.trainers) updateNpc(n, w, dt); for (const n of G.court) updateCourt(n, dt); updateCompanions(dt); tutTick(dt); homeTick(dt); guildTick(dt); autoWalkTick(); updateTourney(dt); courtAnnouncements();
+  const w = G.maps.world, cm = cityMap(); for (const n of G.npcs) updateNpc(n, n.atFief ? w : cm, dt); for (const n of G.trainers) updateNpc(n, (n.map === 'capital' ? cm : w), dt); for (const n of G.court) updateCourt(n, dt); if (typeof updateCapitalSpecialNpcs === 'function') updateCapitalSpecialNpcs(dt); if (typeof updateCapitalBanners === 'function') updateCapitalBanners(dt); updateCompanions(dt); tutTick(dt); homeTick(dt); guildTick(dt); autoWalkTick(); updateTourney(dt); courtAnnouncements();
   if (m !== w) { w.monsters = w.monsters.filter(mo => !mo.raid); }
   updateNodes(w, dt);
   for (const mo of m.monsters) { if (mo.bubble) { mo.bubble.t -= dt; if (mo.bubble.t <= 0) mo.bubble = null; } if (mo.atkAnim > 0) mo.atkAnim -= dt; }
@@ -6922,6 +7816,7 @@ function drawMinimap() {
   const cx = P.x / CFG.TILE, cy = P.y / CFG.TILE; c.fillStyle = '#000'; c.fillRect(0, 0, S, S); c.imageSmoothingEnabled = false;
   c.drawImage(m.img, cx - span / 2, cy - span / 2, span, span, 0, 0, S, S);
   const toS = (tx, ty) => [(tx - cx) * scale + S / 2, (ty - cy) * scale + S / 2];
+  if (m.id === 'capital') { for (const n of mapNpcs(m)) if (!n.hidden) { const [x, y] = toS(n.x / CFG.TILE, n.y / CFG.TILE); c.fillStyle = n.trainer ? '#ffd24a' : n.guard || n.capRole === 'noble_patrol' ? '#e66' : n.capRole === 'backdoor' ? '#7f7' : '#9cf'; c.fillRect(x - 1, y - 1, 2.5, 2.5); } }
   if (m.id === 'world') { c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
     for (const p of Object.values(m.pois)) { if (!P.discovered[p.id]) continue; const [x, y] = toS(p.x, p.y); if (x < -5 || y < -5 || x > S + 5 || y > S + 5) continue; c.fillStyle = poiColor(p); c.fillText(poiIcon(p), x, y + 4); }
     for (const n of G.npcs) if (!n.hidden) { const [x, y] = toS(n.x / CFG.TILE, n.y / CFG.TILE); c.fillStyle = '#9cf'; c.fillRect(x - 1, y - 1, 2, 2); }
@@ -6947,7 +7842,7 @@ function drawBigMap(cvs) {
 }
 
 // ---------- v1.3: castle drawing ----------
-function mapNpcs(m) { const c = (G.court || []).filter(n => n.map === m.id); return m.id === 'world' ? G.npcs.concat(G.trainers, c) : c; }
+function mapNpcs(m) { const id = m.id; const c = (G.court || []).filter(n => n.map === id); const np = (G.npcs || []).filter(n => (n.atFief ? 'world' : (n.map || 'capital')) === id); const tr = (G.trainers || []).filter(n => (n.map || 'world') === id); const sp = id === 'capital' ? (G.capNpcs || []) : []; return np.concat(tr, c, sp); }
 // drawStoneBuilding moved to 12d_world.js (v1.12.3)
 // drawDecor (interior furniture) moved to 12e_props.js (v1.12.3)
 function drawCourtier(n, L, now) {
@@ -8034,7 +8929,7 @@ function wFence() {
   for (const px of [2, 26]) { wRO(px, 3, 5, 26, '#7a5a30'); wR(px + 1, 4, 1, 24, 'rgba(255,230,170,0.28)'); wR(px + 3, 4, 1, 24, 'rgba(0,0,0,0.25)'); wPoly([px - 0.5, 4, px + 2.5, 0, px + 5.5, 4], '#8a6a3a'); wCir(px + 2.5, 14, 0.8, '#3a2a14'); }
 }
 function drawDeco(it, now) {
-  const TS = CFG.TILE, px = it.x * TS, py = it.ty * TS, m = curMap(), i = m.idx(it.x, it.ty), v = m.var[i], zk = ZONES[m.zone[i]].id, a = v & 7, b = v >> 3;
+  const TS = CFG.TILE, px = it.x * TS, py = it.ty * TS, m = curMap(), i = m.idx(it.x, it.ty), v = m.var[i], zk = (ZONES[m.zone[i]] || ZONES[0]).id, a = v & 7, b = v >> 3;
   if (it.t === T.TREE) {
     const kind = zk === 'wastes' ? (b % 4 === 0 ? 'sick' : 'dead') : zk === 'forest' ? (b % 3 === 0 ? 'pine' : 'oak') : zk === 'highlands' ? (b % 3 === 0 ? 'pine' : 'oak') : (b % 11 === 0 ? 'apple' : b % 13 === 5 ? 'birch' : 'oak');
     wBlit(wSpr('tree|' + zk + '|' + kind + '|' + a, 64, 96, 16, 60, () => { if (kind === 'pine') wPine(zk, a); else if (kind === 'dead') wDeadTree(a, false); else if (kind === 'sick') wDeadTree(a, true); else if (kind === 'birch') wBirch(a); else wOak(zk, a, kind === 'apple'); }), px, py);
@@ -8430,7 +9325,7 @@ const FRONTIER_ZONES = new Set(['taiga', 'duskwood', 'dunes', 'glacier', 'cinder
 // ---------------- ground ----------------
 const _wGroundTile113 = wGroundTile;
 wGroundTile = function (m, x, y, px, py) {
-  const i = m.idx(x, y), t = m.tiles[i], zk = ZONES[m.zone[i]].id;
+  const i = m.idx(x, y), t = m.tiles[i], zk = (ZONES[m.zone[i]] || ZONES[0]).id;
   if (t !== T.CRAG && t !== T.ICE && (!FRONTIER_ZONES.has(zk) || (t !== T.GRASS && t !== T.TREE && t !== T.ROCK))) return _wGroundTile113(m, x, y, px, py);
   ctx.save(); ctx.beginPath(); ctx.rect(px, py, CFG.TILE, CFG.TILE); ctx.clip(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.lineWidth = 1; ctx.globalAlpha = 1; // keep every stroke inside its own tile, and never inherit line settings from the tile drawn before (chunks and direct drawing go in a different order)
   try { if (t === T.CRAG) wCragTile(m, x, y, px, py); else if (t === T.ICE) wIceTile(m, x, y, px, py); else wFrontierGround(m, x, y, px, py, t, zk); } finally { ctx.restore(); }
@@ -8542,7 +9437,7 @@ function wFrontierRock(zk, a) {
 const _drawDeco113 = drawDeco;
 drawDeco = function (it, now) {
   if (it.t !== T.TREE && it.t !== T.ROCK) return _drawDeco113(it, now);
-  const m = curMap(), i = m.idx(it.x, it.ty), zk = ZONES[m.zone[i]].id; if (!FRONTIER_ZONES.has(zk)) return _drawDeco113(it, now);
+  const m = curMap(), i = m.idx(it.x, it.ty), zk = (ZONES[m.zone[i]] || ZONES[0]).id; if (!FRONTIER_ZONES.has(zk)) return _drawDeco113(it, now);
   const TS = CFG.TILE, px = it.x * TS, py = it.ty * TS, v = m.var[i], a = v & 7, b = v >> 3;
   if (it.t === T.TREE) {
     const kind = zk === 'taiga' ? 'snowpine' : zk === 'duskwood' ? (b % 4 === 0 ? 'snowless' : 'dusk') : zk === 'dunes' ? (b % 5 === 0 ? 'dead' : 'cactus') : zk === 'glacier' ? 'icepine' : 'charred';
@@ -8568,7 +9463,7 @@ const _drawGround113 = drawGround; drawGround = function (m, x0, y0, x1, y1, now
 const MAP_TREE_COL = { taiga: '#3a5a4a', duskwood: '#2a2a44', dunes: '#6a8a4a', glacier: '#7a9ab0', cinder: '#2a201c' };
 const MAP_ROCK_COL = { taiga: '#9aa0a8', duskwood: '#5a5868', dunes: '#a8805a', glacier: '#a8c8e0', cinder: '#1e181c' };
 setMapPixel = function (m, x, y) {
-  const i = m.idx(x, y), t = m.tiles[i], zk = ZONES[m.zone[i]].id; let c;
+  const i = m.idx(x, y), t = m.tiles[i], zk = (ZONES[m.zone[i]] || ZONES[0]).id; let c;
   if (t === T.TREE) c = MAP_TREE_COL[zk] || '#2f5a28'; else if (t === T.ROCK) c = MAP_ROCK_COL[zk] || '#77736a'; else if (t === T.WALL) c = '#8a5a40';
   else if (t === T.CRAG) c = zk === 'cinder' ? '#2a2220' : '#4e4a46'; else c = tileColor(m, x, y);
   const o = m.objAt(x, y); if (o && o.type === 'node' && o.kind === 'ore') c = '#bbb';
@@ -8663,6 +9558,361 @@ function drawFiefBuilding(o, now) { const b = o.fb, D = FIEF_BLD[b.kind], TS = C
   else if (b.kind === 'market') wBlit(wSpr(key, w + 24, h + 40, 12, 30, () => wFiefMarket(w, h, seed, b.fine)), px, py);
   if (b.fine) wFiefPennant(px + 6, py - 26, '#ffd24a', now); }
 const _drawObj114 = drawObj; drawObj = function (it, now) { if (it.o && it.o.type === 'fiefb') return drawFiefBuilding(it.o, now); return _drawObj114.apply(this, arguments); };
+
+// ===== 12h_capital_art.js =====
+// ============================================================
+// v1.15.0 HEARTHVALE CAPITAL ART: procedural Phase-3 canvas art (0 GPU bloat)
+// Cached via existing 8x8 ground chunks (wGroundTile) and wSpr sprite cache.
+// Includes: retaining walls + drop shadows, narrow & grand stairs, balcony overlooks,
+// Camorr canals & arched footbridges, downhill drains, sailing ships, barges, skiffs,
+// cranes, laundry lines, colorful market awnings, warm tier lighting + water reflections,
+// and the smooth fade + region title banner.
+// ============================================================
+
+// ---- 1. Hook Capital tile types into the 8x8 cached ground renderer ----
+const _wGroundTileCap = wGroundTile;
+wGroundTile = function (m, x, y, px, py) {
+  const TS = CFG.TILE, i = m.idx(x, y), t = m.tiles[i], v = m.var[i], sd = wHs(x, y);
+  if (t >= 28 && t <= 37) {
+    if (t === T.RETAIN) {
+      // Tall stone retaining wall separating terraced hillside tiers
+      const nT = m.tile(x, y - 1), sT = m.tile(x, y + 1);
+      ctx.fillStyle = '#5e5850'; ctx.fillRect(px, py, TS, TS);
+      // Stone courses
+      for (let row = 0; row < 4; row++) {
+        const ry = py + row * 8, off = (row % 2) * 8;
+        ctx.fillStyle = row === 0 && nT !== T.RETAIN ? '#9e9688' : (row % 2 ? '#6f695f' : '#645e55');
+        ctx.fillRect(px, ry, TS, 7);
+        ctx.fillStyle = 'rgba(20,16,12,0.45)'; ctx.fillRect(px, ry + 7, TS, 1);
+        for (let bx = off; bx < TS; bx += 16) ctx.fillRect(px + bx, ry, 1, 7);
+      }
+      // Top coping lip & buttress pilaster every 4 tiles
+      if (nT !== T.RETAIN) { ctx.fillStyle = '#c4bca8'; ctx.fillRect(px, py, TS, 4); ctx.fillStyle = '#3a342c'; ctx.fillRect(px, py + 4, TS, 2); }
+      if (x % 4 === 0) { ctx.fillStyle = 'rgba(255,245,225,0.12)'; ctx.fillRect(px + 2, py, 6, TS); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(px + 8, py, 2, TS); }
+      if (sT !== T.RETAIN) { ctx.fillStyle = '#241e18'; ctx.fillRect(px, py + TS - 3, TS, 3); }
+      // Moss accent
+      if ((v & 7) === 0) { ctx.fillStyle = '#4e7840'; ctx.fillRect(px + 4 + (v % 16), py + 6, 5, 3); }
+    } else if (t === T.STAIR_NARROW) {
+      // Worn narrow stone steps (Low Quarter <-> Market Ward)
+      ctx.fillStyle = '#8f8474'; ctx.fillRect(px, py, TS, TS);
+      for (let s = 0; s < 4; s++) {
+        const sy = py + s * 8;
+        ctx.fillStyle = s % 2 ? '#a49888' : '#968a7a'; ctx.fillRect(px + 1, sy, TS - 2, 6);
+        ctx.fillStyle = 'rgba(255,245,225,0.18)'; ctx.fillRect(px + 1, sy, TS - 2, 1);
+        ctx.fillStyle = 'rgba(30,22,16,0.48)'; ctx.fillRect(px, sy + 6, TS, 2);
+      }
+      if (m.tile(x - 1, y) !== T.STAIR_NARROW) { ctx.fillStyle = '#5a5248'; ctx.fillRect(px, py, 3, TS); }
+      if (m.tile(x + 1, y) !== T.STAIR_NARROW) { ctx.fillStyle = '#5a5248'; ctx.fillRect(px + TS - 3, py, 3, TS); }
+    } else if (t === T.STAIR_GRAND) {
+      // Grand wide stone staircase with banners, carpet runner & iron railings
+      ctx.fillStyle = '#d4ccb8'; ctx.fillRect(px, py, TS, TS);
+      const isLeft = m.tile(x - 1, y) !== T.STAIR_GRAND, isRight = m.tile(x + 1, y) !== T.STAIR_GRAND;
+      const isMid = !isLeft && !isRight && m.tile(x - 2, y) === T.STAIR_GRAND && m.tile(x + 2, y) === T.STAIR_GRAND;
+      for (let s = 0; s < 4; s++) {
+        const sy = py + s * 8;
+        ctx.fillStyle = isMid ? '#9e2a36' : '#dfd8c6'; ctx.fillRect(px, sy, TS, 6);
+        if (isMid) { ctx.fillStyle = '#e0b848'; ctx.fillRect(px, sy, 2, 6); ctx.fillRect(px + TS - 2, sy, 2, 6); }
+        ctx.fillStyle = 'rgba(255,255,245,0.32)'; ctx.fillRect(px, sy, TS, 1);
+        ctx.fillStyle = 'rgba(40,32,24,0.36)'; ctx.fillRect(px, sy + 6, TS, 2);
+      }
+      if (isLeft) { ctx.fillStyle = '#2c3038'; ctx.fillRect(px, py, 4, TS); ctx.fillStyle = '#d8b44a'; ctx.fillRect(px + 1, py + 4, 2, 6); }
+      if (isRight) { ctx.fillStyle = '#2c3038'; ctx.fillRect(px + TS - 4, py, 4, TS); ctx.fillStyle = '#d8b44a'; ctx.fillRect(px + TS - 3, py + 4, 2, 6); }
+    } else if (t === T.COBBLE_MUD) {
+      // Weathered muddy cobbles (Low Quarter & Docks)
+      ctx.fillStyle = '#6f6452'; ctx.fillRect(px, py, TS, TS);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+        const cx = px + c * 8 + (r % 2 ? 2 : 0), cy = py + r * 8;
+        ctx.fillStyle = (v + r * 3 + c) % 3 === 0 ? '#847864' : (v + r + c) % 2 ? '#786c58' : '#655a48';
+        ctx.fillRect(cx + 1, cy + 1, 6, 6);
+      }
+      if ((v & 15) === 0) { ctx.fillStyle = 'rgba(45,65,78,0.35)'; ctx.fillRect(px + 4, py + 10, 14, 7); } // damp puddle
+    } else if (t === T.COBBLE_WARM) {
+      // Vibrant sunlit warm cobblestones (Market & Artisan Ward)
+      ctx.fillStyle = '#ad936e'; ctx.fillRect(px, py, TS, TS);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+        const cx = px + c * 8 + (r % 2 ? 3 : 0), cy = py + r * 8;
+        ctx.fillStyle = (v + r * 5 + c) % 4 === 0 ? '#d2b88e' : (v + r + c) % 2 ? '#c4a87e' : '#b89a70';
+        ctx.fillRect(cx + 1, cy + 1, 6, 6);
+        ctx.fillStyle = 'rgba(255,248,225,0.16)'; ctx.fillRect(cx + 1, cy + 1, 6, 1);
+      }
+    } else if (t === T.AVENUE) {
+      // Wide pale polished limestone avenues (Noble Quarter)
+      ctx.fillStyle = '#d4ccb8'; ctx.fillRect(px, py, TS, TS);
+      ctx.fillStyle = (x + y) % 2 ? '#e2dccb' : '#dad3c0';
+      ctx.fillRect(px + 1, py + 1, TS - 2, TS - 2);
+      ctx.fillStyle = 'rgba(255,255,250,0.35)'; ctx.fillRect(px + 1, py + 1, TS - 2, 2);
+      ctx.fillStyle = 'rgba(110,100,82,0.22)'; ctx.fillRect(px, py + TS - 1, TS, 1); ctx.fillRect(px + TS - 1, py, 1, TS);
+    } else if (t === T.CANAL) {
+      // Camorr-style deep teal-blue canal water with stone embankments
+      ctx.fillStyle = '#246f8a'; ctx.fillRect(px, py, TS, TS);
+      ctx.fillStyle = '#1d5d76'; ctx.fillRect(px + 2, py + 2, TS - 4, TS - 4);
+      if (m.tile(x, y - 1) !== T.CANAL && m.tile(x, y - 1) !== T.WATER) { ctx.fillStyle = '#8b8274'; ctx.fillRect(px, py, TS, 4); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px, py + 4, TS, 3); }
+      if (m.tile(x, y + 1) !== T.CANAL && m.tile(x, y + 1) !== T.WATER) { ctx.fillStyle = '#8b8274'; ctx.fillRect(px, py + TS - 4, TS, 4); }
+      if (m.tile(x - 1, y) !== T.CANAL && m.tile(x - 1, y) !== T.WATER) { ctx.fillStyle = '#8b8274'; ctx.fillRect(px, py, 4, TS); }
+      if (m.tile(x + 1, y) !== T.CANAL && m.tile(x + 1, y) !== T.WATER) { ctx.fillStyle = '#8b8274'; ctx.fillRect(px + TS - 4, py, 4, TS); }
+    } else if (t === T.BRIDGE) {
+      // Arched stone footbridge over canals
+      ctx.fillStyle = '#c2b49c'; ctx.fillRect(px, py, TS, TS);
+      ctx.fillStyle = '#d2c5ae'; ctx.fillRect(px + 2, py + 2, TS - 4, TS - 4);
+      ctx.fillStyle = 'rgba(90,74,56,0.28)';
+      for (let k = 8; k < TS; k += 8) ctx.fillRect(px, py + k, TS, 1);
+      // Stone parapets on sides bordering canal
+      if (m.tile(x - 1, y) === T.CANAL) { ctx.fillStyle = '#786e60'; ctx.fillRect(px, py, 4, TS); ctx.fillStyle = '#e0d6c2'; ctx.fillRect(px, py, 2, TS); }
+      if (m.tile(x + 1, y) === T.CANAL) { ctx.fillStyle = '#786e60'; ctx.fillRect(px + TS - 4, py, 4, TS); ctx.fillStyle = '#e0d6c2'; ctx.fillRect(px + TS - 2, py, 2, TS); }
+      if (m.tile(x, y - 1) === T.CANAL) { ctx.fillStyle = '#786e60'; ctx.fillRect(px, py, TS, 4); ctx.fillStyle = '#e0d6c2'; ctx.fillRect(px, py, TS, 2); }
+      if (m.tile(x, y + 1) === T.CANAL) { ctx.fillStyle = '#786e60'; ctx.fillRect(px, py + TS - 4, TS, 4); ctx.fillStyle = '#e0d6c2'; ctx.fillRect(px, py + TS - 2, TS, 2); }
+    } else if (t === T.DRAIN) {
+      // Stone drainage channel / downhill runoff
+      ctx.fillStyle = '#8e867a'; ctx.fillRect(px, py, TS, TS);
+      ctx.fillStyle = '#5a544c'; ctx.fillRect(px + 6, py, TS - 12, TS);
+      ctx.fillStyle = '#3c7a94'; ctx.fillRect(px + 10, py, TS - 20, TS);
+      ctx.fillStyle = 'rgba(200,235,255,0.35)'; ctx.fillRect(px + 13, py + (v % 18), 3, 8);
+    } else if (t === T.OVERLOOK) {
+      // Noble Quarter southern balcony overlook with wrought-iron railings
+      ctx.fillStyle = '#dcd4c2'; ctx.fillRect(px, py, TS, TS);
+      ctx.fillStyle = '#e8e2d2'; ctx.fillRect(px + 1, py + 1, TS - 2, TS - 2);
+      if (m.tile(x, y + 1) === T.RETAIN) {
+        // Wrought-iron balcony railing along south overlooking edge
+        ctx.fillStyle = '#252830'; ctx.fillRect(px, py + TS - 7, TS, 2); ctx.fillRect(px, py + TS - 2, TS, 2);
+        for (let bx = 3; bx < TS; bx += 6) ctx.fillRect(px + bx, py + TS - 7, 2, 7);
+        if (x % 4 === 0) { ctx.fillStyle = '#d4af48'; ctx.fillRect(px + 1, py + TS - 9, 4, 3); }
+      }
+    }
+  } else {
+    _wGroundTileCap(m, x, y, px, py);
+  }
+  // Dark drop shadow cast onto the street immediately below any retaining wall!
+  if (m.isCapital && t !== T.RETAIN) {
+    if (m.tile(x, y - 1) === T.RETAIN) {
+      const g = ctx.createLinearGradient(px, py, px, py + TS);
+      g.addColorStop(0, 'rgba(12,10,16,0.58)'); g.addColorStop(1, 'rgba(12,10,16,0.16)');
+      ctx.fillStyle = g; ctx.fillRect(px, py, TS, TS);
+    } else if (m.tile(x, y - 2) === T.RETAIN) {
+      const g = ctx.createLinearGradient(px, py, px, py + TS * 0.65);
+      g.addColorStop(0, 'rgba(12,10,16,0.16)'); g.addColorStop(1, 'rgba(12,10,16,0)');
+      ctx.fillStyle = g; ctx.fillRect(px, py, TS, TS * 0.65);
+    }
+  }
+};
+
+// Also animate canal shimmer in wChunkGet / wDynTile
+const _wDynTileCap = wDynTile;
+wDynTile = function (px, py, t, v, x, y, now) {
+  if (t === T.CANAL) {
+    ctx.fillStyle = 'rgba(200,240,255,0.16)';
+    ctx.fillRect(px + 5 + Math.sin(now * 1.4 + x * 0.6 + y * 0.5) * 3, py + 9 + (v % 12), 11, 2);
+    return;
+  }
+  return _wDynTileCap(px, py, t, v, x, y, now);
+};
+
+// Ensure T.CANAL is added to chunk dynamic list? Even without changing wChunkGet, static canal + live reflections look great,
+// and we draw subtle canal ripples & night water reflections in drawGround hook!
+const _drawGroundCap = drawGround;
+drawGround = function (m, x0, y0, x1, y1, now) {
+  _drawGroundCap(m, x0, y0, x1, y1, now);
+  if (!m.isCapital) return;
+  const TS = CFG.TILE, P = G.player;
+  // Subtle depth shading on lower tiers when player stands on a higher terrace (overlook perspective!)
+  if (P && P.map === 'capital') {
+    const pTier = capitalTierAt(P.y / TS);
+    if (pTier >= 3 && y1 >= CAP.T2_Y0) {
+      const sy = Math.max(y0, CAP.T2_Y0) * TS, ey = (y1 + 1) * TS;
+      ctx.fillStyle = 'rgba(18,28,48,0.14)'; ctx.fillRect(x0 * TS, sy, (x1 - x0 + 1) * TS, ey - sy);
+    } else if (pTier === 2 && y1 >= CAP.T1_Y0) {
+      const sy = Math.max(y0, CAP.T1_Y0) * TS, ey = (y1 + 1) * TS;
+      ctx.fillStyle = 'rgba(18,28,48,0.11)'; ctx.fillRect(x0 * TS, sy, (x1 - x0 + 1) * TS, ey - sy);
+    }
+  }
+};
+
+// ---- 2. Custom Procedural Sprites for Capital Props ----
+const _drawObjCap = drawObj;
+drawObj = function (it, now) {
+  const o = it.o, TS = CFG.TILE, px = o.x * TS, py = o.y * TS;
+  if (o.nobleLamp) {
+    // Tall ornate Noble Quarter iron streetlamp
+    const sp = wSpr('cap_nlamp', 24, 52, 12, 44, () => {
+      wR(-2, -38, 4, 40, '#2a2e38'); wR(-5, 0, 10, 4, '#3a404d');
+      wR(-6, -40, 12, 3, '#2a2e38'); wEl(0, -34, 5, 6, '#ffe588', '#3a3020');
+      wCir(0, -34, 2.5, '#fff8d4');
+    });
+    wBlit(sp, px + 16, py + 16);
+    return;
+  }
+  if (o.type === 'decor' && o.kind && o.kind.startsWith('cap_')) {
+    if (o.kind === 'cap_ship') {
+      const col = o.col || '#c84a3a';
+      const bob = Math.sin(now * 1.4 + o.x) * 2;
+      const sp = wSpr('cap_ship_' + col, 176, 128, 8, 28, () => {
+        // Hull shadow on water
+        wEl(80, 66, 76, 20, 'rgba(8,24,42,0.38)');
+        // Wooden hull
+        wPoly([[12, 54], [30, 74], [134, 74], [156, 52], [140, 42], [24, 42]], '#6d4428', '#2c180c');
+        wPoly([[20, 46], [138, 46], [146, 54], [28, 54]], '#9b6a42', '#3a2210');
+        // Hull trim stripe
+        wR(28, 58, 106, 4, col);
+        // Two tall masts & furled colorful sails + rigging
+        for (const mx of [58, 108]) {
+          wR(mx - 2, -16, 4, 66, '#5a3a20');
+          wRO(mx - 20, 4, 40, 9, '#f2e8d2'); wR(mx - 18, 6, 36, 3, col);
+          wRO(mx - 14, -10, 28, 7, '#f2e8d2');
+          // Pennant at masthead
+          wPoly([[mx + 2, -16], [mx + 18, -13], [mx + 2, -10]], col, '#2a1810');
+        }
+        // Bowsprit
+        ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(148, 46); ctx.lineTo(168, 36); ctx.stroke(); ctx.lineWidth = 1;
+      });
+      wBlit(sp, px, py + bob);
+      return;
+    }
+    if (o.kind === 'cap_barge') {
+      const bob = Math.sin(now * 1.6 + o.y) * 1.5;
+      const sp = wSpr('cap_barge', 104, 72, 4, 8, () => {
+        wEl(48, 46, 44, 14, 'rgba(8,24,42,0.32)');
+        wRO(8, 22, 80, 32, '#7a5230'); wRO(12, 26, 72, 24, '#9c6e44');
+        wRO(18, 30, 16, 14, '#c49654'); wRO(38, 30, 16, 14, '#b08046'); wRO(58, 32, 18, 12, '#d8c89a');
+      });
+      wBlit(sp, px, py + bob);
+      return;
+    }
+    if (o.kind === 'cap_skiff') {
+      const bob = Math.sin(now * 2 + o.x) * 1.2;
+      const sp = wSpr('cap_skiff', 44, 28, 6, 4, () => {
+        wEl(16, 14, 16, 6, '#7a4a2a', '#2c180c'); wEl(16, 13, 12, 4, '#a47044');
+        wR(12, 11, 8, 2, '#5a3820');
+      });
+      wBlit(sp, px, py + bob);
+      return;
+    }
+    if (o.kind === 'cap_crane') {
+      const sp = wSpr('cap_crane', 56, 68, 12, 40, () => {
+        wRO(4, 14, 22, 14, '#6e4e30');
+        wR(12, -30, 6, 48, '#5c3c22');
+        ctx.strokeStyle = '#6c4828'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(15, -26); ctx.lineTo(40, -34); ctx.stroke();
+        ctx.strokeStyle = '#e0d4b8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(38, -33); ctx.lineTo(38, 4); ctx.stroke(); ctx.lineWidth = 1;
+        wRO(31, 4, 14, 12, '#b88a4a');
+      });
+      wBlit(sp, px, py);
+      return;
+    }
+    if (o.kind === 'cap_crates') {
+      const sp = wSpr('cap_crates', 40, 36, 4, 8, () => {
+        wRO(2, 10, 14, 14, '#a87c46'); wRO(16, 12, 14, 12, '#8e6638'); wRO(8, 2, 12, 11, '#bc8e52');
+        wEl(26, 22, 6, 4, '#c4a870', '#5a4420'); // rope coil
+      });
+      wBlit(sp, px, py);
+      return;
+    }
+    if (o.kind === 'cap_laundry') {
+      const sway = Math.sin(now * 2.4 + o.x) * 1.5;
+      ctx.strokeStyle = '#e8dfc8'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px + 2, py + 4); ctx.quadraticCurveTo(px + 48, py + 14 + sway, px + 94, py + 4); ctx.stroke();
+      const cols = ['#e86858', '#f2e8d0', '#58a8d8', '#f0c850', '#70c080'];
+      for (let k = 0; k < 5; k++) {
+        const lx = px + 14 + k * 16, ly = py + 8 + Math.sin(k * 0.8) * 3 + sway * 0.5;
+        wRO(lx, ly, 10, 11, cols[(o.x + k) % cols.length]);
+      }
+      return;
+    }
+    if (o.kind === 'cap_stall') {
+      const col = o.col || '#d84a3a';
+      const sp = wSpr('cap_stall_' + col, 104, 52, 4, 18, () => {
+        wRO(4, 14, 88, 18, '#7a5230'); // wooden counter
+        // Colorful wares on counter
+        for (let k = 0; k < 7; k++) wCir(14 + k * 11, 20, 4, ['#f0c848', '#e05a4a', '#68b858', '#78b0e8'][k % 4]);
+        // Striped cloth market awning
+        for (let k = 0; k < 8; k++) wR(2 + k * 11.5, -12, 11.5, 22, k % 2 ? '#f6efe0' : col);
+        ctx.strokeStyle = '#2c1e14'; ctx.strokeRect(2, -12, 92, 22);
+      });
+      wBlit(sp, px, py);
+      return;
+    }
+    if (o.kind === 'cap_dummy') {
+      const sp = wSpr('cap_dummy', 32, 40, 0, 10, () => {
+        wR(14, 4, 4, 24, '#6a4828'); wR(6, 10, 20, 4, '#6a4828');
+        wEl(16, 14, 6, 8, '#c8a868', '#5a4420'); wCir(16, 2, 5, '#d8bc7c', '#5a4420');
+      });
+      wBlit(sp, px, py);
+      return;
+    }
+    if (o.kind === 'cap_bank_teller' || o.kind === 'cap_customs_clerk' || o.kind === 'cap_tavern_keep' || o.kind === 'cap_guard_desk' || o.kind === 'cap_salon_host' || o.kind === 'cap_chapel_altar') {
+      const col = o.kind === 'cap_bank_teller' ? '#d4af48' : o.kind === 'cap_salon_host' ? '#9e3a60' : o.kind === 'cap_guard_desk' ? '#4e6896' : '#588a78';
+      wRO(px + 2, py + 8, 28, 18, '#6e4a2a'); wRO(px + 5, py + 11, 22, 10, col);
+      wCir(px + 16, py + 3, 5, '#f0c8a0', '#3a2414');
+      return;
+    }
+  }
+  return _drawObjCap(it, now);
+};
+
+// ---- 3. Warm Tier-Specific Night Lighting, Water Reflections, Fade & Region Banner ----
+const _drawLightingCap = drawLighting;
+drawLighting = function (m, ox, oy, W, H) {
+  _drawLightingCap(m, ox, oy, W, H);
+  if (m.isCapital) {
+    const a = darkness();
+    if (a > 0.05) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      const now = performance.now() / 1000;
+      for (const l of m.lights) {
+        const sx = l.x + ox, sy = l.y + oy, sr = l.r * 0.72;
+        if (sx < -sr || sy < -sr || sx > W + sr || sy > H + sr) continue;
+        const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
+        const col = l.tier === 3 ? 'rgba(255,224,130,' : l.tier === 2 ? 'rgba(255,180,75,' : 'rgba(255,145,55,';
+        g.addColorStop(0, col + (0.22 * a / 0.7).toFixed(3) + ')');
+        g.addColorStop(1, col + '0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill();
+        // Warm shimmering harbor / canal water reflections at night!
+        if (l.waterRef) {
+          ctx.fillStyle = `rgba(255,175,80,${(0.28 * a / 0.7).toFixed(3)})`;
+          for (let k = 0; k < 4; k++) {
+            const rx = sx - 10 + Math.sin(now * 2.2 + k + l.x) * 5, ry = sy + 18 + k * 7;
+            ctx.fillRect(rx, ry, 20 - k * 3, 3);
+          }
+        }
+      }
+      ctx.restore();
+    }
+  }
+  // Smooth ~0.4s Gatehouse fade + Region / District Title Banner
+  if (G.fade && (G.fade.a > 0.01 || G.fade.bannerT > 0.01)) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (G.fade.a > 0.01) {
+      ctx.fillStyle = `rgba(8,10,16,${clamp(G.fade.a, 0, 1).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (G.fade.bannerT > 0.01 && G.fade.banner) {
+      const ba = clamp(Math.min(G.fade.bannerT * 1.4, (2.6 - G.fade.bannerT) * 3 + 0.4), 0, 1);
+      ctx.globalAlpha = ba;
+      ctx.fillStyle = 'rgba(14,12,18,0.72)'; ctx.fillRect(W / 2 - 220, 62, 440, 56);
+      ctx.strokeStyle = '#d4af48'; ctx.lineWidth = 1.5; ctx.strokeRect(W / 2 - 220, 62, 440, 56);
+      ctx.textAlign = 'center'; ctx.font = 'bold 22px Georgia, serif'; ctx.fillStyle = '#ffe8a8';
+      ctx.fillText(G.fade.banner, W / 2, 88);
+      if (G.fade.sub) { ctx.font = '13px sans-serif'; ctx.fillStyle = '#d4cbb4'; ctx.fillText(G.fade.sub, W / 2, 108); }
+    }
+    ctx.restore();
+  }
+};
+
+// Also ensure map colors for new Capital tiles look great on the City Map & Minimap!
+const _setMapPixelCap = setMapPixel;
+setMapPixel = function (m, x, y) {
+  const t = m.tiles[m.idx(x, y)];
+  if (t >= 28 && t <= 37) {
+    const COLS = {
+      [T.RETAIN]: '#3c3630', [T.STAIR_NARROW]: '#b8aa90', [T.STAIR_GRAND]: '#f0e4c0',
+      [T.COBBLE_MUD]: '#7a6c58', [T.COBBLE_WARM]: '#caa97c', [T.AVENUE]: '#e6dec8',
+      [T.CANAL]: '#2b7a98', [T.BRIDGE]: '#d4c4a4', [T.DRAIN]: '#4a7a88', [T.OVERLOOK]: '#dcd4bc',
+    };
+    const [r, g, b] = hexToRgb(COLS[t] || '#888888');
+    const k = (y * m.w + x) * 4;
+    m.idata.data[k] = r; m.idata.data[k + 1] = g; m.idata.data[k + 2] = b; m.idata.data[k + 3] = 255;
+    return;
+  }
+  return _setMapPixelCap(m, x, y);
+};
 
 // ===== 13_audio.js =====
 // v1.10 audio: Art Buddy's CC0 pack, WebAudio after first gesture, settings, music/ambience/SFX.
@@ -8868,7 +10118,7 @@ function isDungeonMap(m) {
 }
 function isTavernMap(m) {
   if (!m) return false;
-  if (m.id === 'inn' || m.id === 'home') return true;
+  if (m.id === 'inn' || m.id === 'dock_tavern' || m.id === 'home') return true;
   if (m.id && m.id.indexOf('guild_') === 0) return true;
   return false;
 }
