@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.16.0',
+  VERSION: '1.16.1',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -2662,6 +2662,26 @@ function buildOverworldGatehouse(m) {
 }
 
 // ===== 04f_crescent_bay.js =====
+// v1.16.1: gentle organic meander along a river polyline (endpoints pinned so lake mouths stay put)
+function cbayMeander(pts, amp, phase) {
+  const out = [];
+  let total = 0; const seg = [];
+  for (let i = 0; i < pts.length - 1; i++) { const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); seg.push(L); total += L; }
+  let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = seg[i];
+    const n = Math.max(4, Math.round(L / 5)), dx = (x1 - x0) / L, dy = (y1 - y0) / L, nx = -dy, ny = dx;
+    for (let k = 0; k < n; k++) {
+      const t = k / n, s = (acc + L * t) / total;
+      const env = Math.sin(Math.PI * s);
+      const off = amp * env * (Math.sin(s * Math.PI * 4 + phase) * 0.75 + Math.sin(s * Math.PI * 9 + phase * 1.7) * 0.25);
+      out.push([Math.round(x0 + (x1 - x0) * t + nx * off), Math.round(y0 + (y1 - y0) * t + ny * off)]);
+    }
+    acc += L;
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
 // ============================================================
 // v1.16.0 "THE CRESCENT BAY" — World Map Overhaul (Draft B)
 // Sweeping southern Crescent Bay & ocean, Hearthvale Capital on the western
@@ -3033,10 +3053,10 @@ genOverworld = function () {
     }
   }
   // West & East Glacial Headwater Streams feeding into Great Inland Lake
-  carveRiverPoly(m, [[362, 65], [388, 165], [418, 255], [442, 326]], 4.5, T.WATER, T.DEEP, S);
-  carveRiverPoly(m, [[628, 60], [595, 165], [562, 255], [528, 326]], 4.5, T.WATER, T.DEEP, S);
+  carveRiverPoly(m, cbayMeander([[362, 65], [388, 165], [418, 255], [442, 326]], 11, 0.4), 4.5, T.WATER, T.DEEP, S);
+  carveRiverPoly(m, cbayMeander([[628, 60], [595, 165], [562, 255], [528, 326]], 11, 2.1), 4.5, T.WATER, T.DEEP, S);
   // Western Greyridge Tributary River flowing ENE into Great Inland Lake
-  carveRiverPoly(m, [[110, 492], [190, 466], [285, 434], [386, 386]], 4.2, T.WATER, T.DEEP, S);
+  carveRiverPoly(m, cbayMeander([[110, 492], [190, 466], [285, 434], [386, 386]], 9, 1.2), 4.2, T.WATER, T.DEEP, S);
   // Dramatic Waterfalls & Rapids plunging south out of Great Inland Lake (y=414..474)!
   carveRiverPoly(m, [[478, 412], [476, 448], [478, 481]], 6.2, T.FALLS, null, S);
   // Main Crown River flowing from Crown River Checkpoint down to Crescent Bay right beside Hearthvale Capital!
@@ -3209,7 +3229,8 @@ genOverworld = function () {
   }
   populateMarsh(m);
   assignNodeVariants(m);
-  placeFiefs(m);
+  m.cbayCoastY = coastY; placeFiefs(m);
+  if (m.cbayCoastY) buildCapitalPeninsulaCity(m, m.cbayCoastY);
   // Guarantee Crown River Checkpoint guards on world NPCs list (ambient guards standing watch on the bridge)
   m.checkpointGuards = [
     { x: CBAY.CHECK_X - 7, y: CBAY.CHECK_Y - 2, name: 'Crown Bridge Guard' },
@@ -3298,7 +3319,176 @@ placeFiefs = function (m) {
     }
   }
   m.fiefs = fiefs;
+
 };
+
+// ===== 04g_capital_peninsula.js =====
+// ============================================================
+// v1.16.1 — Hearthvale Capital walled-city footprint on the overworld peninsula.
+// The city is an island separated from the mainland by a river-mouth moat channel;
+// the Grand Stone Bridge is the ONLY way on foot to the Grand Gatehouse.
+// ============================================================
+T.CITY = 39;   // impassable exterior city vista (rooftops / keep) inside the overworld walls
+T.SEAWALL = 40; // coastal stone seawall along the city waterfront
+TILE_DEF[T.CITY] = { solid: 1, color: '#8a5a48' };
+TILE_DEF[T.SEAWALL] = { solid: 1, color: '#7c766a' };
+
+const CAPCITY = {
+  X0: 316, X1: 366,          // outer curtain walls (51 tiles wide)
+  NY: 739,                   // north (landward) wall top row; wall occupies NY..NY+3
+  WALL_T: 4,
+  MOAT_Y0: 732, MOAT_Y1: 738, // 7-tile water channel north of the city
+  SIDE_X0: 309, SIDE_X1: 373, // side channels west / east of the city down to the bay
+  BR_X0: 340, BR_X1: 344,    // grand bridge deck (5 wide)
+};
+
+function capCitySouthWallY(coastY, x) {
+  // inner edge row of the south seawall: 2 tiles inland from the shoreline
+  let mn = Infinity; for (let xx = x - 1; xx <= x + 1; xx++) mn = Math.min(mn, coastY[clamp(xx, 0, coastY.length - 1)]);
+  return Math.floor(mn) - 3;
+}
+
+function capCityDistrictSafe(m, x, y) { return typeof capCityDistrict === 'function' ? capCityDistrict(m, x, y) : 'low'; }
+function buildCapitalPeninsulaCity(m, coastY) {
+  if (!m.isCrescentBay) return;
+  const C = CAPCITY, S = CFG.SEED, cx = m.cx;
+  const isW = t => t === T.WATER || t === T.DEEP;
+  const set = (x, y, t) => { if (m.in(x, y)) m.set(x, y, t); };
+  // ---- 1. Remove old gatehouse objects, farm plots & resource nodes on the peninsula / moat area ----
+  const inZone = (x, y) => x >= C.SIDE_X0 - 3 && x <= C.SIDE_X1 + 3 && y >= C.MOAT_Y0 - 9 && y <= 790;
+  m.objects = m.objects.filter(o => {
+    const w = o.w || 1, h = o.h || 1; let hit = false;
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) if (inZone(o.x + xx, o.y + yy)) hit = true;
+    if (hit && o.type === 'plot' && m.plots) m.plots = m.plots.filter(p => p !== o);
+    return !hit;
+  });
+  // ---- 2. Clear the old floating wall strip & plaza: everything in the zone becomes meadow grass first ----
+  for (let y = C.MOAT_Y0 - 9; y <= 790; y++) for (let x = C.SIDE_X0 - 3; x <= C.SIDE_X1 + 3; x++) {
+    if (!m.in(x, y)) continue; const t = m.tile(x, y);
+    if (t === T.SWALL || t === T.COBBLE || t === T.PATH || t === T.FARM || t === T.TREE || t === T.ROCK) set(x, y, T.GRASS);
+    m.zone[m.idx(x, y)] = ZONE_IDX.meadow;
+  }
+  // ---- 3. Moat: north channel + west & east side channels running down to Crescent Bay ----
+  const sea = (x, y) => m.in(x, y) && isW(m.tile(x, y)) && y >= Math.floor(coastY[x]) - 1;
+  for (let y = C.MOAT_Y0; y <= C.MOAT_Y1; y++) for (let x = C.SIDE_X0; x <= C.SIDE_X1; x++) {
+    const edge = y === C.MOAT_Y0 || y === C.MOAT_Y1;
+    set(x, y, (!edge && y >= C.MOAT_Y0 + 2 && y <= C.MOAT_Y1 - 2) ? T.DEEP : T.WATER);
+  }
+  for (const [xa, xb] of [[C.SIDE_X0, C.X0 - 1], [C.X1 + 1, C.SIDE_X1]]) {
+    for (let x = xa; x <= xb; x++) for (let y = C.MOAT_Y0; y <= 790; y++) {
+      if (!m.in(x, y) || sea(x, y)) break;
+      const inner = (xa === C.SIDE_X0) ? x >= xa + 2 && x <= xb - 2 : x >= xa + 2 && x <= xb - 2;
+      set(x, y, inner ? T.DEEP : T.WATER);
+    }
+  }
+  // Fill any ponds inside the city island footprint? (keep natural; city tiles overwrite below)
+  // ---- 4. City island: shape south edge to the coast, curtain walls, vista interior ----
+  const southY = [];
+  for (let x = C.X0; x <= C.X1; x++) southY[x] = capCitySouthWallY(coastY, x);
+  // interior + walls
+  for (let x = C.X0; x <= C.X1; x++) {
+    const sy = southY[x];
+    for (let y = C.NY; y <= sy + 1; y++) {
+      const onSide = x < C.X0 + 3 || x > C.X1 - 3;
+      const onNorth = y < C.NY + C.WALL_T;
+      const onSouth = y >= sy;
+      if (onSouth) set(x, y, T.SEAWALL);
+      else if (onSide || onNorth) set(x, y, T.SWALL);
+      else set(x, y, T.CITY);
+    }
+    // strip of quay/sand between seawall and water, and clear stray land south of seawall to sand
+    for (let y = sy + 2; y <= Math.floor(coastY[x]); y++) if (!isW(m.tile(x, y))) set(x, y, T.SAND);
+  }
+  // southern tip is narrow: ensure the whole island south of the north wall is city or wall (no stray grass pockets outside side walls)
+  // ---- 5. Grand Gatehouse set into the north wall (arch x=cx-2..cx+2) ----
+  for (let y = C.NY; y <= C.NY + C.WALL_T - 1; y++) for (let x = cx - 2; x <= cx + 2; x++) set(x, y, T.COBBLE);
+  // ---- 6. Grand Stone Bridge across the moat (deck + parapets), mainland approach plaza ----
+  for (let y = C.MOAT_Y0 - 3; y <= C.NY - 1; y++) {
+    for (let x = C.BR_X0; x <= C.BR_X1; x++) set(x, y, T.BRIDGE);
+    set(C.BR_X0 - 1, y, T.SWALL); set(C.BR_X1 + 1, y, T.SWALL); // stone parapets
+  }
+  // Mainland approach: paved plaza + road north toward Harbor Village / Sunmeadow
+  for (let y = C.MOAT_Y0 - 9; y <= C.MOAT_Y0 - 4; y++) for (let x = cx - 9; x <= cx + 9; x++) if (!isW(m.tile(x, y))) set(x, y, T.COBBLE);
+  for (let y = C.MOAT_Y0 - 26; y <= C.MOAT_Y0 - 9; y++) for (let x = cx - 2; x <= cx + 2; x++) if (m.in(x, y) && !isW(m.tile(x, y))) set(x, y, T.PATH);
+  for (let x = cx - 24; x <= cx + 24; x++) for (let y = C.MOAT_Y0 - 8; y <= C.MOAT_Y0 - 6; y++) if (m.in(x, y) && !isW(m.tile(x, y)) && m.tile(x, y) !== T.COBBLE) set(x, y, T.PATH);
+  // ---- 7. Harbor piers jutting south from the seawall into Crescent Bay ----
+  m.capPiers = [];
+  for (const px of [326, 340, 356]) {
+    const sy = southY[px];
+    for (let k = 0; k < 11; k++) for (let w = -1; w <= 1; w++) { const x = px + w, y = sy + k; if (m.in(x, y) && y < 790) set(x, y, T.DOCK); }
+    m.capPiers.push({ x: px, y: sy });
+  }
+  // ---- 8. Rebuild object grid, then add city props ----
+  m.objGrid.clear(); m.objSolid.fill(0);
+  for (const o of m.objects) { const w = o.w || 1, h = o.h || 1; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const k = m.idx(o.x + xx, o.y + yy); m.objGrid.set(k, o); if (o.solid) m.objSolid[k] = 1; } }
+  // Gatehouse towers flanking the arch + corner & wall bastions
+  m.addObj({ type: 'decor', kind: 'cap_bastion', x: cx - 5, y: C.NY, w: 3, h: 4, name: 'Grand Gatehouse West Tower', solid: true, sortBias: 6 * CFG.TILE });
+  m.addObj({ type: 'decor', kind: 'cap_bastion', x: cx + 3, y: C.NY, w: 3, h: 4, name: 'Grand Gatehouse East Tower', solid: true, sortBias: 6 * CFG.TILE });
+  m.addObj({ type: 'portcullis', x: cx - 1, y: C.NY + 1, w: 3, name: 'Grand Gatehouse of Hearthvale', decor: true });
+  m.addObj({ type: 'portal', x: cx - 1, y: C.NY, w: 3, h: 2, to: 'capital', gatehouse: true, name: 'Grand Gatehouse — Enter Hearthvale Capital', solid: false, desc: 'Enter the terraced capital city of Hearthvale.' });
+  // Bastion towers: corners + mid-wall towers
+  const bast = [[C.X0 - 1, C.NY - 1], [C.X1 - 1, C.NY - 1], [C.X0 - 1, southY[C.X0] - 1], [C.X1 - 1, southY[C.X1] - 1],
+    [C.X0 - 1, C.NY + 14], [C.X1 - 1, C.NY + 14], [328, southY[328] - 1], [352, southY[352] - 1]];
+  for (const [bx, by] of bast) m.addObj({ type: 'decor', kind: 'cap_bastion', x: bx, y: by, w: 3, h: 3, name: 'Capital Bastion Tower', solid: false, sortBias: 6 * CFG.TILE });
+  // Bridge lanterns & banners
+  for (const y of [C.MOAT_Y0 - 1, C.MOAT_Y1 + 0]) { m.lights.push({ x: (C.BR_X0 - 1 + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: 150, torch: true }, { x: (C.BR_X1 + 1 + 0.5) * CFG.TILE, y: (y + 0.5) * CFG.TILE, r: 150, torch: true }); }
+  m.lights.push({ x: (cx - 4) * CFG.TILE, y: (C.NY + 4) * CFG.TILE, r: 170, torch: true }, { x: (cx + 4) * CFG.TILE, y: (C.NY + 4) * CFG.TILE, r: 170, torch: true });
+  // Exterior city vista: Hearthvale Keep & spires, noble gilded roofs, tiered rooftop clusters
+  const vista = [];
+  const putV = (kind, x, y, w, h, extra) => { vista.push(Object.assign({ type: 'decor', kind, x, y, w, h, solid: false, name: 'Hearthvale Capital' }, extra || {})); };
+  putV('cap_keep', cx - 4, C.NY + 16, 9, 8);
+  for (const [rx, ry] of [[C.X0 + 5, C.NY + 6], [C.X0 + 11, C.NY + 7], [C.X1 - 14, C.NY + 6], [C.X1 - 8, C.NY + 7]]) putV('cap_roof', rx, ry, 5, 3, { style: 'noble' });
+  let vi = 0;
+  for (let y = C.NY + 6; y < 772; y += 4) for (let x = C.X0 + 4; x < C.X1 - 4; x += 5) {
+    if (Math.abs(x + 1 - cx) < 7 && y > C.NY + 6 && y < C.NY + 24) continue;
+    if (y < C.NY + 12 && (x < cx - 7 || x > cx + 7)) continue;
+    let ok = true; for (let yy = y - 2; yy <= y && ok; yy++) for (let xx = x; xx < x + 3 && ok; xx++) if (m.tile(xx, yy) !== T.CITY) ok = false;
+    if (!ok) continue;
+    const d = capCityDistrictSafe(m, x, y);
+    putV('cap_roof', x, y, 3, 2, { style: d === 'docks' ? 'dock' : (vi % 3 === 0 ? 'slate' : 'tile'), v: vi % 2 }); vi++;
+  }
+  for (const o of vista) m.addObj(o);
+  // Bridge banners on the parapets
+  for (const y of [C.MOAT_Y0 - 1, C.MOAT_Y0 + 2, C.MOAT_Y1 - 1]) for (const x of [C.BR_X0 - 1, C.BR_X1 + 1]) m.addObj({ type: 'decor', kind: 'cap_bridge_banner', x, y, name: 'Grand Stone Bridge banner', solid: false, sortBias: 3 * CFG.TILE });
+  // v1.16.1: relocate the Sunmeadow farm plots (were on the peninsula, now inside the city) to the mainland east of the approach plaza
+  m.plots = m.plots || [];
+  for (let py = C.MOAT_Y0 - 14; py <= C.MOAT_Y0 - 8; py += 2) for (let px = cx - 22; px <= cx - 18; px += 2) {
+    if (!m.in(px, py) || isW(m.tile(px, py)) || m.objAt(px, py)) continue;
+    for (let yy = 0; yy < 2; yy++) for (let xx = 0; xx < 2; xx++) { set(px + xx, py + yy, T.FARM); const o = m.objAt(px + xx, py + yy); if (o) { m.objects = m.objects.filter(z => z !== o); } }
+    const pl = m.addObj({ type: 'plot', x: px, y: py, w: 2, name: 'Sunmeadow Farm Plot', npc: true, crop: 'wheat', plantedAt: 0, growDur: 90 });
+    m.plots.push(pl);
+  }
+  // Mainland signpost
+  m.addObj({ type: 'sign', x: cx + 6, y: C.MOAT_Y0 - 5, name: 'Hearthvale Capital', text: 'Grand Stone Bridge to Hearthvale Capital. Cross the bridge to the Grand Gatehouse and step through the archway to enter the city (travel inside is on foot; horses wait at the bridge).', solid: true });
+  // Moored ships beside the piers + lighthouse at the south-west seawall
+  m.addObj({ type: 'decor', kind: 'cap_ship', x: 330, y: southY[330] + 5, w: 5, h: 3, name: 'Merchant Caravel "Suncrest"', col: '#d84a38', solid: false });
+  m.addObj({ type: 'decor', kind: 'cap_ship', x: 348, y: southY[348] + 6, w: 5, h: 3, name: 'Royal Frigate "Sovereign"', col: '#c89a2e', solid: false });
+  m.addObj({ type: 'decor', kind: 'cap_lighthouse', x: C.X0 - 1, y: southY[C.X0] - 2, name: 'Harbor Lighthouse', solid: false });
+  m.lights.push({ x: (C.X0 + 0.5) * CFG.TILE, y: (southY[C.X0] - 1) * CFG.TILE, r: 220 });
+  // Spawn points: exit from Capital lands on the bridge just outside the gatehouse
+  m.gateSpawn = { x: cx, y: C.NY - 2 };
+  m.spawn = { x: cx, y: C.MOAT_Y0 - 6 };
+  m.pois = m.pois || {}; m.pois.capital = { id: 'capital', name: 'Hearthvale Capital (Grand Gatehouse)', x: cx, y: C.NY - 2, town: true };
+  m.capCity = { x0: C.X0, x1: C.X1, ny: C.NY, southY: Array.from({ length: C.X1 - C.X0 + 1 }, (_, i) => southY[C.X0 + i]) };
+  // ---- 9. Seal the moat: remove any road/trail/fief-trail bridges or land that would let players walk around the bridge ----
+  const inBridgeDeck = (x, y) => x >= C.BR_X0 - 1 && x <= C.BR_X1 + 1 && y >= C.MOAT_Y0 - 3 && y <= C.NY - 1;
+  for (let y = C.MOAT_Y0 - 1; y <= 790; y++) for (let x = C.SIDE_X0 - 1; x <= C.SIDE_X1 + 1; x++) {
+    if (!m.in(x, y) || inBridgeDeck(x, y)) continue;
+    const inCity = x >= C.X0 && x <= C.X1 && y >= C.NY && y <= southY[x] + 1;
+    if (inCity) continue;
+    const inMoatN = y >= C.MOAT_Y0 && y <= C.MOAT_Y1 && x >= C.SIDE_X0 && x <= C.SIDE_X1;
+    const inMoatW = x >= C.SIDE_X0 && x <= C.X0 - 1 && y >= C.MOAT_Y0;
+    const inMoatE = x >= C.X1 + 1 && x <= C.SIDE_X1 && y >= C.MOAT_Y0;
+    if (!(inMoatN || inMoatW || inMoatE)) continue;
+    if (sea(x, y)) continue;
+    const t = m.tile(x, y);
+    if (!isW(t)) set(x, y, T.WATER);
+  }
+  // Remove objects standing in the moat / side channels
+  m.objects = m.objects.filter(o => { const x = o.x, y = o.y; if (inBridgeDeck(x, y)) return true; if (o.kind && (o.kind.startsWith('cap_') || o.kind === 'fiefstake')) return true; if (o.type === 'turret' || o.type === 'portal' || o.type === 'portcullis') return true; const t = m.tile(x, y); return !(isW(t) && x >= C.SIDE_X0 - 1 && x <= C.SIDE_X1 + 1 && y >= C.MOAT_Y0); });
+  m.objGrid.clear(); m.objSolid.fill(0);
+  for (const o of m.objects) { const w = o.w || 1, h = o.h || 1; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const k = m.idx(o.x + xx, o.y + yy); m.objGrid.set(k, o); if (o.solid) m.objSolid[k] = 1; } }
+}
 
 // ===== 05_player.js =====
 // ---------- player ----------
@@ -8130,7 +8320,8 @@ function ensureCrescentAtlas(m) {
     else if (t === T.PATH)  { r = 194, g = 166, b = 114; }
     else if (t === T.COBBLE || t === T.BRIDGE) { r = 188, g = 182, b = 168; }
     else if (t === T.DOCK)  { r = 164, g = 120, b = 74;  }
-    else if (t === T.SWALL || t === T.WALL) { r = 74; g = 66; b = 60; }
+    else if (t === T.SWALL || t === T.WALL || t === T.SEAWALL) { r = 74; g = 66; b = 60; }
+    else if (t === T.CITY) { r = 176; g = 112; b = 84; }
     else {
       const zid = (ZONES[m.zone[idx]] || {}).id || 'meadow';
       [r, g, b] = ZCOL[zid] || ZCOL.meadow;
@@ -8212,11 +8403,48 @@ function drawCrescentWorldMap(cvs) {
   }
   pin(CBAY.FALLS_X, 446, '≈', 'Falls', '#d0f4ff', false);
   pin(CBAY.CHECK_X, CBAY.CHECK_Y, '⚔', 'Crown River Checkpoint', '#ffe888', true);
-  // Hearthvale Capital Peninsula Star!
-  const [capX, capY] = toS(CBAY.CAP_X, CBAY.CAP_Y);
-  c.fillStyle = '#c82828'; c.strokeStyle = '#ffd858'; c.lineWidth = 2;
-  c.beginPath(); c.arc(capX, capY, 6 + z, 0, 7); c.fill(); c.stroke();
-  pin(CBAY.CAP_X, CBAY.CAP_Y + 18, '★', 'HEARTHVALE CAPITAL', '#ffe878', true);
+  // Hearthvale Capital: bold walled-city outline on its moated peninsula, with the Grand Stone Bridge
+  const CC = m.capCity;
+  if (CC) {
+    const CP = CAPCITY;
+    const [ax, ay] = toS(CC.x0, CC.ny);
+    const lw = Math.max(2, 2.2 * z * Math.max(1, sc * 1.6));
+    // City footprint polygon following the coastline-shaped south seawall
+    c.beginPath();
+    c.moveTo(ax, ay);
+    for (let i = 0; i < CC.southY.length; i++) { const [sx, sy] = toS(CC.x0 + i, CC.southY[i] + 2); c.lineTo(sx, sy); }
+    c.lineTo(ax + (CC.x1 - CC.x0 + 1) * sc, ay);
+    c.closePath();
+    c.fillStyle = 'rgba(184,112,78,0.92)'; c.fill();
+    // Rampart outline
+    c.lineWidth = lw; c.strokeStyle = '#2a2420'; c.stroke();
+    c.lineWidth = Math.max(1, lw * 0.45); c.strokeStyle = '#b8b0a0'; c.stroke();
+    // Interior districts: noble quarter teal band, market terracotta
+    const [nx0, ny0] = toS(CC.x0 + 3, CC.ny + 5), [nx1] = toS(CC.x1 - 2, 0);
+    c.fillStyle = 'rgba(52,116,98,0.75)'; c.fillRect(nx0, ny0, nx1 - nx0, 8 * sc);
+    // Harbor piers into the bay
+    c.fillStyle = '#a4784a'; c.strokeStyle = '#3a2a18'; c.lineWidth = 1;
+    for (const pr of m.capPiers || []) { const [px0, py0] = toS(pr.x - 1, pr.y); c.fillRect(px0, py0, 3 * sc, 9 * sc); c.strokeRect(px0, py0, 3 * sc, 9 * sc); }
+    // Grand Stone Bridge across the moat
+    const [bx, by] = toS(CP.BR_X0, CP.MOAT_Y0 - 3);
+    c.fillStyle = '#e2d6bc'; c.strokeStyle = '#3a322a'; c.lineWidth = Math.max(1, z);
+    c.fillRect(bx, by, (CP.BR_X1 - CP.BR_X0 + 1) * sc, (CC.ny - CP.MOAT_Y0 + 3) * sc);
+    c.strokeRect(bx, by, (CP.BR_X1 - CP.BR_X0 + 1) * sc, (CC.ny - CP.MOAT_Y0 + 3) * sc);
+    // Bastion tower dots along the ramparts
+    const bast = [[CC.x0, CC.ny], [CC.x1 + 1, CC.ny], [CC.x0, CC.southY[0] + 1], [CC.x1 + 1, CC.southY[CC.southY.length - 1] + 1],
+      [CC.x0, CC.ny + 15], [CC.x1 + 1, CC.ny + 15], [329, CC.southY[329 - CC.x0] + 1], [353, CC.southY[353 - CC.x0] + 1], [337, CC.ny], [347, CC.ny]];
+    for (const [tx, ty] of bast) { const [x, y] = toS(tx, ty); c.fillStyle = '#d8d0c0'; c.strokeStyle = '#1e1a16'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, Math.max(2.2, 1.6 * sc * z * 0.9), 0, 7); c.fill(); c.stroke(); }
+    // Gold citadel / keep emblem
+    const [kx, ky] = toS((CC.x0 + CC.x1 + 1) / 2, CC.ny + 15);
+    const ks = Math.max(5, 4.5 * sc * z);
+    c.fillStyle = '#f2c840'; c.strokeStyle = '#3a2a08'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(kx - ks, ky + ks * 0.7); c.lineTo(kx - ks, ky - ks * 0.3); c.lineTo(kx - ks * 0.66, ky - ks * 0.3); c.lineTo(kx - ks * 0.66, ky - ks * 0.7);
+    c.lineTo(kx - ks * 0.33, ky - ks * 0.7); c.lineTo(kx - ks * 0.33, ky - ks * 0.3); c.lineTo(kx + ks * 0.33, ky - ks * 0.3); c.lineTo(kx + ks * 0.33, ky - ks * 0.7);
+    c.lineTo(kx + ks * 0.66, ky - ks * 0.7); c.lineTo(kx + ks * 0.66, ky - ks * 0.3); c.lineTo(kx + ks, ky - ks * 0.3); c.lineTo(kx + ks, ky + ks * 0.7); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#5a3a10'; c.fillRect(kx - ks * 0.18, ky + ks * 0.15, ks * 0.36, ks * 0.55);
+  }
+  // Label sits over the bay below the city so it never covers the outline
+  pin(CBAY.CAP_X + 14, 812, '★', 'HEARTHVALE CAPITAL', '#ffe878', true);
 
   // Player dot (if on overworld, show exact spot; if inside Capital, show at Capital peninsula!)
   const ptx = P.map === 'world' ? P.x / CFG.TILE : CBAY.CAP_X;
@@ -8355,6 +8583,7 @@ function migrateSave(d) {
   } // v1.15: Hearthvale Capital dedicated city zone (preserves gear, gold, quests, fiefs & owned home/storage)
   if (older(v, '1.15.1')) { d.migratedFrom1151 = v; }
   if (older(v, '1.16.0')) { d.migratedFrom116 = v; }
+  if (older(v, '1.16.1')) { d.migratedFrom1161 = v; }
   d.v = CFG.VERSION; return d;
 }
 
@@ -8399,7 +8628,7 @@ function applySave(d, slot) {
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
   if (d.migratedFrom115 && P.map === 'world' && (G.maps.world.solidPx(P.x, P.y) || inTownRel(P.x / CFG.TILE - G.maps.world.cx, P.y / CFG.TILE - G.maps.world.cy, 4) || inCastleRel(P.x / CFG.TILE - G.maps.world.cx, P.y / CFG.TILE - G.maps.world.cy, 4))) { P.map = 'capital'; P.x = (CAP.SQ_X + 0.5) * CFG.TILE; P.y = (CAP.SQ_Y + 6.5) * CFG.TILE; }
-  if (d.migratedFrom116) {
+  if (d.migratedFrom116 || d.migratedFrom1161) {
     // v1.16.0 Crescent Bay save safety: if player loaded on world over water/cliff/falls/impassable, snap to nearest safe walkable tile!
     const w = G.maps.world;
     if (w && P.map === 'world') {
@@ -11463,6 +11692,173 @@ setMapPixel = function (m, x, y) {
     return;
   }
   return _setMapPixelCbay(m, x, y);
+};
+
+// ===== 12j_capital_peninsula_art.js =====
+// ============================================================
+// v1.16.1 — Overworld exterior vista of Hearthvale Capital:
+// tiered rooftops, noble gilded roofs, the Keep & spires, seawalls, grand bridge paving.
+// ============================================================
+function capCityDistrict(m, x, y) {
+  const C = m.capCity; if (!C) return 'low';
+  const cx = Math.floor((C.x0 + C.x1) / 2);
+  const rel = y - C.ny;
+  if (Math.abs(x - cx) <= 7 && rel >= 8 && rel <= 20) return 'keep';
+  if (rel >= 5 && rel <= 12 && Math.abs(x - cx) > 9) return 'noble';
+  if (x < cx - 6 && rel > 14) return 'docks';
+  return rel > 20 ? 'market' : 'low';
+}
+
+const _wGroundTilePen = wGroundTile;
+wGroundTile = function (m, x, y, px, py) {
+  const TS = CFG.TILE, i = m.idx(x, y), t = m.tiles[i], v = m.var[i];
+  if (m.isCrescentBay && t === T.CITY) {
+    const d = capCityDistrict(m, x, y);
+    // Base: shadowed streets between packed rooftops
+    ctx.fillStyle = d === 'keep' ? '#6e6a62' : '#4a3e36'; ctx.fillRect(px, py, TS, TS);
+    const h = hash2(x * 3 + 1, y * 5 + 2, 77);
+    if (d === 'keep') {
+      // Keep courtyard paving: pale flagstones
+      ctx.fillStyle = '#8e887c'; ctx.fillRect(px + 1, py + 1, TS - 2, TS - 2);
+      ctx.strokeStyle = 'rgba(40,36,32,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, TS - 1, TS - 1);
+      if ((x + y) % 2) { ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(px + 2, py + 2, TS - 4, TS - 4); }
+      return;
+    }
+    // Rooftop block (seen from above): ridge line + two slopes
+    const pal = d === 'noble' ? ['#2f6a5a', '#3c8068', '#c9a23a'] : d === 'docks' ? ['#5a5248', '#6a6258', '#8a8070'] : d === 'market' ? ['#a8503a', '#bc6248', '#d4785a'] : ['#6e5a66', '#7e6a74', '#9a5a44'];
+    const base = pal[v % 3 === 0 ? 1 : 0];
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px + 3, py + 5, TS - 4, TS - 6);
+    ctx.fillStyle = base; ctx.fillRect(px + 2, py + 2, TS - 5, TS - 6);
+    ctx.fillStyle = pal[1]; ctx.fillRect(px + 2, py + 2, TS - 5, Math.floor((TS - 6) / 2));
+    // Shingle rows
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let k = 5; k < TS - 4; k += 4) ctx.fillRect(px + 2, py + k, TS - 5, 1);
+    // Ridge
+    ctx.fillStyle = d === 'noble' ? '#e8c44a' : 'rgba(255,240,210,0.35)'; ctx.fillRect(px + 2, py + 2 + Math.floor((TS - 6) / 2) - 1, TS - 5, d === 'noble' ? 2 : 1);
+    // Chimney
+    if (h > 0.55) { ctx.fillStyle = '#5a4a40'; ctx.fillRect(px + TS - 9, py + 3, 4, 6); ctx.fillStyle = '#2a2420'; ctx.fillRect(px + TS - 9, py + 3, 4, 1); }
+    if (d === 'noble' && h > 0.3) { ctx.fillStyle = '#b8302a'; ctx.fillRect(px + 3, py + TS - 6, 3, 3); }
+    return;
+  }
+  if (m.isCrescentBay && t === T.SEAWALL) {
+    ctx.fillStyle = '#6e685c'; ctx.fillRect(px, py, TS, TS);
+    ctx.fillStyle = '#8a8478'; ctx.fillRect(px + 1, py + 1, TS - 2, TS - 2);
+    ctx.strokeStyle = 'rgba(30,28,24,0.45)'; ctx.lineWidth = 1;
+    for (let k = 0; k < TS; k += 8) { ctx.beginPath(); ctx.moveTo(px, py + k + 0.5); ctx.lineTo(px + TS, py + k + 0.5); ctx.stroke(); for (let j = ((k / 8) % 2) * 8; j < TS; j += 16) { ctx.beginPath(); ctx.moveTo(px + j + 0.5, py + k); ctx.lineTo(px + j + 0.5, py + k + 8); ctx.stroke(); } }
+    const isW = tt => tt === T.WATER || tt === T.DEEP || tt === T.DOCK;
+    if (isW(m.tile(x, y + 1))) { ctx.fillStyle = '#aaa498'; ctx.fillRect(px, py + TS - 4, TS, 4); ctx.fillStyle = 'rgba(240,250,255,0.6)'; ctx.fillRect(px, py + TS - 1, TS, 1); }
+    return;
+  }
+  return _wGroundTilePen(m, x, y, px, py);
+};
+
+// Tall exterior vista props: keep, spires, rooftop clusters, bastion towers
+const _drawObjPen = drawObj;
+drawObj = function (it, now) {
+  const o = it.o, TS = CFG.TILE, px = o.x * TS, py = o.y * TS;
+  if (o.type === 'decor' && o.kind === 'cap_keep') {
+    const sp = wSpr('cap_keep_ext', 11 * TS, 16 * TS, 2 * TS, 7 * TS, () => {
+      // Shadow
+      wEl(5 * TS, 8.2 * TS, 4 * TS, 0.6 * TS, 'rgba(0,0,0,0.3)');
+      // Curtain of the inner keep
+      wRO(1.4 * TS, 5.2 * TS, 7.2 * TS, 3 * TS, '#8c867a', '#2c2824');
+      for (let k = 0; k < 12; k++) wR(1.5 * TS + k * 19, 5.0 * TS, 10, 8, '#9a948a');
+      // Main keep block
+      wRO(2.2 * TS, 2.6 * TS, 5.6 * TS, 5.0 * TS, '#a29c90', '#2c2824');
+      wR(2.2 * TS, 2.6 * TS, 0.6 * TS, 5 * TS, 'rgba(255,255,255,0.12)');
+      // Windows
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const wx = 2.8 * TS + c * 38, wy = 3.2 * TS + r * 42; wRO(wx, wy, 12, 22, '#2a3448', '#1a1a1a'); wR(wx + 5, wy, 2, 22, '#c8a040'); }
+      // Corner towers
+      for (const tx of [1.3 * TS, 7.3 * TS]) {
+        wRO(tx, 1.6 * TS, 1.4 * TS, 6.4 * TS, '#96907f', '#2c2824');
+        wPoly([tx - 6, 1.7 * TS, tx + 0.7 * TS, 0.2 * TS, tx + 1.4 * TS + 6, 1.7 * TS], '#3c5a78');
+        wR(tx + 0.7 * TS - 1, -0.2 * TS, 2, 0.5 * TS, '#e8c44a');
+        wPoly([tx + 0.7 * TS, 0, tx + 0.7 * TS + 16, 5, tx + 0.7 * TS, 10], '#b8302a');
+      }
+      // Central great spire
+      wRO(4.2 * TS, 1.2 * TS, 1.6 * TS, 2.2 * TS, '#aaa498', '#2c2824');
+      wPoly([4.0 * TS, 1.3 * TS, 5.0 * TS, -0.6 * TS, 6.0 * TS, 1.3 * TS], '#34506e');
+      wR(5.0 * TS - 1, -0.9 * TS, 2, 0.4 * TS, '#e8c44a');
+      wPoly([5.0 * TS, -0.7 * TS, 5.0 * TS + 18, -0.25 * TS, 5.0 * TS, 0.15 * TS], '#c8a030');
+      // Gate
+      wRO(4.4 * TS, 6.6 * TS, 1.2 * TS, 1.6 * TS, '#3a2a1c', '#1a1208');
+      wPoly([4.4 * TS, 6.7 * TS, 5.0 * TS, 6.3 * TS, 5.6 * TS, 6.7 * TS], '#3a2a1c');
+    });
+    wBlit(sp, px, py); return;
+  }
+  if (o.type === 'decor' && o.kind === 'cap_roof') {
+    const w = o.w, h = o.h, noble = o.style === 'noble';
+    const sp = wSpr('cap_roof_' + o.style + '_' + w + '_' + h + '_' + (o.v || 0), w * TS + 8, (h + 4) * TS, 4, 2 * TS, () => {
+      const W = w * TS, top = 0.6 * TS, bot = (h + 2) * TS - 2;
+      wEl(W / 2 + 6, bot - 2, W / 2, 5, 'rgba(0,0,0,0.32)');
+      // Facade
+      wRO(4, top + (bot - top) * 0.5, W - 4, (bot - top) * 0.5, noble ? '#e8e0cc' : '#b8a488', '#2c2824');
+      for (let k = 0; k < w; k++) { const dx = 4 + k * TS + TS * 0.35; wRO(dx, top + (bot - top) * 0.62, 10, 14, noble ? '#3a4a6a' : '#f0c060', '#2a2018'); }
+      // Roof
+      if (noble) {
+        // Tiered upturned gilded roof
+        wPoly([0, top + (bot - top) * 0.52, W * 0.12, top + (bot - top) * 0.2, W * 0.88, top + (bot - top) * 0.2, W + 4, top + (bot - top) * 0.52, W * 0.94, top + (bot - top) * 0.4, W * 0.06, top + (bot - top) * 0.4], '#2f6a5a');
+        wPoly([W * 0.14, top + (bot - top) * 0.24, W * 0.26, top, W * 0.74, top, W * 0.86, top + (bot - top) * 0.24], '#3c8068');
+        wR(W * 0.26, top, W * 0.48, 3, '#e8c44a'); wR(W * 0.08, top + (bot - top) * 0.4 - 2, W * 0.84, 2, '#c9a23a');
+      } else {
+        const col = o.style === 'slate' ? '#5e6070' : o.style === 'dock' ? '#5a5248' : '#a8503a';
+        wPoly([2, top + (bot - top) * 0.55, W / 2 + 2, top - 4, W + 2, top + (bot - top) * 0.55], col);
+        wPoly([W / 2 + 2, top - 4, W + 2, top + (bot - top) * 0.55, W / 2 + 2, top + (bot - top) * 0.55], wTone(col, -0.18));
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1;
+        for (let k = 1; k < 4; k++) { const yy = top + (bot - top) * 0.55 * k / 4; ctx.beginPath(); ctx.moveTo(W / 2 - W / 2 * k / 4, yy); ctx.lineTo(W / 2 + W / 2 * k / 4, yy); ctx.stroke(); }
+        wR(W - 18, top + 4, 7, 14, '#5a4a40');
+      }
+    });
+    wBlit(sp, px, py); return;
+  }
+  if (o.type === 'decor' && o.kind === 'cap_bastion') {
+    const sp = wSpr('cap_bastion_tall', 4 * TS, 13 * TS, 0.5 * TS, 5 * TS, () => {
+      const W = 3 * TS;
+      wEl(W / 2, 5.6 * TS, W / 2 + 4, 8, 'rgba(0,0,0,0.32)');
+      // Round tower body rising well above the curtain wall
+      wRO(-4, 0.6 * TS, W + 8, 5 * TS, '#8a8478', '#26221e');
+      wR(-2, 0.6 * TS, 10, 5 * TS, 'rgba(255,255,255,0.14)');
+      wR(W - 8, 0.6 * TS, 12, 5 * TS, 'rgba(0,0,0,0.2)');
+      ctx.strokeStyle = 'rgba(30,26,22,0.35)'; ctx.lineWidth = 1;
+      for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.moveTo(-4, 0.6 * TS + k * 26 + 0.5); ctx.lineTo(W + 4, 0.6 * TS + k * 26 + 0.5); ctx.stroke(); }
+      // Machicolated crown + crenellations
+      wRO(-10, 0.35 * TS, W + 20, 10, '#a29c90', '#26221e');
+      for (let k = 0; k < 5; k++) wRO(-10 + k * 24, 0.02 * TS, 14, 12, '#aaa498', '#26221e');
+      // Arrow slits
+      wR(W / 2 - 12, 1.6 * TS, 5, 20, '#1e1a18'); wR(W / 2 + 10, 2.6 * TS, 5, 20, '#1e1a18'); wR(W / 2 - 2, 3.8 * TS, 5, 20, '#1e1a18');
+      // Banner pole & royal banner
+      wR(W / 2 - 1, -1.2 * TS, 3, 1.3 * TS, '#3a2a18');
+      wPoly([W / 2 + 2, -1.15 * TS, W / 2 + 34, -0.95 * TS, W / 2 + 2, -0.7 * TS], '#a8202c');
+      wR(W / 2 + 6, -1.0 * TS, 10, 3, '#e8c44a');
+    });
+    wBlit(sp, px, py); return;
+  }
+  if (o.type === 'decor' && o.kind === 'cap_bridge_banner') {
+    const sp = wSpr('cap_bridge_banner', 40, 90, 6, 70, () => {
+      wEl(6, 72, 7, 3, 'rgba(0,0,0,0.3)');
+      wRO(2, 50, 8, 22, '#8a8478', '#26221e');
+      wR(4, -2, 3, 54, '#3a2a18'); wCir(5.5, -3, 3, '#e8c44a');
+      wPoly([7, 0, 34, 6, 7, 14], '#a8202c'); wR(10, 5, 10, 2, '#e8c44a');
+    });
+    wBlit(sp, px, py); return;
+  }
+  if (o.type === 'decor' && o.kind === 'cap_lighthouse') {
+    const sp = wSpr('cap_lighthouse_ext', 3 * TS, 7 * TS, 0.5 * TS, 5 * TS, () => {
+      const W = 2 * TS;
+      wEl(W / 2, 5.6 * TS, W / 2 + 6, 7, 'rgba(0,0,0,0.3)');
+      // Tapered striped tower
+      for (let k = 0; k < 10; k++) { const yy = 1.0 * TS + k * 15, inset = k * 0.8; wR(4 + inset, yy, W - 8 - inset * 2, 15, k % 2 ? '#b8302a' : '#efe8d8'); }
+      ctx.strokeStyle = '#26221e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(4, 5.7 * TS); ctx.lineTo(11, 1.0 * TS); ctx.lineTo(W - 11, 1.0 * TS); ctx.lineTo(W - 4, 5.7 * TS); ctx.stroke();
+      wRO(0, 5.4 * TS, W, 10, '#7a746a', '#26221e');
+      // Lamp room & roof
+      wRO(8, 0.45 * TS, W - 16, 0.55 * TS, '#ffe28a', '#26221e');
+      wPoly([2, 0.5 * TS, W / 2, -0.2 * TS, W - 2, 0.5 * TS], '#3c4a60');
+      const flick = 0.25 + 0.1 * Math.sin(now * 3);
+      ctx.fillStyle = `rgba(255,230,140,${flick})`; ctx.beginPath(); ctx.moveTo(W - 8, 0.7 * TS); ctx.lineTo(W + 30, 0.3 * TS); ctx.lineTo(W + 30, 1.1 * TS); ctx.closePath(); ctx.fill();
+    });
+    wBlit(sp, px, py); return;
+  }
+  return _drawObjPen(it, now);
 };
 
 // ===== 13_audio.js =====
