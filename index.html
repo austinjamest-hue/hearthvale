@@ -109,7 +109,7 @@ table.help td{padding:4px 8px;border-bottom:1px solid #2a2016;vertical-align:top
 // HEARTHVALE - tunable constants. Change numbers here to rebalance.
 // ============================================================
 const CFG = {
-  VERSION: '1.15.1',
+  VERSION: '1.16.0',
   BACKUP_EVERY_MIN: 10, BACKUP_KEEP: 3,
   // v1.6 housing
   HOME_TAX_RATE: 0.10, TAX_STANDING_ONTIME: 1, TAX_STANDING_LATE: 2, HOME_SELLBACK: 0.6, HOME_STATION_MAX_RANK: 30,
@@ -2661,6 +2661,645 @@ function buildOverworldGatehouse(m) {
   m.pois = m.pois || {}; m.pois.capital = { id: 'capital', name: 'Hearthvale Capital (Grand Gatehouse)', x: cx, y: cy - 5, town: true };
 }
 
+// ===== 04f_crescent_bay.js =====
+// ============================================================
+// v1.16.0 "THE CRESCENT BAY" — World Map Overhaul (Draft B)
+// Sweeping southern Crescent Bay & ocean, Hearthvale Capital on the western
+// river-mouth peninsula, Rimeheart Glacier headwaters feeding the highland
+// Great Inland Lake, plunging waterfalls & Crown River Checkpoint bridge,
+// Western Greyridge rim, Ashen Blightmarsh eastern delta, Sunscar Dunes,
+// Cinderfall Reach, villages, regional pass gatehouses, and 4 Fief Trade Docks.
+// ============================================================
+
+T.FALLS = 38;
+TILE_DEF[T.FALLS] = { solid: 1, color: '#8ad8f8' };
+
+const CBAY = {
+  CAP_X: 342, CAP_Y: 742,     // Hearthvale Capital Peninsula Grand Gatehouse
+  LAKE_X: 480, LAKE_Y: 365,   // Highland Great Inland Lake center
+  LAKE_RX: 102, LAKE_RY: 50,
+  FALLS_X: 478, FALLS_Y0: 416, FALLS_Y1: 474,
+  CHECK_X: 478, CHECK_Y: 492, // Crown River Checkpoint fortified bridge
+  DOCKS: [
+    { id: 'dock_lake_n',  name: 'North Lake Trade Dock',  x: 480, y: 312, dir: 's', desc: 'Highland trade pier on the north shore of Great Inland Lake. Snowmelt barges carry frostpine timber and glacier ore south.' },
+    { id: 'dock_lake_e',  name: 'East Lake Trade Dock',   x: 584, y: 365, dir: 'w', desc: 'Eastern highland cove pier serving caravans between Rimehold, Sunscar Dunes, and the Great Inland Lake.' },
+    { id: 'dock_lake_sw', name: 'Falls Cove Trade Dock',  x: 422, y: 408, dir: 'e', desc: 'Portage dock above the Great Waterfalls where highland fief cargo is unloaded for the road past Crown River Checkpoint.' },
+    { id: 'dock_river_s', name: 'Lower Crown Trade Dock', x: 454, y: 668, dir: 'w', desc: 'Lower Crown River trade pier just upriver from Crescent Bay and Hearthvale Capital.' },
+  ],
+  PASSES: [
+    { id: 'pass_glacier',  name: 'Glacier Pass Gate',         x: 480, y: 222, orient: 'h', text: 'Glacier Pass Gate — North: Rimeheart Glacier (Lv 40–50) · South: Frostpine Taiga & Great Inland Lake.' },
+    { id: 'pass_greyridge',name: 'Greyridge West Pass',       x: 244, y: 422, orient: 'h', text: 'Greyridge West Pass — North: Frostpine Lodge & Taiga · South: Greyridge Highlands & Greenwood.' },
+    { id: 'pass_greenwood',name: 'Greenwood Ridge Pass',      x: 204, y: 548, orient: 'h', text: 'Greenwood Ridge Pass — West: Greyridge Highlands & Duskwood · East: Greenwood & Sunmeadow.' },
+    { id: 'pass_dunes',    name: 'Dunes Highland Pass',       x: 718, y: 448, orient: 'v', text: 'Dunes Highland Pass — West: Great Inland Lake & Greenwood · East: Sunscar Dunes & Cinderfall Reach.' },
+    { id: 'pass_marsh',    name: 'Blightmarsh Causeway Gate', x: 748, y: 636, orient: 'h', text: 'Blightmarsh Causeway Gate — South: Ashen Blightmarsh & Bogwatch Camp · North: Sunscar Dunes.' },
+  ],
+  VILLAGES: [
+    { id: 'harbor_village', name: 'Harbor Village', x: 322, y: 682, text: 'Harbor Village — fishermen, wainwrights, and traders serving the approach to Hearthvale Capital Peninsula.' },
+    { id: 'river_village',  name: 'River Village',  x: 404, y: 580, text: 'River Village — ferrymen and millers on the Crown River road between Sunmeadow and Crown River Checkpoint.' },
+  ],
+};
+
+// Exact Draft B Crescent Bay coastline y(x): tiles with y > cbayCoastY(x) are Crescent Bay / Southern Ocean
+function cbayCoastY(x, S) {
+  const pts = [
+    [0, 588], [70, 646], [135, 728], [195, 804], [242, 814],
+    [275, 760], [312, 772], [342, 782], [376, 774], [406, 738],
+    [434, 734], [500, 738], [585, 724], [670, 730], [760, 718],
+    [845, 686], [918, 636], [978, 594], [1024, 566],
+  ];
+  let base = 740;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    if (x >= x0 && x <= x1) { base = lerp(y0, y1, (x - x0) / (x1 - x0)); break; }
+  }
+  const w = S ? (vnoise(x / 24, 1.3, S + 901) - 0.5) * 14 + (vnoise(x / 9, 4.1, S + 902) - 0.5) * 5 : 0;
+  // Keep Capital peninsula & river mouth crisp
+  const damp = Math.abs(x - CBAY.CAP_X) < 55 || Math.abs(x - 420) < 28 ? 0.25 : 1;
+  return base + w * damp;
+}
+
+// Draft B regional biome lookup on 1024x1024
+function cbayZone(x, y, S) {
+  const nx = (fbm2(x / 36, y / 36, S + 311) - 0.5) * 34;
+  const ny = (fbm2(x / 36, y / 36, S + 317) - 0.5) * 34;
+  const X = x + nx, Y = y + ny;
+
+  // Keep Capital peninsula strictly Sunmeadow
+  if (dist(x, y, CBAY.CAP_X, CBAY.CAP_Y) < 62) return ZONE_IDX.meadow;
+
+  // North: Rimeheart Glacier (Lv 40-50)
+  if (Y < 214) return ZONE_IDX.glacier;
+  // Upper band: Frostpine Taiga (Lv 22-32), dipping around Great Inland Lake
+  if (Y < 372 && X < 815) return ZONE_IDX.taiga;
+  if (Y < 340 && X >= 815) return ZONE_IDX.taiga;
+
+  // Far East coastal volcanic spur: Cinderfall Reach (Lv 42-50)
+  if (X > 856 && Y > 505 && Y < 695) return ZONE_IDX.cinder;
+  // Far East desert: Sunscar Dunes (Lv 30-40)
+  if (X > 712 && Y < 635) return ZONE_IDX.dunes;
+
+  // Southeast delta flats: Ashen Blightmarsh (Lv 20-30)
+  if (X > 596 && Y >= 605) return ZONE_IDX.wastes;
+
+  // Southwest coast: Duskwood (Lv 26-36)
+  if (X < 218 && Y >= 556) return ZONE_IDX.duskwood;
+  // Western rim: Greyridge Highlands (Lv 14-22)
+  if (X < 282 && Y >= 352 && Y < 562) return ZONE_IDX.highlands;
+
+  // Lower river valley: Sunmeadow around Capital & Harbor Village, flanked by Greenwood!
+  if (X >= 238 && X <= 448 && Y >= 596) return ZONE_IDX.meadow;
+  if (Y >= 445) return ZONE_IDX.forest;
+  // Highland bowl rim directly flanking Great Inland Lake
+  return ZONE_IDX.highlands;
+}
+
+// Smooth distance-to-polyline helper for carving rivers
+function distToSeg(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+  if (!l2) return Math.hypot(px - x0, py - y0);
+  const t = clamp(((px - x0) * dx + (py - y0) * dy) / l2, 0, 1);
+  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+}
+
+function carveRiverPoly(m, pts, halfW, tileT, deepT, S) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    const minX = Math.max(2, Math.floor(Math.min(x0, x1) - halfW - 6));
+    const maxX = Math.min(m.w - 3, Math.ceil(Math.max(x0, x1) + halfW + 6));
+    const minY = Math.max(2, Math.floor(Math.min(y0, y1) - halfW - 6));
+    const maxY = Math.min(m.h - 3, Math.ceil(Math.max(y0, y1) + halfW + 6));
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+      const wob = (vnoise(x / 10, y / 10, S + 505) - 0.5) * 2.2;
+      const d = distToSeg(x, y, x0, y0, x1, y1) + wob;
+      if (d <= halfW) {
+        m.set(x, y, deepT && d < halfW * 0.48 ? deepT : tileT);
+      } else if (d <= halfW + 1.8 && m.tile(x, y) !== T.WATER && m.tile(x, y) !== T.DEEP && m.tile(x, y) !== T.FALLS && m.tile(x, y) !== T.CRAG) {
+        if (tileT !== T.FALLS) m.set(x, y, T.SAND);
+      }
+    }
+  }
+}
+
+// Re-anchor every POI_DEFS entry to its Draft B Crescent Bay world coordinate (relative to CBAY.CAP_X, CBAY.CAP_Y)
+const CBAY_POI_POS = {
+  quarry:         [316, 624],
+  herb_cottage:   [376, 654],
+  hunter_lodge:   [258, 624],
+  lumber_camp:    [268, 566],
+  ranger_outpost: [556, 558],
+  den:            [166, 692],
+  crypt:          [598, 536],
+  tusk_lair:      [315, 616],
+  gnarl_lair:     [536, 612],
+  sentinel_lair:  [152, 404],
+  emberdeep:      [142, 456],
+  rot_lair:       [692, 682],
+  hrimgar_lair:   [326, 266],
+  nyxara_lair:    [142, 618],
+  khepra_lair:    [892, 474],
+  vorthrax_lair:  [532, 138],
+  obsidian:       [946, 590],
+  camp_taiga:     [236, 304],
+  camp_glacier:   [740, 178],
+  camp_dusk:      [96,  672],
+  camp_marsh:     [812, 668],
+  camp_dunes:     [846, 442],
+  camp_cinder:    [912, 564],
+};
+for (const [id, [ax, ay]] of Object.entries(CBAY_POI_POS)) {
+  if (POI_DEFS[id]) { POI_DEFS[id].dx = ax - CBAY.CAP_X; POI_DEFS[id].dy = ay - CBAY.CAP_Y; }
+}
+
+// Re-anchor secondary lakes onto valid Crescent Bay land (Great Inland Lake is carved separately!)
+const CBAY_LAKE_POS = {
+  willow_mere:     [515, 655],
+  stillwater_tarn: [232, 592],
+  greywater_pool:  [185, 488],
+  willow_pond:     [368, 704],
+  reedmere:        [285, 650],
+  amberpool:       [225, 515],
+  highwater_tarn:  [628, 490],
+  frostmere:       [648, 286],
+  sunken_fen:      [660, 660],
+  gloomwater:      [125, 650],
+  mirage_oasis:    [810, 485],
+  molten_lake:     [932, 540],
+};
+for (const L of LAKES) {
+  if (CBAY_LAKE_POS[L.id]) {
+    L.dx = CBAY_LAKE_POS[L.id][0] - CBAY.CAP_X;
+    L.dy = CBAY_LAKE_POS[L.id][1] - CBAY.CAP_Y;
+  }
+}
+
+// Build the Crown River Checkpoint (fortified stone bridge & canyon gatehouse below the waterfalls!)
+function buildCrownCheckpoint(m) {
+  const cx = CBAY.CHECK_X, cy = CBAY.CHECK_Y;
+  const fill = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.in(x, y)) m.set(x, y, t); };
+  // Clear approaches on west & east banks + wide stone bridge deck spanning the Crown River canyon!
+  fill(cx - 18, cy - 6, cx + 18, cy + 6, T.COBBLE);
+  // Restore river water cleanly north & south of the bridge deck (y < cy-3 or y > cy+3)
+  for (let y = cy - 10; y <= cy + 10; y++) {
+    if (y >= cy - 3 && y <= cy + 3) continue;
+    for (let x = cx - 5; x <= cx + 5; x++) m.set(x, y, Math.abs(x - cx) <= 2 ? T.DEEP : T.WATER);
+  }
+  // Stone bridge parapets along north & south edges of bridge deck (outside the 5-tile central roadway)
+  for (let x = cx - 7; x <= cx + 7; x++) { m.set(x, cy - 4, T.SWALL); m.set(x, cy + 4, T.SWALL); }
+  // Open walkable north/south spur paths on the west & east banks
+  fill(cx - 14, cy - 10, cx - 10, cy + 10, T.PATH);
+  fill(cx + 10, cy - 10, cx + 14, cy + 10, T.PATH);
+  // Twin fortified stone watchtowers & portcullis archways guarding the bridge!
+  m.addObj({ type: 'turret', x: cx - 9, y: cy - 5, w: 2, h: 2, name: 'Checkpoint West North Tower', decor: true });
+  m.addObj({ type: 'turret', x: cx - 9, y: cy + 4, w: 2, h: 2, name: 'Checkpoint West South Tower', decor: true });
+  m.addObj({ type: 'turret', x: cx + 8, y: cy - 5, w: 2, h: 2, name: 'Checkpoint East North Tower', decor: true });
+  m.addObj({ type: 'turret', x: cx + 8, y: cy + 4, w: 2, h: 2, name: 'Checkpoint East South Tower', decor: true });
+  m.addObj({ type: 'decor', kind: 'checkpoint_arch', x: cx - 5, y: cy - 2, w: 2, h: 5, name: 'Crown River Checkpoint Arch', solid: false });
+  m.addObj({ type: 'decor', kind: 'checkpoint_arch', x: cx + 4, y: cy - 2, w: 2, h: 5, name: 'Crown River Checkpoint Arch', solid: false });
+  // Crown Guardhouse beside the west bridgehead
+  placeBuilding(m, { id: 'crown_checkpoint_hq', name: 'Crown River Checkpoint Guardhouse', x: cx - 16, y: cy - 10, w: 6, h: 4, door: 's', roof: '#465c84', stone: true, services: ['rest'] }, 0, 0);
+  // Road signpost & warm watchtower torches
+  m.addObj({ type: 'sign', x: cx - 11, y: cy + 5, solid: true, name: 'Crown River Checkpoint',
+    text: 'Crown River Checkpoint — Royal Bridge below the Great Waterfalls. North: Great Inland Lake & Highlands · West: River Village & Hearthvale Capital · East: East Greenwood & Sunscar Dunes.' });
+  for (const [lx, ly] of [[cx - 8, cy - 3], [cx - 8, cy + 3], [cx + 8, cy - 3], [cx + 8, cy + 3]]) {
+    m.lights.push({ x: lx * CFG.TILE, y: ly * CFG.TILE, r: 175, torch: true });
+  }
+  m.pois.crown_checkpoint = { id: 'crown_checkpoint', x: cx, y: cy, name: 'Crown River Checkpoint', checkpoint: true };
+}
+
+// Build a playable Fief Trade Dock cove (wooden pier, moored riverboats, crates, lantern & signpost)
+function buildTradeDock(m, d) {
+  const { x, y, dir, id, name, desc } = d;
+  // Clear a cobblestone landing pad on shore
+  for (let yy = y - 4; yy <= y + 4; yy++) for (let xx = x - 4; xx <= x + 4; xx++) {
+    if (!m.in(xx, yy)) continue;
+    const t = m.tile(xx, yy);
+    if (t !== T.WATER && t !== T.DEEP && t !== T.FALLS) m.set(xx, yy, Math.abs(xx - x) <= 2 && Math.abs(yy - y) <= 2 ? T.COBBLE : T.GRASS);
+  }
+  // Extend wooden pier out into the lake/river water
+  const dx = dir === 'e' ? 1 : dir === 'w' ? -1 : 0;
+  const dy = dir === 's' ? 1 : dir === 'n' ? -1 : 0;
+  for (let k = 1; k <= 9; k++) {
+    for (let w = -1; w <= 1; w++) {
+      const px = x + dx * k + (dy ? w : 0), py = y + dy * k + (dx ? w : 0);
+      if (m.in(px, py)) m.set(px, py, T.DOCK);
+    }
+  }
+  // Ensure open water surrounds the pier tip for moored riverboats!
+  const tipX = x + dx * 10, tipY = y + dy * 10;
+  for (let yy = tipY - 3; yy <= tipY + 3; yy++) for (let xx = tipX - 3; xx <= tipX + 3; xx++) {
+    if (m.in(xx, yy) && m.tile(xx, yy) !== T.DOCK) m.set(xx, yy, T.WATER);
+  }
+  m.addObj({ type: 'decor', kind: 'cap_barge', x: tipX - 1, y: tipY - 1, w: 3, h: 2, name: name + ' Trade Barge', solid: false });
+  m.addObj({ type: 'decor', kind: 'cap_crates', x: x - dy * 2, y: y - dx * 2, name: 'Trade Cargo Crates', solid: true });
+  m.addObj({ type: 'sign', x: x + (dy ? 3 : -dx * 2), y: y + (dx ? 3 : -dy * 2), solid: true, name, text: desc });
+  m.lights.push({ x: (x + dx * 2) * CFG.TILE, y: (y + dy * 2) * CFG.TILE, r: 160, torch: true });
+  m.pois[id] = { id, x, y, name, tradeDock: true };
+}
+
+// Build a regional Pass Gatehouse straddling the road between biomes
+function buildPassGate(m, p) {
+  const { x, y, orient, id, name, text } = p;
+  for (let yy = y - 5; yy <= y + 5; yy++) for (let xx = x - 5; xx <= x + 5; xx++) {
+    if (m.in(xx, yy) && m.tile(xx, yy) !== T.WATER && m.tile(xx, yy) !== T.DEEP) m.set(xx, yy, Math.abs(xx - x) <= 2 && Math.abs(yy - y) <= 2 ? T.COBBLE : T.GRASS);
+  }
+  if (orient === 'h') {
+    for (let xx = x - 7; xx <= x + 7; xx++) if (Math.abs(xx - x) > 2) m.set(xx, y, T.SWALL);
+    for (let yy = y - 5; yy <= y + 5; yy++) for (let xx = x - 1; xx <= x + 1; xx++) m.set(xx, yy, T.PATH);
+    m.addObj({ type: 'turret', x: x - 4, y: y - 1, w: 2, h: 2, name: name + ' West Tower', decor: true });
+    m.addObj({ type: 'turret', x: x + 3, y: y - 1, w: 2, h: 2, name: name + ' East Tower', decor: true });
+  } else {
+    for (let yy = y - 7; yy <= y + 7; yy++) if (Math.abs(yy - y) > 2) m.set(x, yy, T.SWALL);
+    for (let xx = x - 5; xx <= x + 5; xx++) for (let yy = y - 1; yy <= y + 1; yy++) m.set(xx, yy, T.PATH);
+    m.addObj({ type: 'turret', x: x - 1, y: y - 4, w: 2, h: 2, name: name + ' North Tower', decor: true });
+    m.addObj({ type: 'turret', x: x - 1, y: y + 3, w: 2, h: 2, name: name + ' South Tower', decor: true });
+  }
+  m.addObj({ type: 'sign', x: x + 2, y: y + 3, solid: true, name, text });
+  m.lights.push({ x: x * CFG.TILE, y: y * CFG.TILE, r: 155, torch: true });
+  m.pois[id] = { id, x, y, name, passGate: true };
+}
+
+// Build a cozy Crescent Bay village (Harbor Village, River Village)
+function buildCbayVillage(m, v) {
+  const { x, y, id, name, text } = v;
+  for (let yy = y - 10; yy <= y + 10; yy++) for (let xx = x - 11; xx <= x + 11; xx++) {
+    if (m.in(xx, yy) && dist(xx, yy, x, y) < 10.5) {
+      const t = m.tile(xx, yy);
+      if (t !== T.WATER && t !== T.DEEP) m.set(xx, yy, dist(xx, yy, x, y) < 4 ? T.COBBLE : T.GRASS);
+    }
+  }
+  for (let d = -10; d <= 10; d++) { m.set(x + d, y, T.PATH); m.set(x, y + d, T.PATH); }
+  placeBuilding(m, { id: id + '_inn', name: name + ' Wayhouse', x: x - 8, y: y - 6, w: 6, h: 4, door: 's', roof: '#9e4c3a', services: ['rest'] }, 0, 0);
+  placeBuilding(m, { id: id + '_h1', name: name + ' Cottage', x: x + 3, y: y - 6, w: 5, h: 4, door: 's', roof: '#5a788c', house: true, services: [] }, 0, 0);
+  placeBuilding(m, { id: id + '_h2', name: name + ' Cottage', x: x - 7, y: y + 3, w: 5, h: 4, door: 'n', roof: '#7c6442', house: true, services: [] }, 0, 0);
+  m.addObj({ type: 'sign', x: x + 2, y: y + 2, solid: true, name, text });
+  m.lights.push({ x: x * CFG.TILE, y: y * CFG.TILE, r: 165, torch: true });
+  m.pois[id] = { id, x, y, name, village: true };
+}
+
+// Override zoneLevelAt so Crescent Bay monster & region levels follow Draft B smoothly (Lv 1-8 Sunmeadow up to Lv 40-50 Glacier & Cinderfall!)
+const _origZoneLevelAt = typeof zoneLevelAt === 'function' ? zoneLevelAt : null;
+zoneLevelAt = function (m, tx, ty) {
+  if (!m || m.id !== 'world' || !m.isCrescentBay) return _origZoneLevelAt ? _origZoneLevelAt(m, tx, ty) : 1;
+  const x = clamp(tx | 0, 0, m.w - 1), y = clamp(ty | 0, 0, m.h - 1);
+  const z = ZONES[m.zone[m.idx(x, y)]];
+  const dCap = Math.hypot(tx - CBAY.CAP_X, ty - CBAY.CAP_Y);
+  if (dCap < 28) return 1;
+  const lv = z && z.lv ? z.lv : [1, 8];
+  const lo = lv[0] || 1, hi = lv[1] || 8;
+  const frac = clamp((dCap - 28) / 560, 0, 1);
+  return clamp(lo + (hi - lo) * frac, 1, CFG.MAX_LEVEL);
+};
+
+// Override genOverworld to generate the complete Draft B "Crescent Bay" continent!
+genOverworld = function () {
+  const W = CFG.WORLD_W, H = CFG.WORLD_H, S = CFG.SEED, m = new GameMap('world', W, H);
+  const cx = CBAY.CAP_X, cy = CBAY.CAP_Y;
+  m.cx = cx; m.cy = cy; m.name = 'The Crescent Bay'; m.isCrescentBay = true;
+  m.town = { x: cx, y: cy }; m.spawn = { x: cx, y: cy + 3 }; m.plots = [];
+
+  // Precompute coastline y for every x (fast O(W) lookup!)
+  const coastY = new Float32Array(W);
+  for (let x = 0; x < W; x++) coastY[x] = cbayCoastY(x, S);
+
+  // ---- 1. Base Continent, Crescent Bay Southern Ocean, Mountain Rims & Draft B Biomes ----
+  const cragZ = ZONE_IDX.highlands;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = m.idx(x, y);
+      m.var[i] = (hash2(x, y, S + 1) * 255) | 0;
+      const cyLine = coastY[x];
+      // Southern Ocean & Crescent Bay
+      if (y > cyLine) {
+        m.zone[i] = x < 220 ? ZONE_IDX.duskwood : x > 610 ? ZONE_IDX.wastes : ZONE_IDX.meadow;
+        m.tiles[i] = (y - cyLine) > 16 ? T.DEEP : T.WATER;
+        continue;
+      }
+      // Outer world mountain borders (North Glacier wall, West Greyridge rim, East border)
+      const rimNoise = (vnoise(x / 10, y / 10, S + 44) - 0.5) * 14;
+      if (y < 18 + rimNoise * 0.5 || x < 20 + rimNoise * 0.5 || x > W - 20 + rimNoise * 0.5) {
+        m.zone[i] = y < 210 ? ZONE_IDX.glacier : x > 750 ? ZONE_IDX.dunes : cragZ;
+        m.tiles[i] = T.CRAG;
+        continue;
+      }
+      // Biome zone (2x2 block lookup out in wilds for fast generation)
+      const z = (x & 1 || y & 1) && x > 0 && y > 0 && y < cyLine - 4
+        ? m.zone[m.idx(x & ~1, y & ~1)]
+        : cbayZone(x, y, S);
+      m.zone[i] = z;
+      frontierTile(m, i, x, y, ZONES[z].id, S);
+      // Clean sandy shoreline edge along Crescent Bay
+      if (cyLine - y < 3.5 && m.tiles[i] !== T.CRAG) m.tiles[i] = T.SAND;
+    }
+  }
+
+  // ---- 2. Highland Mountain Bowl & Rim Ridges (with wide walkable mountain passes!) ----
+  const addCragCluster = (rx, ry, radX, radY) => {
+    for (let y = Math.max(12, Math.floor(ry - radY - 4)); y <= Math.min(H - 12, Math.ceil(ry + radY + 4)); y++) {
+      for (let x = Math.max(12, Math.floor(rx - radX - 4)); x <= Math.min(W - 12, Math.ceil(rx + radX + 4)); x++) {
+        if (y > coastY[x] - 6) continue;
+        const e = ((x - rx) / radX) ** 2 + ((y - ry) / radY) ** 2 + (vnoise(x / 8, y / 8, S + 701) - 0.5) * 0.35;
+        if (e < 1) m.set(x, y, T.CRAG);
+      }
+    }
+  };
+  // Highland bowl mountains ringing Great Inland Lake (leaving wide passes at North, East, West & South!)
+  addCragCluster(345, 345, 24, 18);
+  addCragCluster(358, 412, 22, 16);
+  addCragCluster(616, 338, 24, 18);
+  addCragCluster(610, 412, 24, 18);
+  addCragCluster(412, 305, 20, 14);
+  addCragCluster(552, 305, 20, 14);
+  // Canyon cliffs flanking the Great Waterfalls (x=456 & x=500, y=424..468)
+  addCragCluster(454, 448, 12, 22);
+  addCragCluster(502, 448, 12, 22);
+  // Western Greyridge mountain spine clusters (with passes at y=422 and y=548)
+  addCragCluster(86, 380, 26, 20);
+  addCragCluster(74, 465, 22, 22);
+  addCragCluster(195, 392, 18, 15);
+  addCragCluster(135, 522, 20, 15);
+  // Eastern highland ridge separating Greenwood/Taiga from Sunscar Dunes (pass at y=448)
+  addCragCluster(686, 392, 18, 18);
+  addCragCluster(692, 512, 18, 20);
+
+  // ---- 3. Great Inland Lake, Glacial Headwaters, Tributaries, Waterfalls & Crown River ----
+  // Carve the wide scenic Great Inland Lake in the highland bowl
+  for (let y = CBAY.LAKE_Y - CBAY.LAKE_RY - 10; y <= CBAY.LAKE_Y + CBAY.LAKE_RY + 10; y++) {
+    for (let x = CBAY.LAKE_X - CBAY.LAKE_RX - 10; x <= CBAY.LAKE_X + CBAY.LAKE_RX + 10; x++) {
+      const e = ((x - CBAY.LAKE_X) / CBAY.LAKE_RX) ** 2 + ((y - CBAY.LAKE_Y) / CBAY.LAKE_RY) ** 2
+              + (vnoise(x / 16, y / 16, S + 808) - 0.5) * 0.16;
+      if (e < 0.62) m.set(x, y, T.DEEP);
+      else if (e < 1.0) m.set(x, y, T.WATER);
+      else if (e < 1.14 && m.tile(x, y) !== T.CRAG) m.set(x, y, T.SAND);
+    }
+  }
+  // West & East Glacial Headwater Streams feeding into Great Inland Lake
+  carveRiverPoly(m, [[362, 65], [388, 165], [418, 255], [442, 326]], 4.5, T.WATER, T.DEEP, S);
+  carveRiverPoly(m, [[628, 60], [595, 165], [562, 255], [528, 326]], 4.5, T.WATER, T.DEEP, S);
+  // Western Greyridge Tributary River flowing ENE into Great Inland Lake
+  carveRiverPoly(m, [[110, 492], [190, 466], [285, 434], [386, 386]], 4.2, T.WATER, T.DEEP, S);
+  // Dramatic Waterfalls & Rapids plunging south out of Great Inland Lake (y=414..474)!
+  carveRiverPoly(m, [[478, 412], [476, 448], [478, 481]], 6.2, T.FALLS, null, S);
+  // Main Crown River flowing from Crown River Checkpoint down to Crescent Bay right beside Hearthvale Capital!
+  carveRiverPoly(m, [
+    [478, 474], [478, 502], [468, 545], [454, 590], [444, 636], [428, 686], [418, 742],
+  ], 6.5, T.WATER, T.DEEP, S);
+  // Ashen Blightmarsh eastern delta channels into Crescent Bay
+  carveRiverPoly(m, [[678, 646], [732, 682], [790, 722]], 3.6, T.WATER, null, S);
+  carveRiverPoly(m, [[735, 640], [786, 672], [835, 704]], 3.2, T.WATER, null, S);
+
+  // Secondary named wild lakes (all positioned on valid land in their Draft B biomes!)
+  for (const L of LAKES) if (!L.town) drawLakeKind(m, L, cx + L.dx, cy + L.dy, S);
+
+  // ---- 4. Walkable Connected Road Network (auto-builds stone bridges across rivers & clears crags!) ----
+  const road = (x0, y0, x1, y1, wdt = 1) => {
+    const n = Math.max(1, Math.ceil(dist(x0, y0, x1, y1)));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, amp = Math.min(10, n / 18), env = Math.sin(t * Math.PI);
+      const jx = (vnoise(k / 14, x0 * 0.05, S + 31) - 0.5) * amp * env;
+      const jy = (vnoise(k / 14, y0 * 0.05 + 7, S + 37) - 0.5) * amp * env;
+      const px = Math.round(lerp(x0, x1, t) + jx), py = Math.round(lerp(y0, y1, t) + jy);
+      for (let a = -wdt; a <= wdt; a++) for (let b = -wdt; b <= wdt; b++) {
+        const xx = px + a, yy = py + b;
+        if (!m.in(xx, yy)) continue;
+        // Never pave over the open Crescent Bay ocean far offshore, but DO bridge rivers!
+        const tt = m.tile(xx, yy);
+        if (tt === T.WATER || tt === T.DEEP || tt === T.FALLS) {
+          m.set(xx, yy, T.BRIDGE);
+        } else if (tt !== T.PALISADE && tt !== T.SWALL) {
+          m.set(xx, yy, Math.abs(a) + Math.abs(b) < 2 ? T.PATH : (tt === T.TREE || tt === T.ROCK || tt === T.CRAG ? T.GRASS : tt));
+        }
+      }
+    }
+  };
+
+  // Master trunk highways matching Draft B's road network!
+  const TRUNK = [
+    // Capital Peninsula -> Harbor Village -> River Village -> Crown River Checkpoint
+    [[342, 742], [322, 682]],
+    [[322, 682], [404, 580]],
+    [[404, 580], [444, 540]],
+    [[444, 540], [468, 492]], // west approach to Crown River Checkpoint
+    // Crown River Checkpoint -> around west of Falls -> Falls Cove Trade Dock -> North Lake Trade Dock -> Glacier Pass
+    [[466, 492], [422, 456]],
+    [[422, 456], [422, 408]], // Falls Cove Trade Dock
+    [[422, 408], [372, 355]],
+    [[372, 355], [480, 312]], // North Lake Trade Dock
+    [[480, 312], [480, 222]], // Glacier Pass Gate
+    [[480, 222], [532, 138]], // Rimeheart Spire
+    // North Lake Trade Dock -> East Lake Trade Dock -> Rimehold Outpost & Dunes Pass
+    [[480, 312], [584, 365]], // East Lake Trade Dock
+    [[584, 365], [740, 178]], // Rimehold Outpost (Glacier)
+    [[584, 365], [718, 448]], // Dunes Highland Pass
+    [[718, 448], [846, 442]], // Oasis Caravanserai
+    [[846, 442], [912, 564]], // Ashfall Bastion (Cinderfall)
+    [[912, 564], [946, 590]], // Obsidian Deep
+    // West from North Lake Trade Dock -> Frostpine Lodge -> Greyridge West Pass -> Greenwood Ridge Pass -> Duskwatch Camp
+    [[480, 312], [236, 304]], // Frostpine Lodge
+    [[236, 304], [244, 422]], // Greyridge West Pass
+    [[244, 422], [204, 548]], // Greenwood Ridge Pass
+    [[204, 548], [322, 682]], // back to Harbor Village
+    [[204, 548], [142, 618]], // Duskwood
+    [[142, 618], [96,  672]], // Duskwatch Camp
+    [[96,  672], [166, 692]], // Smugglers' Den
+    [[166, 692], [322, 682]], // southern coastal road to Harbor Village
+    // East from Crown River Checkpoint -> East Greenwood -> Lower Crown Trade Dock -> Blightmarsh Causeway -> Bogwatch Camp
+    [[490, 492], [556, 558]], // Ranger Outpost
+    [[556, 558], [598, 536]], // Hollow Crypt
+    [[556, 558], [454, 668]], // Lower Crown Trade Dock
+    [[454, 668], [404, 580]], // Southern Crown River bridge link
+    [[556, 558], [748, 636]], // Blightmarsh Causeway Gate
+    [[748, 636], [718, 448]], // north to Dunes Highland Pass
+    [[748, 636], [812, 668]], // Bogwatch Camp
+    [[812, 668], [912, 564]], // coastal causeway to Cinderfall Reach
+  ];
+  for (const [[x0, y0], [x1, y1]] of TRUNK) road(x0, y0, x1, y1, 1);
+
+  // Connect every remaining POI_DEFS entry to the nearest trunk waypoint so ZERO POIs are ever stranded!
+  const nodes = TRUNK.flat();
+  for (const [id, p] of Object.entries(POI_DEFS)) {
+    if (p.inTown) continue;
+    const px = cx + p.dx, py = cy + p.dy;
+    let best = nodes[0], bd = Infinity;
+    for (const [nx, ny] of nodes) { const d = dist(px, py, nx, ny); if (d < bd) { bd = d; best = [nx, ny]; } }
+    if (bd > 8) road(best[0], best[1], px, py, 1);
+  }
+
+  // ---- 5. Build Landmarks: Capital Peninsula Gatehouse, Crown Checkpoint, Trade Docks, Villages & Pass Gates ----
+  m.pois = {};
+  if (typeof buildOverworldGatehouse === 'function') buildOverworldGatehouse(m);
+  // Keep southern tip of Capital Peninsula scenic overlooking Crescent Bay!
+  m.pois.capital = { id: 'capital', x: cx, y: cy - 5, name: 'Hearthvale Capital (Grand Gatehouse)', town: true };
+  m.pois.great_lake = { id: 'great_lake', x: CBAY.LAKE_X, y: 314, name: 'Great Inland Lake', lake: true };
+  m.pois.waterfalls = { id: 'waterfalls', x: 438, y: 448, name: 'Great Waterfalls', lake: true };
+
+  buildCrownCheckpoint(m);
+  for (const d of CBAY.DOCKS) buildTradeDock(m, d);
+  for (const p of CBAY.PASSES) buildPassGate(m, p);
+  for (const v of CBAY.VILLAGES) buildCbayVillage(m, v);
+
+  // ---- 6. Place All Classic & Frontier POIs (Camps, Dungeons, Trainers, Boss Lairs, Trade Landmarks) ----
+  for (const [id, p] of Object.entries(POI_DEFS)) {
+    if (p.inTown) continue;
+    const px = cx + p.dx, py = cy + p.dy;
+    for (let y = py - 6; y <= py + 6; y++) for (let x = px - 7; x <= px + 7; x++) {
+      if (m.in(x, y) && dist(x, y, px, py) < 6.5) {
+        const t = m.tile(x, y);
+        if (t !== T.PATH && t !== T.DOCK && t !== T.BRIDGE && t !== T.WATER && t !== T.DEEP) m.set(x, y, T.GRASS);
+      }
+    }
+    m.pois[id] = { id, x: px, y: py, name: p.name, lair: p.lair, dungeon: p.dungeon, town: !!p.inTown };
+    if (p.lair) {
+      const fr = !!FRONTIER_POIS[id];
+      if (fr) buildFrontierLair(m, p, px, py); else buildLair(m, id, p, px, py);
+      const R = fr ? lairRadius(p) : 10; m.pois[id].lairR = R;
+      m.addObj({ type: 'sign', x: px + 2, y: py + R - 2, solid: true, name: 'Weathered Sign', text: p.sign });
+      continue;
+    }
+    if (p.camp) { buildCamp(m, id, p, px, py); m.pois[id].camp = true; continue; }
+    if (p.dungeon && p.dungeon !== 'crypt') {
+      for (let y = py - 1; y <= py + 1; y++) for (let x = px - 2; x <= px + 2; x++) m.set(x, y, T.ROCK);
+      m.set(px, py + 1, T.PATH); m.set(px, py + 2, T.PATH);
+      m.addObj({ type: 'portal', x: px, y: py, to: p.dungeon, name: p.name + ' (entrance)', solid: true, desc: p.desc });
+      m.addObj({ type: 'sign', x: px + 2, y: py + 2, solid: true, name: 'Chalked Warning', text: p.sign });
+      continue;
+    }
+    if (p.dungeon) {
+      for (let y = py - 1; y <= py + 1; y++) for (let x = px - 2; x <= px + 2; x++) m.set(x, y, T.ROCK);
+      m.set(px, py + 1, T.PATH);
+      m.addObj({ type: 'portal', x: px, y: py, to: 'crypt', name: 'Hollow Crypt (entrance)', solid: true, desc: 'Recommended level 12+. Dark stairs lead down.' });
+      m.addObj({ type: 'sign', x: px + 2, y: py + 2, solid: true, name: 'Scratched Warning', text: 'Scratched into the stone: "Turn back. Holy water and torch-oil burn the bone-men."' });
+      continue;
+    }
+    if (p.job) {
+      if (id === 'quarry') for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.addObj(makeNode('ore', 0, Math.round(px + Math.cos(a) * 4.5), Math.round(py + 2 + Math.sin(a) * 3))); }
+      if (id === 'lumber_camp') for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.addObj(makeNode('tree', 0, Math.round(px + Math.cos(a) * 5), Math.round(py + 2 + Math.sin(a) * 4))); }
+      if (id === 'herb_cottage') for (let k = 0; k < 5; k++) m.addObj(makeNode('herb', 0, px - 4 + k * 2, py + 3));
+      if (!m.objAt(px, py - 2)) m.addObj({ type: 'sign', x: px, y: py - 2, solid: true, name: p.name, text: `${p.name}. The ${JOBS[p.job].name} trade is taught inside the ${hallNameForTrade(p.job)} in Hearthvale Capital.` });
+      continue;
+    }
+    const [hw, hh] = HUT_SIZE[p.hut];
+    const b = { id, name: p.name, x: px - (hw >> 1), y: py - hh, w: hw, h: hh, door: 's', roof: p.hut === 'tower' ? '#4a3a8a' : '#7a5a3a', services: [p.job ? 'job:' + p.job : 'class:' + p.cls], tower: p.hut === 'tower', poi: id };
+    placeBuilding(m, b, 0, 0);
+    m.lights.push({ x: (b.doorX + 0.5) * CFG.TILE, y: (b.doorY + 1.5) * CFG.TILE, r: 140 });
+  }
+  for (const L of LAKES) if (!L.town) m.pois[L.id] = { id: L.id, x: cx + L.dx, y: cy + L.dy, name: L.name, lake: true, lava: !!L.lava };
+
+  // ---- 7. Resource Nodes, Fishing Spots, Marsh Caches, Regional Variants & Fief Plots ----
+  const nearMask = new Uint8Array(W * H);
+  for (const p of Object.values(m.pois)) {
+    for (let y = Math.max(0, p.y - 6); y <= Math.min(H - 1, p.y + 6); y++)
+      for (let x = Math.max(0, p.x - 6); x <= Math.min(W - 1, p.x + 6); x++) nearMask[y * W + x] = 1;
+  }
+  const occupied = (x, y) => m.solidAt(x, y) || m.objAt(x, y) || m.tile(x, y) === T.PATH || m.tile(x, y) === T.DOCK || m.tile(x, y) === T.BRIDGE || m.tile(x, y) === T.COBBLE;
+  for (let y = 20; y < H - 20; y++) for (let x = 20; x < W - 20; x++) {
+    if (y > coastY[x] - 4) continue;
+    const z = ZONES[m.zone[m.idx(x, y)]]; if (!z.nodes || occupied(x, y) || nearMask[y * W + x]) continue;
+    const r = hash2(x, y, S + 77); let acc = 0;
+    for (const kind of ['ore', 'tree', 'herb']) {
+      acc += z.density[kind];
+      if (r < acc) { m.addObj(makeNode(kind, z.nodes[kind][Math.floor(hash2(x, y, S + 78) * z.nodes[kind].length)], x, y)); break; }
+    }
+  }
+  // Fishing spots strictly on T.WATER tiles adjacent to walkable shore/piers
+  for (let y = 20; y < H - 20; y++) for (let x = 20; x < W - 20; x++) {
+    if (m.tile(x, y) !== T.WATER || m.objAt(x, y)) continue;
+    const z = ZONES[m.zone[m.idx(x, y)]]; if (!z.nodes) continue;
+    let land = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!TILE_DEF[m.tile(x + a, y + b)].solid) land = true;
+    if (land && hash2(x, y, S + 91) < 0.05) m.addObj(makeNode('fish', z.nodes.fish[Math.floor(hash2(x, y, S + 92) * z.nodes.fish.length)], x, y));
+  }
+  populateMarsh(m);
+  assignNodeVariants(m);
+  placeFiefs(m);
+  // Guarantee Crown River Checkpoint guards on world NPCs list (ambient guards standing watch on the bridge)
+  m.checkpointGuards = [
+    { x: CBAY.CHECK_X - 7, y: CBAY.CHECK_Y - 2, name: 'Crown Bridge Guard' },
+    { x: CBAY.CHECK_X - 7, y: CBAY.CHECK_Y + 2, name: 'Crown Bridge Guard' },
+    { x: CBAY.CHECK_X + 7, y: CBAY.CHECK_Y - 2, name: 'Crown Bridge Guard' },
+    { x: CBAY.CHECK_X + 7, y: CBAY.CHECK_Y + 2, name: 'Crown Bridge Guard' },
+  ];
+  return m;
+};
+
+// Update placeFiefs search bounds so it searches the entire 1024x1024 Crescent Bay continent (not just centered on 512,512!)
+const _origPlaceFiefs = placeFiefs;
+placeFiefs = function (m) {
+  if (!m.isCrescentBay) return _origPlaceFiefs(m);
+  const S = CFG.SEED, fiefs = [], want = 20, step = 14;
+  const pois = Object.values(m.pois);
+  const bad = t => t === T.WATER || t === T.DEEP || t === T.FALLS || t === T.LAVA || t === T.CRAG || t === T.PATH || t === T.DOCK || t === T.BRIDGE || t === T.MUD || t === T.SWALL;
+  const cands = [];
+  for (let y = 40; y < m.h - 140; y += step) for (let x = 40; x < m.w - 40; x += step) {
+    const L = zoneLevelAt(m, x, y); if (L < 20 || L > 50) continue;
+    if (m.zone[m.idx(x, y)] < ZONE_IDX.wastes) continue;
+    // Skip any isolated peninsulas/islands far south of coastline
+    if (y > cbayCoastY(x, S) - 24) continue;
+    if (pois.some(p => Math.abs(p.x - x) < 32 && Math.abs(p.y - y) < 32)) continue;
+    for (const sz of FIEF_SIZES) {
+      const x0 = x - (sz.w >> 1), y0 = y - (sz.h >> 1); let blocked = 0, solid = 0, cnt = 0;
+      for (let yy = y0; yy < y0 + sz.h; yy += 2) for (let xx = x0; xx < x0 + sz.w; xx += 2) { cnt++; const t = m.tile(xx, yy); if (bad(t)) blocked++; else if (TILE_DEF[t].solid) solid++; }
+      if (blocked > 0 || solid / cnt > 0.35) continue;
+      let water = 0, wood = 0, stone = 0;
+      for (let yy = y0 - 12; yy < y0 + sz.h + 12; yy += 3) for (let xx = x0 - 12; xx < x0 + sz.w + 12; xx += 3) { const t = m.tile(xx, yy); if (t === T.WATER || t === T.DEEP) water++; else if (t === T.TREE) wood++; else if (t === T.ROCK) stone++; }
+      const score = (1 - solid / cnt) * 4 + Math.min(water, 12) * 0.4 + Math.min(wood, 30) * 0.08 + Math.min(stone, 20) * 0.1 + (sz.id === 'L' ? 1.2 : sz.id === 'M' ? 0.6 : 0) + hash2(x, y, S + 611) * 0.5;
+      cands.push({ x, y, sz, score, water, wood, stone, L });
+    }
+  }
+  cands.sort((a, b) => b.score - a.score);
+  const sizeCount = { L: 0, M: 0, S: 0 }, sizeCap = { L: 5, M: 9, S: 6 }, perZone = {};
+  // Seed at least 2 plots per outer biome first (including glacier & cinder for Tier 5 gathering!), then fill to 20
+  const round1 = [];
+  for (let slot = 0; slot < 3; slot++) {
+    for (const zwant of ['wastes', 'taiga', 'duskwood', 'dunes', 'glacier', 'cinder']) {
+      for (const c of cands) if (ZONES[m.zone[m.idx(c.x, c.y)]].id === zwant) { round1.push(c); break; }
+    }
+  }
+  const byZ = {}; for (const c of cands) { const zk = ZONES[m.zone[m.idx(c.x, c.y)]].id; (byZ[zk] = byZ[zk] || []).push(c); }
+  const interleaved = [];
+  for (let k = 0; k < 12; k++) for (const zk of ['wastes', 'taiga', 'duskwood', 'dunes', 'glacier', 'cinder']) if (byZ[zk] && byZ[zk][k]) interleaved.push(byZ[zk][k]);
+  for (const c of interleaved.concat(cands)) {
+    if (fiefs.length >= want) break;
+    if (sizeCount[c.sz.id] >= sizeCap[c.sz.id]) continue;
+    if (fiefs.some(f => dist(f.cx, f.cy, c.x, c.y) < 42)) continue;
+    const zk = ZONES[m.zone[m.idx(c.x, c.y)]].id;
+    if ((perZone[zk] || 0) >= 4) continue;
+    perZone[zk] = (perZone[zk] || 0) + 1;
+    sizeCount[c.sz.id]++;
+    const k = fiefs.length; let nm;
+    for (let t = 0; t < 40; t++) { nm = FIEF_NAMES_A[Math.floor(hash2(c.x, c.y + t, S + 620) * FIEF_NAMES_A.length)] + FIEF_NAMES_B[Math.floor(hash2(c.x + t, c.y, S + 621) * FIEF_NAMES_B.length)]; if (!fiefs.some(f => f.name === nm)) break; }
+    const w = c.sz.w, h = c.sz.h, x0 = c.x - (w >> 1), y0 = c.y - (h >> 1);
+    fiefs.push({ id: 'fief_' + (k + 1), name: nm, cx: c.x, cy: c.y, x0, y0, w, h, size: c.sz.id, sizeName: c.sz.name, level: Math.round(c.L), zone: zk, water: c.water >= 15, wood: c.wood >= 35, stone: c.stone >= 20, res: [c.water, c.wood, c.stone] });
+  }
+  for (const f of fiefs) {
+    for (let y = f.y0; y < f.y0 + f.h; y++) for (let x = f.x0; x < f.x0 + f.w; x++) {
+      if (TILE_DEF[m.tile(x, y)].solid) m.set(x, y, T.GRASS);
+      const o = m.objAt(x, y);
+      if (o) { m.objects.splice(m.objects.indexOf(o), 1); m.objGrid.delete(m.idx(x, y)); m.objSolid[m.idx(x, y)] = 0; }
+    }
+    for (const [x, y] of [[f.x0, f.y0], [f.x0 + f.w - 1, f.y0], [f.x0, f.y0 + f.h - 1], [f.x0 + f.w - 1, f.y0 + f.h - 1]]) m.addObj({ type: 'decor', kind: 'fiefstake', fief: f.id, x, y, name: f.name + ' (boundary stake)', solid: true });
+    const px = f.cx, py = f.y0 + f.h; if (m.solidAt(px, py)) m.set(px, py, T.GRASS);
+    m.addObj({ type: 'decor', kind: 'fiefpost', fief: f.id, x: px, y: py, name: f.name + ' (fief plot)', solid: true });
+    m.pois[f.id] = { id: f.id, x: f.cx, y: f.cy, name: f.name, fief: true };
+  }
+  // Carve a short trail from each fief's surveyor post to the nearest trunk waypoint if blocked
+  const anchors = [[342,742],[322,682],[404,580],[468,492],[422,408],[480,312],[480,222],[584,365],[740,178],[718,448],[846,442],[912,564],[236,304],[244,422],[204,548],[96,672],[556,558],[748,636],[812,668]];
+  for (const f of fiefs) {
+    let best = anchors[0], bd = Infinity;
+    for (const a of anchors) { const d = dist(f.cx, f.y0 + f.h + 1, a[0], a[1]); if (d < bd) { bd = d; best = a; } }
+    const n = Math.max(1, Math.ceil(bd));
+    for (let k = 0; k <= n; k++) {
+      const x = Math.round(lerp(f.cx, best[0], k / n)), y = Math.round(lerp(f.y0 + f.h + 1, best[1], k / n));
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (!m.in(xx, yy)) continue;
+        const tt = m.tile(xx, yy);
+        if (tt === T.WATER || tt === T.DEEP || tt === T.FALLS) m.set(xx, yy, T.BRIDGE);
+        else if (tt === T.CRAG || tt === T.TREE || tt === T.ROCK) m.set(xx, yy, T.GRASS);
+      }
+    }
+  }
+  m.fiefs = fiefs;
+};
+
 // ===== 05_player.js =====
 // ---------- player ----------
 function xpToNext(l) { return Math.round(CFG.XP_BASE * Math.pow(l, CFG.XP_EXP)); }
@@ -3144,8 +3783,10 @@ function spawnTick(m) {
   if (night && P.map === 'world' && P.level >= 4) { G.raidT = (G.raidT || 60) - 1; if (G.raidT <= 0) { G.raidT = randf(90, 160); if (chance(0.45)) startRaid(m); } }
 }
 function startRaid(m) {
-  const g = pick([[0, -1], [0, 1], [1, 0], [-1, 0]]); if (g[1] === -1 && m.castle) return startCastleRaid(m); const B = CFG.TOWN_BOX;
-  const gx = m.town.x + (g[0] > 0 ? B.x1 + 16 : g[0] < 0 ? B.x0 - 16 : 0), gy = m.town.y + (g[1] > 0 ? B.y1 + 16 : g[1] < 0 ? B.y0 - 16 : 0); const tbl = ['goblin', 'shade', 'wolf', 'skeleton', 'bandit'];
+  const g = m.isCrescentBay ? pick([[0, -1], [-1, 0]]) : pick([[0, -1], [0, 1], [1, 0], [-1, 0]]);
+  if (g[1] === -1 && m.castle) return startCastleRaid(m); const B = CFG.TOWN_BOX;
+  let gx = m.town.x + (g[0] > 0 ? B.x1 + 16 : g[0] < 0 ? B.x0 - 16 : 0), gy = m.town.y + (g[1] > 0 ? B.y1 + 16 : g[1] < 0 ? B.y0 - 16 : 0);
+  if (m.solidAt(gx, gy)) { gx = m.town.x; gy = m.town.y - 24; } const tbl = ['goblin', 'shade', 'wolf', 'skeleton', 'bandit'];
   const n = randi(2, 4); const key = pick(tbl);
   for (let k = 0; k < n; k++) { const mo = makeMonster(key, 2 + G.player.level * 0.5, (gx + 0.5) * CFG.TILE + randf(-40, 40), (gy + 0.5) * CFG.TILE + randf(-40, 40), { raid: true }); mo.state = 'raid'; if (!m.solidPx(mo.x, mo.y)) m.monsters.push(mo); }
   log(`Raiders approach Hearthvale from the ${['north', 'south', 'east', 'west'][[[0, -1], [0, 1], [1, 0], [-1, 0]].findIndex(v => v[0] === g[0] && v[1] === g[1])]}! The guards sound the bell.`, 'warn'); sfx('bell');
@@ -7433,6 +8074,219 @@ UI.map = function (forceMode) {
   }
 };
 
+// ===== 09p_crescent_ui.js =====
+// ============================================================
+// v1.16.0 "THE CRESCENT BAY" WORLD MAP UI
+// Full Crescent Bay atlas view with crisp biome/region labels, Capital star,
+// Crown River Checkpoint icon, Trade Dock anchors, Pass Gates, smooth 1x-3x
+// zoom (mouse wheel + +/-/1x buttons) & click-and-drag panning!
+// ============================================================
+
+UI._wMapZoom = 1;
+UI._wMapPanX = 0;
+UI._wMapPanY = 0;
+
+function worldMapTransform(cvs, m) {
+  const W = cvs.width, H = cvs.height;
+  const baseSc = Math.min(W / m.w, H / m.h);
+  const z = Math.max(1, Math.min(3, UI._wMapZoom || 1));
+  const sc = baseSc * z;
+  const maxPanX = Math.max(0, (m.w * sc - W) / 2);
+  const maxPanY = Math.max(0, (m.h * sc - H) / 2);
+  UI._wMapPanX = Math.max(-maxPanX, Math.min(maxPanX, UI._wMapPanX || 0));
+  UI._wMapPanY = Math.max(-maxPanY, Math.min(maxPanY, UI._wMapPanY || 0));
+  const ox = (W - m.w * sc) / 2 + UI._wMapPanX;
+  const oy = (H - m.h * sc) / 2 + UI._wMapPanY;
+  return { sc, ox, oy, z };
+}
+
+// Build a clean full-continent atlas bitmap for the Crescent Bay World Map (cached on m._atlasImg)
+function ensureCrescentAtlas(m) {
+  if (m._atlasImg) return m._atlasImg;
+  const cw = m.w >> 1, ch = m.h >> 1; // 512x512 crisp atlas
+  const off = document.createElement('canvas'); off.width = cw; off.height = ch;
+  const c = off.getContext('2d'), img = c.createImageData(cw, ch), d = img.data;
+  const ZCOL = {
+    meadow:    [118, 174, 86],
+    forest:    [76,  136, 68],
+    highlands: [148, 140, 114],
+    wastes:    [104, 120, 74],
+    taiga:     [128, 160, 134],
+    duskwood:  [68,  92,  76],
+    dunes:     [218, 192, 128],
+    glacier:   [222, 238, 248],
+    cinder:    [116, 74,  62],
+  };
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const tx = x << 1, ty = y << 1, idx = m.idx(tx, ty), t = m.tiles[idx];
+    let r, g, b;
+    if (t === T.DEEP)       { r = 30;  g = 86;  b = 132; }
+    else if (t === T.WATER) { r = 56;  g = 128; b = 178; }
+    else if (t === T.FALLS) { r = 185; g = 240; b = 255; }
+    else if (t === T.CRAG)  { r = 98;  g = 90;  b = 82;  }
+    else if (t === T.SAND)  { r = 216, g = 198, b = 148; }
+    else if (t === T.ICE)   { r = 204, g = 230, b = 246; }
+    else if (t === T.LAVA)  { r = 230, g = 92,  b = 34;  }
+    else if (t === T.PATH)  { r = 194, g = 166, b = 114; }
+    else if (t === T.COBBLE || t === T.BRIDGE) { r = 188, g = 182, b = 168; }
+    else if (t === T.DOCK)  { r = 164, g = 120, b = 74;  }
+    else if (t === T.SWALL || t === T.WALL) { r = 74; g = 66; b = 60; }
+    else {
+      const zid = (ZONES[m.zone[idx]] || {}).id || 'meadow';
+      [r, g, b] = ZCOL[zid] || ZCOL.meadow;
+      if (t === T.TREE) { r = Math.max(0, r - 24); g = Math.max(0, g - 16); b = Math.max(0, b - 20); }
+      else if (t === T.ROCK) { r = 124; g = 118; b = 108; }
+      else if (t === T.MUD)  { r = 82;  g = 90;  b = 58;  }
+    }
+    const k = (y * cw + x) * 4;
+    d[k] = r; d[k + 1] = g; d[k + 2] = b; d[k + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  m._atlasImg = off;
+  return off;
+}
+
+function drawCrescentWorldMap(cvs) {
+  const m = G.maps.world, P = G.player, c = cvs.getContext('2d'), W = cvs.width, H = cvs.height;
+  if (!m) return;
+  const atlas = ensureCrescentAtlas(m);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#183f62'; c.fillRect(0, 0, W, H);
+  const { sc, ox, oy, z } = worldMapTransform(cvs, m);
+  c.imageSmoothingEnabled = true;
+  c.drawImage(atlas, ox, oy, m.w * sc, m.h * sc);
+  const toS = (tx, ty) => [ox + tx * sc, oy + ty * sc];
+
+  // Fief plots (dashed gold outlines)
+  for (const f of m.fiefs || []) {
+    const [fx, fy] = toS(f.cx, f.cy);
+    if (fx < -40 || fx > W + 40 || fy < -40 || fy > H + 40) continue;
+    const fw = Math.max(5, f.w * sc), fh = Math.max(4, f.h * sc);
+    c.save(); c.setLineDash([3, 2]); c.lineWidth = 1.2;
+    c.strokeStyle = P.discovered[f.id] ? '#ffe680' : 'rgba(255,230,128,0.55)';
+    c.strokeRect(fx - fw / 2, fy - fh / 2, fw, fh); c.restore();
+  }
+
+  // Crisp Region Labels matching Draft B!
+  const REGIONS = [
+    [510, 108, 'RIMEHEART GLACIER', 'Lv 40–50', '#e6f6ff'],
+    [500, 268, 'FROSTPINE TAIGA',   'Lv 22–32', '#dff2e4'],
+    [480, 368, 'GREAT INLAND LAKE', 'Highland Bowl', '#c8f0ff'],
+    [136, 434, 'GREYRIDGE HIGHLANDS','Lv 14–22','#eee6d2'],
+    [860, 396, 'SUNSCAR DUNES',     'Lv 30–40', '#fff0c4'],
+    [926, 616, 'CINDERFALL REACH',  'Lv 42–50', '#ffb894'],
+    [244, 566, 'GREENWOOD',         'Lv 8–16',  '#c8f4b8'],
+    [608, 560, 'GREENWOOD',         'Lv 8–16',  '#c8f4b8'],
+    [336, 646, 'SUNMEADOW',         'Lv 1–8',   '#ecffc8'],
+    [116, 738, 'DUSKWOOD',          'Lv 26–36', '#c8d6e8'],
+    [728, 700, 'ASHEN BLIGHTMARSH', 'Lv 20–30', '#d4e2a8'],
+    [390, 912, 'CRESCENT BAY · SOUTHERN OCEAN', '', '#b8e4ff'],
+  ];
+  c.textAlign = 'center';
+  for (const [rx, ry, title, sub, col] of REGIONS) {
+    const [x, y] = toS(rx, ry);
+    if (x < -80 || x > W + 80 || y < -30 || y > H + 30) continue;
+    c.font = `bold ${Math.round(10 + z * 1.4)}px Georgia, serif`;
+    c.strokeStyle = 'rgba(12,16,22,0.88)'; c.lineWidth = 3.2; c.strokeText(title, x, y);
+    c.fillStyle = col; c.fillText(title, x, y);
+    if (sub) {
+      c.font = `italic ${Math.round(8 + z)}px sans-serif`;
+      c.strokeText(sub, x, y + 11); c.fillStyle = 'rgba(245,240,220,0.9)'; c.fillText(sub, x, y + 11);
+    }
+  }
+
+  // Landmarks: Trade Docks (anchors), Crown River Checkpoint, Pass Gates, Villages, Frontier Camps, Capital Star!
+  const pin = (tx, ty, icon, label, col, big) => {
+    const [x, y] = toS(tx, ty);
+    if (x < -60 || x > W + 60 || y < -30 || y > H + 30) return;
+    c.font = `bold ${big ? Math.round(12 + z * 1.5) : Math.round(9 + z)}px sans-serif`;
+    c.strokeStyle = 'rgba(0,0,0,0.9)'; c.lineWidth = 3;
+    const txt = icon + (label ? ' ' + label : '');
+    c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y);
+  };
+  for (const d of CBAY.DOCKS) pin(d.x, d.y, '⚓', z >= 1.5 ? d.name : '', '#a8e4ff', false);
+  for (const p of CBAY.PASSES) pin(p.x, p.y, '⛩', z >= 1.5 ? p.name : '', '#e8d8b0', false);
+  for (const v of CBAY.VILLAGES) pin(v.x, v.y, '⌂', v.name, '#ffe6b8', false);
+  for (const id of ['camp_taiga', 'camp_glacier', 'camp_dusk', 'camp_marsh', 'camp_dunes', 'camp_cinder']) {
+    const cp = m.pois[id]; if (cp) pin(cp.x, cp.y, '⛺', cp.name, '#ffb878', false);
+  }
+  pin(CBAY.FALLS_X, 446, '≈', 'Falls', '#d0f4ff', false);
+  pin(CBAY.CHECK_X, CBAY.CHECK_Y, '⚔', 'Crown River Checkpoint', '#ffe888', true);
+  // Hearthvale Capital Peninsula Star!
+  const [capX, capY] = toS(CBAY.CAP_X, CBAY.CAP_Y);
+  c.fillStyle = '#c82828'; c.strokeStyle = '#ffd858'; c.lineWidth = 2;
+  c.beginPath(); c.arc(capX, capY, 6 + z, 0, 7); c.fill(); c.stroke();
+  pin(CBAY.CAP_X, CBAY.CAP_Y + 18, '★', 'HEARTHVALE CAPITAL', '#ffe878', true);
+
+  // Player dot (if on overworld, show exact spot; if inside Capital, show at Capital peninsula!)
+  const ptx = P.map === 'world' ? P.x / CFG.TILE : CBAY.CAP_X;
+  const pty = P.map === 'world' ? P.y / CFG.TILE : CBAY.CAP_Y;
+  const [px, py] = toS(ptx, pty);
+  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2;
+  c.beginPath(); c.arc(px, py, 5, 0, 7); c.fill(); c.stroke();
+
+  const lbl = $('#wZoomLbl'); if (lbl) lbl.textContent = `${z.toFixed(1)}×`;
+}
+
+// Wrap UI.map so World View renders our Crescent Bay Atlas with 1x-3x Zoom & Drag-Panning,
+// while keeping Capital City Map as default when inside Hearthvale Capital!
+const _uiMapCbay = UI.map;
+UI.map = function (forceMode) {
+  const P = G.player, mode = forceMode || (P.map === 'capital' ? 'capital' : 'world');
+  if (mode === 'capital') return _uiMapCbay.call(this, 'capital');
+  const m = G.maps.world;
+  if (!m || !m.isCrescentBay) return _uiMapCbay.call(this, forceMode);
+  UI._mapMode = 'world';
+  this.show('map', 'The Crescent Bay — World Map',
+    `<div class="maptools small" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+       <button id="mapToggleCapital">🏰 View City Map (Hearthvale Capital)</button>
+       <button id="wZoomOut">−</button>
+       <span id="wZoomLbl" style="min-width:34px;text-align:center;font-weight:bold">${(UI._wMapZoom || 1).toFixed(1)}×</span>
+       <button id="wZoomIn">+</button>
+       <button id="wZoomReset">1×</button>
+       <span class="dim">Wheel or +/− to zoom (1×–3×) · Drag to pan · Click to walk</span>
+     </div>
+     <canvas id="bigmap" width="600" height="520" style="width:600px;height:520px;display:block;margin:4px auto;border-radius:6px;cursor:grab"></canvas>`, true);
+  const cvs = $('#bigmap');
+  const setZoom = (nz) => {
+    UI._wMapZoom = Math.max(1, Math.min(3, Math.round(nz * 10) / 10));
+    if (UI._wMapZoom <= 1) { UI._wMapPanX = 0; UI._wMapPanY = 0; }
+    drawCrescentWorldMap(cvs);
+  };
+  drawCrescentWorldMap(cvs);
+  const cbtn = $('#mapToggleCapital'); if (cbtn) cbtn.onclick = () => UI.map('capital');
+  const zin = $('#wZoomIn'); if (zin) zin.onclick = () => setZoom((UI._wMapZoom || 1) + 0.5);
+  const zout = $('#wZoomOut'); if (zout) zout.onclick = () => setZoom((UI._wMapZoom || 1) - 0.5);
+  const zrst = $('#wZoomReset'); if (zrst) zrst.onclick = () => { UI._wMapPanX = 0; UI._wMapPanY = 0; setZoom(1); };
+  cvs.addEventListener('wheel', e => { e.preventDefault(); setZoom((UI._wMapZoom || 1) + (e.deltaY < 0 ? 0.3 : -0.3)); }, { passive: false });
+  let dragging = false, moved = false, sx = 0, sy = 0, px0 = 0, py0 = 0;
+  cvs.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    dragging = true; moved = false; sx = e.clientX; sy = e.clientY;
+    px0 = UI._wMapPanX || 0; py0 = UI._wMapPanY || 0; cvs.style.cursor = 'grabbing';
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.hypot(dx, dy) > 4) moved = true;
+    if ((UI._wMapZoom || 1) > 1 && moved) {
+      const r = cvs.getBoundingClientRect();
+      UI._wMapPanX = px0 + dx * (cvs.width / r.width);
+      UI._wMapPanY = py0 + dy * (cvs.height / r.height);
+      drawCrescentWorldMap(cvs);
+    }
+  });
+  window.addEventListener('mouseup', () => { dragging = false; if (cvs) cvs.style.cursor = 'grab'; });
+  cvs.addEventListener('click', e => {
+    if (moved || P.map !== 'world') return;
+    const r = cvs.getBoundingClientRect();
+    const { sc, ox, oy } = worldMapTransform(cvs, m);
+    const tx = Math.floor(((e.clientX - r.left) * (cvs.width / r.width) - ox) / sc);
+    const ty = Math.floor(((e.clientY - r.top) * (cvs.height / r.height) - oy) / sc);
+    if (m.in(tx, ty)) { P.path = findPath(m, Math.floor(P.x / CFG.TILE), Math.floor(P.y / CFG.TILE), tx, ty, 6000); P.interact = null; UI.close(); }
+  });
+};
+
 // ===== 10_save.js =====
 // ---------- save / load (localStorage, 3 slots, export/import) ----------
 const SAVE_KEY = s => 'hearthvale_slot_' + s;
@@ -7500,6 +8354,7 @@ function migrateSave(d) {
     }
   } // v1.15: Hearthvale Capital dedicated city zone (preserves gear, gold, quests, fiefs & owned home/storage)
   if (older(v, '1.15.1')) { d.migratedFrom1151 = v; }
+  if (older(v, '1.16.0')) { d.migratedFrom116 = v; }
   d.v = CFG.VERSION; return d;
 }
 
@@ -7544,6 +8399,28 @@ function applySave(d, slot) {
   if (d.migratedFrom14) log(`New in v${CFG.VERSION}: horses (Royal Stables), pets (falcons from Wren Ashby, hounds from the Kennels) and a companion: invite any Close Friend. Press K for the Party panel.`, 'gold');
   if (d.migratedFrom13) log(`New in v${CFG.VERSION}: Hearthvale Keep, the royal castle just north of town. Walk up the north street to the gatehouse. The Steward explains how to earn your way in.${d.movedOut ? ' (You were standing where the castle now stands, so you woke up in the town square.)' : ''}`, 'gold');
   if (d.migratedFrom115 && P.map === 'world' && (G.maps.world.solidPx(P.x, P.y) || inTownRel(P.x / CFG.TILE - G.maps.world.cx, P.y / CFG.TILE - G.maps.world.cy, 4) || inCastleRel(P.x / CFG.TILE - G.maps.world.cx, P.y / CFG.TILE - G.maps.world.cy, 4))) { P.map = 'capital'; P.x = (CAP.SQ_X + 0.5) * CFG.TILE; P.y = (CAP.SQ_Y + 6.5) * CFG.TILE; }
+  if (d.migratedFrom116) {
+    // v1.16.0 Crescent Bay save safety: if player loaded on world over water/cliff/falls/impassable, snap to nearest safe walkable tile!
+    const w = G.maps.world;
+    if (w && P.map === 'world') {
+      const tx = Math.floor(P.x / CFG.TILE), ty = Math.floor(P.y / CFG.TILE);
+      const t = w.tile(tx, ty);
+      if (!w.in(tx, ty) || w.solidAt(tx, ty) || t === T.WATER || t === T.DEEP || t === T.FALLS || t === T.CRAG) {
+        let found = null;
+        for (let r = 1; r <= 48 && !found; r++) {
+          for (let dy = -r; dy <= r && !found; dy++) for (let dx = -r; dx <= r && !found; dx++) {
+            if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+            const nx = tx + dx, ny = ty + dy;
+            if (w.in(nx, ny) && !w.solidAt(nx, ny) && w.tile(nx, ny) !== T.WATER && w.tile(nx, ny) !== T.DEEP && w.tile(nx, ny) !== T.FALLS && w.tile(nx, ny) !== T.CRAG) found = [nx, ny];
+          }
+        }
+        const sp = found || [w.gateSpawn ? w.gateSpawn.x : w.cx, w.gateSpawn ? w.gateSpawn.y : w.cy + 2];
+        P.x = (sp[0] + 0.5) * CFG.TILE; P.y = (sp[1] + 0.5) * CFG.TILE;
+        if (P.horse) { P.horse.x = P.x; P.horse.y = P.y; }
+      }
+    }
+    log('New in v1.16.0 — The Crescent Bay: reshaped overworld with a sweeping southern Crescent Bay, Hearthvale Capital peninsula, northern Glacier headwaters feeding the highland Great Inland Lake, plunging waterfalls & Crown River Checkpoint bridge, 4 Trade Docks, regional pass gatehouses, and an upgraded 1x–3x zoomable World Map (M).', 'gold');
+  }
   if (d.migratedFrom1151) log('New in v1.15.1: Hearthvale Capital polish! Walk-through building & Gatehouse exits, City Map zoom & pan, crowded Docks with harbor workers, bustling Market Ward with hawkers & alleys, grandiose Noble estates, lush Royal Gardens & Training Yard flanking Hearthvale Keep, clean tier stairs & street-corner signposts, and smooth water-edge pathing.', 'gold');
   if (d.migratedFrom115) log('New in v1.15.0: Hearthvale Capital! The capital is now its own four-tiered hillside city (Docks & Canals, Market & Artisan Ward, Noble Quarter, and Hearthvale Keep), connected to the Vale through the Grand Gatehouse. Press M for the City Map, and mind your Royal Standing in the Noble Quarter.', 'gold');
   if (d.migratedFrom1141) log('New in v1.14.1: your fief settlers can now gather for you (press F, Gathering tab): woodcutting, mining, herbs, hunting and fishing, with regional materials from the land around your plot. Give them gear from your bag: it sets the highest material tier they can gather. A full village now earns about 250-300g a day. Tier 5 crafted gear that comes out Masterwork (or Superior at trade rank 50) is item level 60, and gear above item level 53 can now be worn at level 50.', 'gold');
@@ -10492,6 +11369,100 @@ drawBuilding = function (it, now) {
     return;
   }
   return _drawBuildingCap(it, now);
+};
+
+// ===== 12i_crescent_art.js =====
+// ============================================================
+// v1.16.0 "THE CRESCENT BAY" ART:
+// - Stylized cascading waterfalls & rapids (T.FALLS) with static foam chutes + live rushing streaks
+// - Crown River Checkpoint stone archway & royal banners
+// - World map pixel colors for waterfalls
+// ============================================================
+
+const _wGroundTileCbay = wGroundTile;
+wGroundTile = function (m, x, y, px, py) {
+  const TS = CFG.TILE, i = m.idx(x, y), t = m.tiles[i], v = m.var[i];
+  if (t === T.FALLS) {
+    // Deep rushing glacier-turquoise water with vertical white-water chutes & frothy plunge foam!
+    ctx.fillStyle = '#2d8ac0'; ctx.fillRect(px, py, TS, TS);
+    ctx.fillStyle = '#48aee0'; ctx.fillRect(px + 2, py, TS - 4, TS);
+    // Vertical cascading white-water streaks
+    for (let k = 0; k < 4; k++) {
+      const sx = px + 3 + k * 7 + ((v + k) % 3);
+      ctx.fillStyle = k % 2 ? 'rgba(235,250,255,0.78)' : 'rgba(185,235,255,0.58)';
+      ctx.fillRect(sx, py, 3, TS);
+    }
+    // Horizontal white mist crest bars at rocky drops
+    if (y % 4 === 0 || m.tile(x, y - 1) !== T.FALLS) {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillRect(px, py + 2, TS, 4);
+      ctx.fillStyle = 'rgba(210,245,255,0.55)';
+      ctx.fillRect(px, py + 6, TS, 3);
+    }
+    // Spray foam pool at bottom of falls
+    if (m.tile(x, y + 1) === T.WATER || m.tile(x, y + 1) === T.DEEP) {
+      ctx.fillStyle = 'rgba(245,252,255,0.88)';
+      ctx.fillRect(px, py + TS - 7, TS, 7);
+    }
+    return;
+  }
+  return _wGroundTileCbay(m, x, y, px, py);
+};
+
+// Live animated downward rushing spray over T.FALLS & Crescent Bay shoreline shimmer
+const _drawGroundCbay = drawGround;
+drawGround = function (m, x0, y0, x1, y1, now) {
+  _drawGroundCbay(m, x0, y0, x1, y1, now);
+  if (!m.isCrescentBay) return;
+  const TS = CFG.TILE;
+  // Animate waterfalls within viewport
+  for (let y = Math.max(0, y0); y <= Math.min(m.h - 1, y1); y++) {
+    for (let x = Math.max(0, x0); x <= Math.min(m.w - 1, x1); x++) {
+      if (m.tiles[m.idx(x, y)] === T.FALLS) {
+        const px = x * TS, py = y * TS;
+        const off = ((now * 52 + (x * 13 + y * 7)) % TS);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fillRect(px + 6, py + off, 3, Math.min(9, TS - off));
+        ctx.fillRect(px + 20, py + ((off + 14) % TS), 3, Math.min(8, TS - ((off + 14) % TS)));
+      }
+    }
+  }
+};
+
+// Crown River Checkpoint Stone Archway & Banners + Checkpoint Guards
+const _drawObjCbay = drawObj;
+drawObj = function (it, now) {
+  const o = it.o, TS = CFG.TILE, px = o.x * TS, py = o.y * TS;
+  if (o.type === 'decor' && o.kind === 'checkpoint_arch') {
+    const sp = wSpr('cbay_ckarch', 76, 176, 6, 20, () => {
+      // North & south stone bridge pillars
+      wRO(8, 0, 18, 22, '#7e786e', '#2c2824');
+      wRO(8, 126, 18, 22, '#7e786e', '#2c2824');
+      // Overhead stone arch beam spanning the bridge road
+      wRO(10, 18, 14, 112, '#9a9386', '#2c2824');
+      wR(12, 22, 10, 104, '#b8b0a0');
+      // Hanging royal crimson & gold banners on either side of the archway
+      for (const by of [24, 108]) {
+        wRO(24, by, 14, 18, '#8e1e26', '#2a1010');
+        wR(27, by + 4, 8, 2, '#e8c44a');
+        wR(29, by + 8, 4, 6, '#e8c44a');
+      }
+    });
+    wBlit(sp, px, py);
+    return;
+  }
+  return _drawObjCbay(it, now);
+};
+
+// World Map pixel color for T.FALLS
+const _setMapPixelCbay = setMapPixel;
+setMapPixel = function (m, x, y) {
+  if (m.tiles[m.idx(x, y)] === T.FALLS) {
+    const k = (y * m.w + x) * 4;
+    m.idata.data[k] = 175; m.idata.data[k + 1] = 236; m.idata.data[k + 2] = 255; m.idata.data[k + 3] = 255;
+    return;
+  }
+  return _setMapPixelCbay(m, x, y);
 };
 
 // ===== 13_audio.js =====
